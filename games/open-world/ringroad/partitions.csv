@@ -1,0 +1,9 @@
+# Ring Road partition table. Same 16 MB layout as Chomp's, so the two games can be flashed in
+# turn without losing either save:
+#   factory  the app (~0.5 MB)                                   1 MB, same place as Chomp's
+#   city     Ring Road's save, a log of 512 B records (store.c)   64 KB, the last 64 KB of Chomp's
+#            unused "audio" area; Chomp's "pet" save at 0x3C0000 and model at 0x110000 are not
+#            touched
+# Name,   Type, SubType, Offset,   Size
+factory,  app,  factory, 0x10000,  0x100000,
+city,     data, 0x42,    0xFF0000, 0x10000,

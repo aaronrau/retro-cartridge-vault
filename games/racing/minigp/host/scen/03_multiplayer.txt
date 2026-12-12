@@ -1,0 +1,73 @@
+# Mini GP Scenario 3: Full 2P Bluetooth LE Multiplayer (Auto Link, Host/Join/Off radio menu,
+# synced race with P2 + NPCs, P2 car rendering & cyan tag, live Rocket/Oil/Zap/Bump sync,
+# Guest synced Frost Fjord Cup launch, and clean disconnect!)
+seed 99
+wait 0.2
+expect mpstate == 3
+
+# Open 2P BLUETOOTH menu from Title -> test AUTO, HOST, JOIN, OFF!
+tap 77 112
+expect mode == 5
+expect menu == 1
+snap mp_auto
+big 1
+expect mpstate == 1
+snap mp_host
+big 2
+expect mpstate == 2
+snap mp_join
+big 3
+expect mpstate == 0
+snap mp_off
+big 1
+expect mpstate == 1
+
+# Link as Host (-52 dBm) -> inspect Linked Menu -> launch 2P Race on Sunny Loop!
+mp link -52 1
+expect mplinked == 1
+snap mp_linked
+set auto 1
+big 0
+expect mode == 3
+expect nkarts == 6
+wait 3.6
+expect rph == 1
+
+# Inject P2 driving right beside us with boost flame & cyan P2 tag!
+mp peer_beside 20 -12
+expect mpp2 == 1
+expect mptx >= 1
+snap race_2p_p2
+
+# Test live synced Mario Kart item attacks from P2 (Rocket, Oil, Zap, Star Ram!)
+mp peer_rocket
+expect mpitems >= 1
+snap race_2p_rocket
+mp peer_oil
+expect mpitems >= 2
+mp peer_zap
+expect mpitems >= 3
+snap race_2p_zap
+mp peer_bump
+expect mpbumps >= 1
+expect spin > 0.2
+
+# Test Guest receiving synced Frost Fjord 2P Grand Prix Cup START packet from Host!
+mp unlink
+mp link -48 0
+mp guest_start
+expect mode == 3
+expect course == 2
+expect cup == 1
+wait 3.5
+mp peer_beside 18 14
+snap guest_2p_frost_cup
+
+# Clean disconnect
+pwr
+big 3
+big 4
+expect mpstate == 0
+expect mplinked == 0
+status
+sheet 03_multiplayer.png 4

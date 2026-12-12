@@ -1,0 +1,342 @@
+// Chomp's lines. Rules (docs/chomp-pet-plan.md section 2): at most six words a sentence, two
+// sentences, the punchline last, one joke a line. He is never wrong; he calls you Giant.
+#include "lines.h"
+
+#include <stddef.h>
+#include "plat.h"
+
+#define N(...) ((const char *const[]){__VA_ARGS__, NULL})
+
+static const char *const *const LINES[L_COUNT] = {
+    [L_TAP1] = N("Boop.", "Bip.", "Hello finger.", "Boop. Again.", "Beep.", "Doorbell. For me?", "Yes. Hello. Snack?", "Boop received."),
+    [L_TAP2] = N("Hey.", "Excuse me.", "Rude.", "Hey. Giant.", "I felt that.", "Finger. Again.", "Busy. Go away.", "Not a button."),
+    [L_TAP3] = N("Stop.", "Last warning.", "Stop it. Now.", "I bite. Warning.", "Teeth. I have teeth.", "Final. Final warning."),
+    [L_BITE] = N("Got you.", "Mine now.", "Finger snack.", "Chomp.", "Lunch. Wriggly lunch.", "Caught. Finger fish."),
+    [L_STROKE] = N("More.", "Yes. There.", "Acceptable.", "Good Giant.", "Continue.", "Mmm. Fine.", "Purr. That was me.", "Do that. Forever.", "Left a bit. Good.", "I allow it.", "Melting. Keep going."),
+    [L_TICKLE] = N("Hee hee. Stop.", "No tickle. Hee.", "Ha ha. Hic.", "Not ticklish. Hee.", "Ha. No. Ha.", "Stop. Do not stop.", "Hee hee. Rude."),
+    [L_FEED] = N("Snack.", "Dots. My favorite.", "Crunch. Good.", "More of that.", "Delicious. Obviously.", "Nom.", "Crunch. Crunch. Gone.", "Food. My best friend.", "Tasty. More. Now."),
+    [L_FLICK] = N("Wheee.", "I can fly.", "Again. No.", "Wheee. Ow.", "Flying. On purpose.", "Wheee. Bonk.", "Whee. Again. Wait."),
+    [L_SPLAT] = N("Ow. Glass.", "I meant that.", "Window.", "Glass. Still there.", "I wanted to. Bonk.", "Hello. Outside.", "The glass moved."),
+    [L_KNOCK] = N("No one is home.", "Go away. Snacks only.", "Who is it. Snack?", "Nobody here. Just Chomp.", "Come back. With snacks.", "Who knocks. Kevin?"),
+    [L_SNIFF] = N("Sniff.", "Smells like Giant.", "Finger. Not food.", "Sniff. Lean.", "Sniff. Finger again.", "Smells like crumbs. Good."),
+    [L_WAKE] = N("Hm? Oh. You.", "Was I asleep. No.", "Awake. Very awake.", "Five more snacks.", "Resting. My eyes.", "I dreamed. You missed it."),
+    [L_HELLO_SHORT] = N("Oh. You.", "Back already.", "Hello again. Snack?", "You again. Good.", "Hello. Again. Hello."),
+    [L_HELLO_LONG] = N("Giant. You came back.", "Where were you. Snack?", "Finally. I am starving.", "Giant. I guarded the crumbs.", "You were gone. Ages.", "There you are. Snack?"),
+    [L_YAWN] = N("Sleepy.", "Bed. Soon.", "Rock me. Giant.", "Eyes. Heavy.", "Yawn. Not tired.", "So. Sleepy. Bed."),
+    [L_BURP] = N("Who did that.", "Excuse me. Kevin.", "Not me.", "Pardon. Kevin.", "That was the jar.", "Kevin. Manners.", "Not me. Obviously."),
+    [L_LOOSE] = N("Face fell off. Drag it back.", "Where are my eyes. Tap them.", "Loose face. Put it back.",
+                  "My mouth left. Drag it on.", "Eyes loose. Tap or drag them.", "Face gone. Stick it anywhere."),
+    [L_FACE_BACK] = N("Looks right.", "Very handsome.", "Perfect. As always.", "Better than before.", "New face. Good.", "Hmm. Fine. Handsome."),
+    [L_PRAISE] = N("I know.", "Obviously.", "Thank you. Correct.", "Correct.", "Yes. I am good.", "Write that down."),
+    [L_LOVE] = N("I know.", "Acceptable. You too.", "Fine. You may stay.", "You are acceptable.", "Same. Ish. Snack?"),
+    [L_NOT_FOOD] = N("Not a food. Try again.", "Hmm. Not snack.", "Not food. Sorry.", "Not food. Probably.", "Hmm. Inedible. Sadly."),
+    [L_GAME_PROPOSE] = N("Game. Now.", "Bored. Game.", "Play with me. Now.", "Let us play. Now.", "Game time. Says me."),
+    [L_GAME_WIN] = N("You win. This time.", "Fine. Prize.", "Lucky. Very lucky.", "Prize for you. Fine.", "You won. Kevin helped."),
+    [L_GAME_LOSE] = N("I win. As always.", "Champion. Me.", "Again? I will win.", "Me. Champion. Again.", "Practice more. Giant."),
+
+    [L_BITE_DROP] = N("Fine. Keep it.", "Tasted like thumb.", "Bleh. Finger.", "Let go. Finger tired."),
+    [L_SQUEAK] = N("That was not me.", "Squeak.", "Squeak. Ignore that."),
+    [L_ON_HEAD] = N("Wrong way up.", "Everything is ceiling.", "Blood. In my head.", "Up is down. Down is snack."),
+    [L_ON_HEAD_SOCK] = N("My sock.", "So that is where."),
+    [L_WRONG_SIDE] = N("Wrong side. Flip me back.", "Other side. Flip the jar.", "That is my back. Flip over.",
+                       "Turn me around. Flip or tap."),
+    [L_RIGHT_SIDE] = N("Better.", "Front. Yes.", "Hello. Face again."),
+    [L_LIGHT_OFF] = N("Dark.", "Who turned off the sky.", "Night already? Snack."),
+    [L_LIGHT_ON] = N("The big light.", "Too bright. Snack.", "Aah. Sun."),
+    [L_SKY] = N("Big sky. No snacks.", "Clouds. Not food.", "Ceiling. Very far."),
+    [L_SHOOK_ME] = N("You shook me.", "I remember. The shaking.", "No shaking. I remember."),
+    [L_FULL1] = N("Full.", "Full. Mostly.", "No more room."),
+    [L_FULL2] = N("Very full."),
+    [L_ONE_MORE] = N("Fine. One more."),
+    [L_TASTE] = N("Just a taste.", "Lick. Done.", "Tiny taste. Done."),
+    [L_TOO_MANY] = N("Too many words. I napped."),
+    [L_LOUD] = N("Loud.", "Ears. Ow.", "Too loud. Ears.", "Shh. My ears."),
+    [L_ASK_TUMMY] = N("Empty. Swipe edge for food.", "Tummy says hello. Feed me.", "Snack time. Swipe for dots.",
+                      "Rumble. Tap me for food.", "Empty. Swipe in. Bring snacks."),
+    [L_ASK_FUN] = N("Bored. Swipe in for game.", "Play with me. Open games.", "Nothing to do. Say game.",
+                    "So bored. Swipe edge. Play."),
+    [L_ASK_MESS] = N("Something smells. Rub or tip out.", "Clean please. Wipe or tip upside down.",
+                     "Stinky. Not me. Rub it off."),
+    [L_SUPPER] = N("Supper first. Then bed."),
+    [L_SOLVE_TUMMY] = N("Fine. I ate the ring."),
+    [L_SOLVE_FUN] = N("Hmph.", "Hmph. Fine."),
+    [L_SOLVE_MESS] = N("What mess. I see no mess."),
+    [L_NOT_SLEEPY] = N("Not sleepy.", "Wide awake. Wide.", "Not tired. Yawn.", "Sleep is for eggs."),
+    [L_NOT_ASLEEP] = N("Not asleep. Tap again to wake.", "Five more seconds. Tap again."),
+    [L_GOING_DARK] = N("Going dark. Guard my crumbs."),
+    [L_GOODNIGHT] = N("Night. Giant.", "Night. Guard the snacks.", "Night. Dream of snacks."),
+    [L_DUSTY] = N("I am dusty. Rub off, or stroke.", "Dusty beard. Wipe off, or keep."),
+    [L_DUST_GONE] = N("Young again.", "Shiny. Like new."),
+    [L_CABLE_IN] = N("Slurp.", "Slurp. Juice.", "Straw. Yes. Slurp."),
+    [L_CABLE_OUT] = N("Who took my straw.", "Straw gone. Hmph."),
+    [L_PRANK_ASK] = N("Good prank. Tickle yes. Lights no.", "Funny prank. Say yes. Or power button."),
+    [L_LAUGH_ALONG] = N("Ha. Good one. Me.", "I know. I am funny.", "Funny. Me. Again."),
+    [L_TIMEOUT] = N("Sorry. Mostly sorry.", "Fine. I am sorry. Ish.", "Hmph. Not fair."),
+    [L_KEVIN] = N("That was Kevin.", "Kevin did it.", "Blame Kevin. I do."),
+    [L_RIM_DONE] = N("Phew.", "Ahh. Better.", "Over the edge. Done."),
+    [L_TUMMYACHE] = N("Tummy green. Rub mess or tip out.", "Green and sick. Wipe the mess."),
+    [L_FLIES] = N("I have pets now.", "Friends. Buzzy friends.", "Buzz. Hello friends."),
+    [L_SWELL] = N("Fizz. Tap me to burp.", "I feel round. Tap to burp.", "I am a balloon. Tap me."),
+    [L_CHILI] = N("Hot. Hot. Blow on me. Or jiggle.", "My head is fire. Jiggle or blow.",
+                  "Spicy. Cool me. Blow or jiggle."),
+    [L_COOLED] = N("Ahh. Cool.", "Phew. Cool head."),
+    [L_LAPS] = N("Running. Hot feet."),
+    [L_BROC_NO] = N("Green. Suspicious. Do not tickle me.", "No. Mouth shut. Unless you tickle.",
+                    "Green. Suspicious. Tickle makes me open.", "Shut tight. Scribble me? No. Stop.",
+                    "Suspicious green. Tip out, or tickle.", "No green tree. Tell a joke? Never."),
+    [L_BROC_YES] = N("Fine. It is good.", "Do not tell anyone.", "Sneaky Giant. Fine. Tasty."),
+    [L_PANCAKE_MISS] = N("New hat.", "I meant that."),
+    [L_PANCAKE_CATCH] = N("Caught it. Obviously."),
+    [L_GUM] = N("I am a cloud. Tap to pop.", "Floating. Do not tap to pop."),
+    [L_GUM_POP] = N("Pop. Sticky."),
+    [L_ICE] = N("So cold. Stroke me warm.", "Brain frozen. Pet me slowly.", "Ice cube. Rub me warm."),
+    [L_WARM] = N("Thawed. Thank you."),
+    [L_LEMON] = N("Sour.", "Why. Why lemon.", "Sour. Face. Inside out."),
+    [L_CANDY] = N("Sugar sugar sugar.", "Fast. Fast. Faster."),
+    [L_CANDY_CRASH] = N("Crash. Nap."),
+    [L_POPCORN] = N("Popcorn. Jiggle to pop.", "Pop. Jiggle or tap boot."),
+    [L_DNP] = N("Do not press the button."),
+    [L_DNP_STOP] = N("Stop."),
+    [L_DNP_TOLD] = N("Told you."),
+    [L_WISH_GRANTED] = N("Wish granted. Prize.", "Yes. That one. Prize."),
+    [L_HOW_HUNGRY] = N("Empty. Very empty."),
+    [L_HOW_TIRED] = N("Sleepy. Rock me."),
+    [L_HOW_BORED] = N("Bored. Game?"),
+    [L_HOW_FINE] = N("Round. Very round.", "Perfect. As usual.", "Shiny. Round. Great."),
+    [L_HUNGRY_YES] = N("Yes. Always. Now."),
+    [L_HUNGRY_NO] = N("No. Unless snack.", "No. Well. Yes."),
+    [L_TIME] = N("The time is snack.", "Half past snack.", "Nearly snack. Always."),
+    [L_PLANT_SPROUT] = N("My crumb grew a leaf."),
+    [L_PLANT_RIPE] = N("Fruit. Tap the plant.", "I grew fruit. Tap to pick."),
+    [L_PLANT_EATEN] = N("Was hungry."),
+    [L_HAT_TRIAL] = N("New hat. Stroke yes. Flick no.", "New hat. Say yes. Or flick off."),
+    [L_HAT_YES] = N("Of course.", "Correct choice."),
+    [L_HAT_NO] = N("Fine. Old hat."),
+    [L_TRANSFORM] = N("Behold. New me."),
+    [L_SIR] = N("I am tall.", "Mind your head."),
+    [L_GREMLIN] = N("You cannot see me.", "Invisible. Shh."),
+    [L_CHONK] = N("Jar shrank. Again.", "Who shrank the jar."),
+    [L_WOBBLER] = N("I am flying. Look.", "Up here. Flying."),
+    [L_SOFTIE] = N("Good pet. Good Giant.", "My pet. My Giant."),
+    [L_DUSTBUNNY] = N("In my day. Square jar.", "Back in my day. Crumbs."),
+    [L_TEEN_OUT] = N("I am moving out."),
+    [L_TEEN_BACK] = N("After snack."),
+    [L_ORACLE] = N("No. Unless snack.", "Yes. Snack first.", "Ask again. With snack.", "Signs point. To snack.", "Maybe. Ask Kevin."),
+    [L_BYE] = N("Bye. Bring snacks.", "Go. Come back. Snack.", "See you. Bring dots."),
+    [L_SCARED] = N("Aah.", "Do not do that.", "Eek. Not scared.", "I was not scared."),
+    [L_CHEER_UP] = N("Here. Have a crumb.", "Sad? Look. A crumb.", "Crumb for you. Shh."),
+    [L_HELLO] = N("Hello Giant.", "Hi. Snack?", "Hello. Snack time?"),
+    [L_ZOOMIES] = N("Zoom zoom zoom.", "Fast. Very fast.", "Wheee. Cannot stop."),
+    [L_DIZZY] = N("One. Two. Five. Lots."),
+    [L_HATCH] = N("Snack."),
+    [L_HICCUP_CURED] = N("Hic. Oh. Gone."),
+    [L_GROWN] = N("I am bigger.", "Grew. Overnight. Big.", "Bigger. Obviously."),
+    [L_NAP_DIDNT_COUNT] = N("Nice nap.", "Good nap. Short."),
+    [L_PAUSE_LIFT] = N("The big light."),
+    [L_SAYS_START] = N("Chomp says. Ready."),
+    [L_SAYS_TRIP] = N("Jaggle."),
+    [L_STARE_START] = N("Staring contest. Go."),
+    [L_STARE_WIN] = N("I blinked. You win."),
+    [L_STARE_LOSE] = N("You moved. I win."),
+    [L_RAIN_START] = N("Snack rain. Catch it."),
+    [L_ALPHA_STALL] = N("L. L. Hmm."),
+    [L_LR_START] = N("Left or right. Guess."),
+    [L_LR_CHEAT] = N("Did not cheat. Kevin did."),
+    [L_STATUE_START] = N("Tap a beat. I dance."),
+    [L_STATUE_FAIL] = N("I moved. Kevin moved."),
+    [L_SEEK_START] = N("You cannot see me."),
+    [L_SEEK_FOUND] = N("Found. How."),
+    [L_SAD_ROCK] = N("Rock me. Then bed."),
+    [L_PARTY_ON] = N("Party time. Tap my hat to stop.", "Party. Hats on. Tap hat to end."),
+    [L_PARTY_OFF] = N("Party over. Bed."),
+    [L_HUSH] = N("Shh. Fine.", "Quiet. Like a crumb."),
+    [L_LOUDER] = N("Louder. Like this."),
+    [L_HELP] = N("Swipe edge for menu. Or say snack.", "Say snack. Or game. Or joke."),
+    [L_NO_ANSWER] = N("No? Fine.", "No? Fine. Snack?"),
+    [L_YES_ANSWER] = N("Yes to what. Snack?", "Yes. Agreed. Snack."),
+    [L_REPEAT] = N("I said snack.", "Snack. I said snack."),
+    [L_THANKS] = N("You are welcome. Snack?", "Welcome. Tip: snacks."),
+
+    /* v5 */
+    [L_TRICK_SPIN] = N("Spin. Ta da.", "Spun. Twice. Ish.", "Spin. Dizzy. Ta da.", "Round and round. Done."),
+    [L_TRICK_ROLL] = N("Roll. Done.", "Rolled. Applause please.", "Roll. I saw my back."),
+    [L_TRICK_BOW] = N("Ta da. Ow.", "Thank you. Ow. Floor.", "Bow. Face. Floor."),
+    [L_TRICK_SING] = N("La la la. Snack.", "Snacks. In my jar. La.", "Hum. Hum. Crumb.", "Doo be doo. Dots.",
+             "My song. About snack."),
+    [L_VISIT_SNAIL] = N("A snail. Tap its shell.", "Hurry up. Snail. Tap it.", "Race you. Tap that snail."),
+    [L_SNAIL_HIDE] = N("It is a rock now.", "Shy rock. Hmm."),
+    [L_VISIT_MOTH] = N("A moth. Tap it. Or lights off.", "Flappy snack. Lights off? No."),
+    [L_MOTH_GONE] = N("Moth gone. Dark.", "Bye moth. Rude."),
+    [L_SNEEZE] = N("Ah. Ah. Choo.", "Bless me.", "Ah. Choo. Where is my face."),
+    [L_VISIT_CLOUD] = N("A cloud. Blow it. Or jiggle.", "Rain. Blow it off. Or jiggle.", "Indoor cloud. Jiggle for rainbow."),
+    [L_CLOUD_BLOWN] = N("Wind. Bye cloud.", "Cloud gone. Puff."),
+    [L_RAINBOW] = N("Rainbow. Not food.", "Pretty. Still hungry."),
+    [L_WET] = N("Wet. Good wet.", "Soggy. Like soup."),
+    [L_BUBBLE] = N("Bubble. Pop them.", "Gone. Tap bubbles. Rude.", "Pop. Where did it go."),
+    [L_BOTTLE] = N("A bottle. Tap it. Mail.", "Post for me. Tap to open."),
+    [L_NOTE] = N("Dear Chomp. Stop eating mail.", "Lost. One sock. Reward. Sock.", "It was not me. K.",
+             "Note to self. You are great.", "Dear jar. Please stay round.", "More snacks. Signed. Everyone.",
+             "Do not open. Oh well.", "Hello from the sea.", "Kevin owes me six crumbs.", "Please return the moon.",
+             "This note is not food.", "Roses are red. Snacks are snacks.", "Your complaint is rejected.",
+             "Five stars. Lovely jar.", "Dear Giant. Feed Chomp. Chomp.", "Wish you were here. Here."),
+    [L_VISIT_BALL] = N("A ball. Flick it.", "Round rival. Drag or flick."),
+    [L_BALL_BONK] = N("Ow. Ball.", "The ball started it.", "Bonk. On purpose."),
+    [L_BALL_BITE] = N("Not food. Still trying.", "Bouncy. Chewy. No."),
+    [L_VISIT_BUG] = N("Something on me. Tap gently.", "Spotty friend. Tap for luck."),
+    [L_BUG_GONE] = N("Lucky. Me. Obviously.", "Bye spots."),
+    [L_VISIT_SAUCER] = N("Aliens. Tap saucer. Save Kevin.", "UFO. Tap it quick."),
+    [L_SAUCER_TOOK] = N("They took Kevin.", "Aliens took my crumb."),
+    [L_SAUCER_SAVED] = N("Put it back. Good.", "Thank you. Aliens."),
+    [L_SAUCER_BACK] = N("Kevin is back. New hat.", "Kevin. Where were you."),
+    [L_HOARD_NEW] = N("Mine. Shiny. Mine.", "For the hoard.", "Treasure. Obviously mine."),
+    [L_HOARD_DUP] = N("Two of those. Rich.", "Spare one. Crunch."),
+    [L_GIFT] = N("For you. Do not eat.", "Here. A present. Mine."),
+    [L_FACT] = N("Fact. Clouds are soup.", "Fact. Socks are bread.", "Fact. The moon is a dot.",
+             "Fact. Kevin is a spy.", "Fact. Glass is wet.", "Fact. Round is best.", "Fact. Snails are rocks.",
+             "Fact. I invented snacks.", "Fact. The jar is mine.", "Fact. Hats are food.", "Fact. Burps are wind.",
+             "Fact. Crumbs are baby bread.", "Fact. Night is lights off.", "Fact. Dots grow on dots.",
+             "Fact. Every egg is me.", "Fact. Giants have toes."),
+    [L_PRACTICE] = N("Practice. Bow. Ow.", "Rehearsal. Ta da. Ow."),
+    [L_EXERCISE] = N("One. Two. Snack.", "Exercise. Done. Snack.", "Hop. Hop. Tired."),
+    [L_WHISTLE] = N("Pff. Nearly.", "Fff. Whistle. Fff.", "Pfft. Wind only."),
+    [L_STARE] = N("What.", "I see you. Giant.", "Blink first. You lose."),
+    [L_LICK] = N("Glass. Tastes like glass.", "Lick. Still glass."),
+    [L_HUM] = N("Hum hum. Snack.", "Doo doo. Dots."),
+    [L_KEVIN_WATCH] = N("Kevin. I see you.", "Kevin moved. Suspicious."),
+    [L_COUNT_CRUMBS] = N("One crumb. Mine.", "Crumbs. Counted. Lots."),
+    [L_SPEECH] = N("Ahem. Dear Giant. Snacks.", "Ahem. Big speech. Snack.", "Thank you all. Snack."),
+    [L_PEEKABOO1] = N("Boo. Oh. Morning.", "Morning? Breakfast."),
+    [L_PEEKABOO2] = N("Morning again. Breakfast.", "Another morning. Snack."),
+    [L_PEEKABOO3] = N("Long week. Big snack.", "So many mornings. Starving."),
+    [L_BONK] = N("Ceiling. Ow.", "Too high. Bonk.", "Top of the jar. Ow."),
+    [L_MELT] = N("I am soup now.", "Puddle. Happy puddle."),
+    [L_REFORM] = N("Reformed. Handsome.", "Back. Round again."),
+    [L_LAW_REPEAL] = N("Law three. Cancelled. Too hard.", "That law is gone. Kevin.", "Old law. Eaten."),
+    [L_STALK] = N("Bug. Hold still. Chomp.", "Got it. Finger again.", "Pounce. Missed. Meant it."),
+    [L_KEVIN_FOUND] = N("Found Kevin. Put him back.", "Kevin. There you are.", "Kevin was hiding. Badly."),
+    [L_GOLD_BURP] = N("Golden burp. Very rare."),
+    [L_PICKUP_NOTE] = N("A note. It says.", "Mail. Reading it."),
+    [L_NOTE_BLANK] = N("Kevin wrote. Give Chomp snack.", "It says. More snacks. Definitely."),
+
+    /* v6: clues, broccoli fixes, 20+ new funny interactions & visitors */
+    [L_BROC_SERVED] = N("Broccoli? Suspicious. Do not tickle me.", "Green tree. Mouth shut. Unless tickled."),
+    [L_BROC_DUMP] = N("Green thing gone. Good.", "Tipped out. Victory. Bring dots.", "Bye broccoli. Stay out."),
+    [L_GUM_SERVED] = N("Gum. Tap boot. Pump it.", "Bubblegum. Press boot to blow."),
+    [L_PANCAKE_SERVED] = N("Pancake. Jiggle to toss it.", "Flip my pancake. Jiggle or flick."),
+    [L_UHOH] = N("Uh oh. Tilt me to the rim.", "Emergency. Roll me to the edge.", "Gotta go. Tilt to the rim."),
+    [L_DRUM] = N("Boots. Cats. Boots. Snacks.", "Nice beat. Drop the crumb.", "Jar band. Keep tapping.",
+                 "Bip. Bop. Snack. Yeah."),
+    [L_SWIRL] = N("Spin cycle. Clean now.", "Washing machine. Shiny and dizzy.", "Swirl bath. Rude. Feels nice."),
+    [L_PEEK_OUT] = N("Whoa. Huge room. Zero snacks.", "I see a couch. Back inside.", "Too bright out there. Dropping.",
+                     "Big world. My jar is better."),
+    [L_BOTTOM_TAP] = N("Hey. Not the face. Flip me.", "Rude. Tap again to turn me.", "Wrong side. Flip or tap again."),
+    [L_BOTTOM_FLIP] = N("Fine. Face is back. Rude.", "Turned around. Happy now? Snack."),
+    [L_STRAW_TUG] = N("Hands off my straw. Slurp.", "Stop tugging. Brain freeze.", "My juice straw. Back off.",
+                      "Slurp battle. I win."),
+    [L_CLAP_SCARE] = N("Who clapped. Not scared.", "Loud noise. Stroke me. Quick.", "Eek. Dropped my crumb. Pet me."),
+    [L_CLAP_CALM] = N("Safe now. Mostly.", "Heart slowed. Good Giant.", "Braver now. Still want snack."),
+    [L_KNOCK2] = N("I said nobody. Go away.", "Still nobody. Unless snacks.", "Who knocks twice. Kevin?"),
+    [L_KNOCK3] = N("Fine. Come in. Bring dots.", "Password? Wrong. It is snack.", "You win. Have a crumb."),
+    [L_PINBALL_COMBO] = N("Pinball champion. Still dizzy.", "Three walls. New record. Ow.", "Geometry. I am good at it."),
+    [L_ROCK_SNUG] = N("Rock slower. Nice. Zzz.", "Keep rocking. Nearly asleep.", "Cozy sway. Five more crumbs."),
+    [L_CLIFF] = N("Steep. Very steep. Tilt me flat.", "Hanging on. Tilt back. Please.", "Sideways world. Crumbs sliding."),
+    [L_CLIFF_SAFE] = N("Saved. Good grip. Me.", "Flat again. Never doubted me.", "Phew. Gravity fixed."),
+    [L_STEAM_COMBO] = N("Fire plus ice. Now I am soup.", "Steam cloud. Perfect temperature.", "Hot and cold. Weird. Good."),
+    [L_FIZZ_CANDY] = N("Soda plus candy. Mistake. Wheee.", "Rocket fizz. Too fast. Burp."),
+    [L_LEMON_TICKLE] = N("Sour. Hee. Stop. Too sour.", "Pucker popped. Hic. Rude."),
+    [L_VISIT_DUCK] = N("Yellow impostor. Tap that duck.", "A duck. Suspicious. Tap it.", "Only one yellow boss. Tap it."),
+    [L_DUCK_SQUEAK] = N("It squeaked. Rude duck.", "Quack back. Tap it again.", "Squeaky rival. One more tap."),
+    [L_DUCK_WIN] = N("Duck gone. Still the yellowest.", "Victory. I am the roundest.", "Bye duck. Tell nobody."),
+    [L_VISIT_GHOST] = N("A ghost. Tap or blow it.", "Spooky. Blow it away. Quick.", "Ghost in my jar. Tap it."),
+    [L_GHOST_GONE] = N("Scared it off. Brave me.", "Ghost gone. I am fearless.", "Boo yourself. Ghost."),
+    [L_VISIT_FIREFLY] = N("Glowy bug. Tap it for me.", "Shiny snack. Catch that light.", "Flying lamp. Tap it."),
+    [L_FIREFLY_EAT] = N("Caught it. Tastes like lamp.", "Glowy tummy. Fancy.", "Sparkly snack. Ten out of ten."),
+    [L_VISIT_PLANE] = N("Paper bird. Tap or jiggle.", "Incoming mail. Catch that plane.", "Air mail. Tap it quick."),
+    [L_PLANE_CAUGHT] = N("Special delivery. Says feed Chomp.", "Caught the plane. Says bring dots.", "Paper plane. Best pilot. Me."),
+    [L_VISIT_SPIDER] = N("Eight legs. Too many. Tap it.", "Ceiling friend. Jiggle or tap.", "Spider above. Tap the web."),
+    [L_SPIDER_GONE] = N("I let it leave. Polite.", "Up the string. Bye legs.", "Web gone. Jar safe."),
+    [L_MAGIC_ASK] = N("Watch. Magic trick. Tap me.", "Magic show. Tap me or boot."),
+    [L_MAGIC_DO] = N("Ta da. Made a crumb. Magic.", "Ta da. Sparkles. Applause please.", "Magic. Nobody check my sleeves."),
+    [L_MAGIC_MISS] = N("Too magical. You blinked.", "Fine. No magic today."),
+    [L_FAINT_ASK] = N("Fainting. Need boop. Or stroke.", "So dramatic. Pet me to revive."),
+    [L_FAINT_UP] = N("Miracle. I live. Snack now?", "Revived. Thank you. Doctor Giant."),
+    [L_FAINT_SELF] = N("Fine. I will stand myself.", "Dramatic pause over. Hungry."),
+    [L_HIGHFIVE_ASK] = N("High five. Tap the glass.", "Do not leave me hanging. Tap glass."),
+    [L_HIGHFIVE_HIT] = N("High five. Nailed it. Ow.", "Slap. Best team. Us."),
+    [L_HIGHFIVE_MISS] = N("Left hanging. Rude. Kevin high five.", "Nobody tapped. Fine. Solo five."),
+    [L_WEATHER] = N("Jar weather. Sunny. Chance of crumbs.", "Forecast. Windy. If you blow.",
+                    "Jar weather. Mostly round.", "Cloud check. Zero snacks."),
+    [L_MIRROR] = N("Whoa. Who is that handsome ball.", "Hello glass Chomp. Looking round.",
+                   "Mirror check. Ten out of ten.", "Glass twin. Very stylish."),
+    [L_FORTUNE] = N("Fortune. A snack is near. Hopefully.", "I see a Giant. Holding me.",
+                    "Lucky number. Snack. Also seven.", "Warning. Broccoli lurks. Stay alert.",
+                    "Future bright. Crumbs everywhere."),
+    [L_TIP] = N("Tip. Swipe the edge for my menu.", "Tip. Jiggle me. Watch my face.",
+                "Tip. Hold boot. Say tell me a joke.", "Tip. Spin me flat for zoomies.",
+                "Tip. Flip me over. See my back.", "Tip. Broccoli? Tickle me first.",
+                "Tip. Tap my thought bubble for clues.", "Tip. Hold boot and shake. Oracle.",
+                "Tip. Stroke me ten times. I melt.", "Tip. Lights off and on. Morning.",
+                "Tip. Six fast boops. Hit the lid.", "Tip. Drag slow on glass. I pounce.",
+                "Tip. Rock me slowly for bedtime.", "Tip. Face down. I pause quietly.",
+                "Tip. Hold on glass. I sniff you.", "Tip. Tap book twice. See my hoard."),
+};
+
+static const char *const NAMES[] = {
+    "Brenda", "Keith", "Gary", "Doris", "Nigel", "Barb", "Kevin two", "Mabel", "Clive", "Dot", "Trevor",
+    "Pam", "Rodney", "Gwen", "Morris", "Sheila", "Dennis", "Bev", "Norman", "Wendy", "Stanley", "Agnes",
+    "Duncan", "Hilda", "Boris", "Fern", "Clyde", "Olive", "Herbert", "Peg", "Lionel", "Vera", "Bert",
+    "Ruth", "Gordon", "Edna", "Melvin", "Joan", "Rupert", "Ida",
+};
+
+static const char *const DREAMS[] = {
+    "socks", "dots", "cherries", "spoons", "clouds", "crumbs", "jars", "buttons", "pancakes", "lemons",
+    "hats", "Kevins", "boops", "burps", "noodles", "pickles", "beans", "carrots", "moons", "pebbles",
+    "cookies", "melons", "spiders", "teapots", "biscuits", "puddles", "ducks", "bagels", "forks", "peas",
+    "giants", "napkins", "sandwiches", "ladders", "trumpets", "sprouts", "wizards", "sofas",
+    "square circles", "quiet burps",
+};
+
+static uint16_t s_used[L_COUNT];
+
+int line_count(line_t set)
+{
+    int n = 0;
+    if (set < 0 || set >= L_COUNT || !LINES[set]) return 0;
+    while (LINES[set][n]) n++;
+    return n;
+}
+
+const char *line_pick(line_t set)
+{
+    int n = line_count(set);
+    if (!n) return "";
+    if (n > 16) n = 16;
+    uint16_t all = (uint16_t)((1u << n) - 1);
+    if ((s_used[set] & all) == all) s_used[set] = 0;
+    int free = 0;
+    for (int i = 0; i < n; i++) free += !((s_used[set] >> i) & 1);
+    int k = (int)(plat_rand() % (uint32_t)free);
+    for (int i = 0; i < n; i++) {
+        if ((s_used[set] >> i) & 1) continue;
+        if (k-- == 0) {
+            s_used[set] |= (uint16_t)(1u << i);
+            return LINES[set][i];
+        }
+    }
+    return LINES[set][0];
+}
+
+void line_decks_save(uint16_t *masks, int n)
+{
+    for (int i = 0; i < n && i < L_HOT_END_; i++) masks[i] = s_used[i];
+}
+
+void line_decks_load(const uint16_t *masks, int n)
+{
+    for (int i = 0; i < n && i < L_HOT_END_; i++) s_used[i] = masks[i];
+}
+
+const char *word_name(int i) { return NAMES[(unsigned)i % (sizeof(NAMES) / sizeof(NAMES[0]))]; }
+int word_name_count(void) { return sizeof(NAMES) / sizeof(NAMES[0]); }
+const char *word_dream(int i) { return DREAMS[(unsigned)i % (sizeof(DREAMS) / sizeof(DREAMS[0]))]; }
+int word_dream_count(void) { return sizeof(DREAMS) / sizeof(DREAMS[0]); }

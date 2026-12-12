@@ -1,0 +1,331 @@
+// Shared Retro Cartridge Library runtime: NVS config, OTA slot switching, rollback confirmation.
+#include "cartlib.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "esp_app_desc.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+
+static const char *TAG = "cartlib";
+#define CARTLIB_NS "cartlib"
+
+static bool s_nvs_ready = false;
+
+static esp_err_t ensure_nvs(void)
+{
+    if (s_nvs_ready) return ESP_OK;
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(TAG, "re-initializing NVS (%s)", esp_err_to_name(err));
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    if (err == ESP_OK) s_nvs_ready = true;
+    return err;
+}
+
+static const esp_partition_t *ota_part_by_slot(uint8_t slot)
+{
+    if (slot == 0)
+        return esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, NULL);
+    if (slot == 1)
+        return esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_1, NULL);
+    return NULL;
+}
+
+static bool part_is_valid_game(const esp_partition_t *p, esp_app_desc_t *desc)
+{
+    if (!p) return false;
+    if (esp_ota_get_partition_description(p, desc) != ESP_OK) return false;
+    if (desc->project_name[0] == '\0') return false;
+    /* Ignore if someone accidentally flashed the library itself into an OTA slot */
+    if (!strcmp(desc->project_name, "library")) return false;
+    return true;
+}
+
+esp_err_t cartlib_init(const char *game_id)
+{
+    esp_err_t err = ensure_nvs();
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    const esp_app_desc_t *desc = esp_app_get_description();
+
+    if (running && running->subtype != ESP_PARTITION_SUBTYPE_APP_FACTORY) {
+        esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
+        if (esp_ota_get_state_partition(running, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+            esp_err_t merr = esp_ota_mark_app_valid_cancel_rollback();
+            ESP_LOGI(TAG, "marked OTA slot %s valid (%s)", running->label, esp_err_to_name(merr));
+        }
+        uint8_t slot = (running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1) ? 1 : 0;
+        const char *id = (game_id && game_id[0]) ? game_id : desc->project_name;
+        const char *ver = desc->version;
+        /* Keep existing SHA if matching id+ver+slot, otherwise update NVS record */
+        cartlib_installed_t cur = {0};
+        bool keep_sha = cartlib_get_installed(&cur) && cur.slot == slot &&
+                        !strcmp(cur.id, id) && !strcmp(cur.version, ver);
+        cartlib_set_installed(id, ver, keep_sha ? cur.sha : "", slot);
+    }
+
+    ESP_LOGI(TAG, "booted %s v%s from %s",
+             (game_id && game_id[0]) ? game_id : desc->project_name,
+             desc->version,
+             running ? running->label : "?");
+    return err;
+}
+
+void cartlib_return_to_library(void)
+{
+    const esp_partition_t *fac = esp_partition_find_first(
+        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+    if (!fac) {
+        ESP_LOGE(TAG, "factory (Library) partition not found!");
+        return;
+    }
+    ESP_LOGI(TAG, "switching boot partition -> factory (Retro Cartridge Library)...");
+    esp_err_t err = esp_ota_set_boot_partition(fac);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_set_boot_partition(factory) failed: %s", esp_err_to_name(err));
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(80));
+    esp_restart();
+}
+
+esp_err_t cartlib_set_installed(const char *id, const char *ver, const char *sha, uint8_t slot)
+{
+    if (ensure_nvs() != ESP_OK) return ESP_FAIL;
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(CARTLIB_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+    if (id)  nvs_set_str(h, "inst_id", id);
+    if (ver) nvs_set_str(h, "inst_ver", ver);
+    if (sha) nvs_set_str(h, "inst_sha", sha);
+    nvs_set_u8(h, "inst_slot", slot);
+    err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
+const esp_partition_t *cartlib_next_install_partition(uint8_t *slot_out)
+{
+    cartlib_installed_t cur = {0};
+    uint8_t next_slot = 0;
+    if (cartlib_get_installed(&cur) && cur.valid && cur.slot == 0) next_slot = 1;
+    if (slot_out) *slot_out = next_slot;
+    return ota_part_by_slot(next_slot);
+}
+
+bool cartlib_get_installed(cartlib_installed_t *out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    out->slot = 0xFF;
+
+    uint8_t saved_slot = 0xFF;
+    char saved_sha[20] = {0};
+    if (ensure_nvs() == ESP_OK) {
+        nvs_handle_t h;
+        if (nvs_open(CARTLIB_NS, NVS_READONLY, &h) == ESP_OK) {
+            uint8_t s = 0xFF;
+            if (nvs_get_u8(h, "inst_slot", &s) == ESP_OK) saved_slot = s;
+            size_t n = sizeof(saved_sha);
+            if (nvs_get_str(h, "inst_sha", saved_sha, &n) != ESP_OK) saved_sha[0] = '\0';
+            nvs_close(h);
+        }
+    }
+
+    /* Try saved slot first, then scan ota_0 and ota_1 so we always reflect true flash contents */
+    uint8_t order[3] = {saved_slot, 0, 1};
+    for (int i = 0; i < 3; i++) {
+        uint8_t sl = order[i];
+        if (sl > 1) continue;
+        const esp_partition_t *p = ota_part_by_slot(sl);
+        esp_app_desc_t desc;
+        if (part_is_valid_game(p, &desc)) {
+            out->valid = true;
+            out->slot = sl;
+            snprintf(out->id, sizeof(out->id), "%.23s", desc.project_name);
+            snprintf(out->version, sizeof(out->version), "%.31s", desc.version);
+            if (sl == saved_slot)
+                snprintf(out->sha, sizeof(out->sha), "%.19s", saved_sha);
+            return true;
+        }
+    }
+    return false;
+}
+
+esp_err_t cartlib_launch_installed(void)
+{
+    cartlib_installed_t inst;
+    if (!cartlib_get_installed(&inst) || !inst.valid) {
+        ESP_LOGW(TAG, "no valid game cartridge installed in ota_0/ota_1");
+        return ESP_ERR_NOT_FOUND;
+    }
+    const esp_partition_t *p = ota_part_by_slot(inst.slot);
+    if (!p) return ESP_ERR_NOT_FOUND;
+    ESP_LOGI(TAG, "launching cartridge %s v%s from %s...", inst.id, inst.version, p->label);
+    esp_err_t err = esp_ota_set_boot_partition(p);
+    if (err != ESP_OK) return err;
+    vTaskDelay(pdMS_TO_TICKS(80));
+    esp_restart();
+    return ESP_OK;
+}
+
+bool cartlib_get_net(cartlib_net_t *out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->server_url, sizeof(out->server_url), "%s", CARTLIB_DEFAULT_SERVER);
+    if (ensure_nvs() != ESP_OK) return false;
+    nvs_handle_t h;
+    if (nvs_open(CARTLIB_NS, NVS_READONLY, &h) != ESP_OK) return false;
+    size_t n = sizeof(out->ssid);
+    bool has_ssid = (nvs_get_str(h, "wifi_ssid", out->ssid, &n) == ESP_OK && out->ssid[0] != '\0');
+    n = sizeof(out->pass);
+    if (nvs_get_str(h, "wifi_pass", out->pass, &n) != ESP_OK) out->pass[0] = '\0';
+    n = sizeof(out->server_url);
+    if (nvs_get_str(h, "server_url", out->server_url, &n) != ESP_OK || out->server_url[0] == '\0')
+        snprintf(out->server_url, sizeof(out->server_url), "%s", CARTLIB_DEFAULT_SERVER);
+    nvs_close(h);
+    return has_ssid;
+}
+
+esp_err_t cartlib_set_net(const cartlib_net_t *in)
+{
+    if (!in || ensure_nvs() != ESP_OK) return ESP_ERR_INVALID_ARG;
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(CARTLIB_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+    nvs_set_str(h, "wifi_ssid", in->ssid);
+    nvs_set_str(h, "wifi_pass", in->pass);
+    if (in->server_url[0]) nvs_set_str(h, "server_url", in->server_url);
+    err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
+const char *cartlib_running_version(void)
+{
+    const esp_app_desc_t *desc = esp_app_get_description();
+    return (desc && desc->version[0]) ? desc->version : "0.0.0";
+}
+
+void cartlib_device_id(char out[18])
+{
+    uint8_t mac[6] = {0};
+    esp_efuse_mac_get_default(mac);
+    snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+}
+
+static void parse_semver(const char *s, int v[3])
+{
+    v[0] = v[1] = v[2] = 0;
+    if (!s) return;
+    while (*s == 'v' || *s == 'V' || *s == ' ') s++;
+    int idx = 0;
+    while (*s && idx < 3) {
+        if (*s >= '0' && *s <= '9') {
+            v[idx] = v[idx] * 10 + (*s - '0');
+        } else if (*s == '.') {
+            idx++;
+        } else {
+            break;
+        }
+        s++;
+    }
+}
+
+int cartlib_cmp_ver(const char *a, const char *b)
+{
+    int va[3], vb[3];
+    parse_semver(a, va);
+    parse_semver(b, vb);
+    for (int i = 0; i < 3; i++) {
+        if (va[i] < vb[i]) return -1;
+        if (va[i] > vb[i]) return 1;
+    }
+    return 0;
+}
+
+bool cartlib_combo_tick(bool boot_down, bool pwr_down, int64_t now_us)
+{
+    static bool s_holding = false;
+    static bool s_fired = false;
+    static int64_t s_t0 = 0;
+    if (boot_down && pwr_down) {
+        if (!s_holding) {
+            s_holding = true;
+            s_fired = false;
+            s_t0 = now_us;
+        } else if (!s_fired && (now_us - s_t0) >= CARTLIB_COMBO_HOLD_US) {
+            s_fired = true;
+            return true;
+        }
+    } else {
+        s_holding = false;
+        s_fired = false;
+    }
+    return false;
+}
+
+/* Dedicated persistent save partition lookup table (matches each game's store.c magic). */
+typedef struct {
+    const char *game_id;
+    const char *part_name;
+    uint32_t    magic;
+} save_map_t;
+
+static const save_map_t SAVE_MAP[] = {
+    {"monvale",   "mon",  0x314E4F4Du}, /* MON1 */
+    {"minigp",    "kart", 0x3154524Bu}, /* KRT1 */
+    {"lamplight", "lamp", 0x31504D4Cu}, /* LMP1 */
+    {"ringroad",  "city", 0x31595443u}, /* CTY1 */
+    {"chomp",     "pet",  0x31544550u}, /* PET1 */
+};
+
+static const save_map_t *find_save_map(const char *game_id)
+{
+    if (!game_id) return NULL;
+    for (size_t i = 0; i < sizeof(SAVE_MAP) / sizeof(SAVE_MAP[0]); i++) {
+        if (!strcmp(SAVE_MAP[i].game_id, game_id)) return &SAVE_MAP[i];
+    }
+    return NULL;
+}
+
+bool cartlib_has_save(const char *game_id)
+{
+    const save_map_t *m = find_save_map(game_id);
+    if (!m) return false;
+    const esp_partition_t *p = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
+    if (!p) return false;
+    /* Each store.c writes 512-byte slots starting with a 4-byte magic word. */
+    for (size_t off = 0; off < p->size; off += 512) {
+        uint32_t magic = 0;
+        if (esp_partition_read(p, off, &magic, sizeof(magic)) == ESP_OK && magic == m->magic) {
+            return true;
+        }
+    }
+    return false;
+}
+
+esp_err_t cartlib_wipe_save(const char *game_id)
+{
+    const save_map_t *m = find_save_map(game_id);
+    if (!m) return ESP_ERR_NOT_FOUND;
+    const esp_partition_t *p = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
+    if (!p) return ESP_ERR_NOT_FOUND;
+    ESP_LOGI(TAG, "erasing save partition '%s' for %s (%lu KB)",
+             p->label, game_id, (unsigned long)(p->size / 1024));
+    return esp_partition_erase_range(p, 0, p->size);
+}

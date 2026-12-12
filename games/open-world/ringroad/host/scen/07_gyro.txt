@@ -1,0 +1,70 @@
+# Gyro steering: turn the board like a wheel (left turns left), a finger on the top half is gas and
+# on the bottom half brake, then reverse. On foot the finger steers as always.
+tap 77 77
+wait 0.5
+boot
+wait 0.3
+expect incar == 1
+set steer 2
+# held straight: gas, and the car keeps its heading
+mark
+hold 77 30 1.2
+expect spd > 25
+expect turned > -8
+expect turned < 8
+snap straight
+# turn the board 30 degrees left: the car turns left (anticlockwise on screen)
+wheel 30 0.2
+mark
+hold 77 30 0.6
+expect wheel > 25
+expect turned < -25
+snap left
+# and right
+wheel -30 0.4
+mark
+hold 77 30 0.6
+expect turned > 25
+wheel 0 0.2
+# bottom half: brake to a stop, then back up
+hold 77 130 1.5
+expect spd < 30
+hold 77 130 2.0
+status
+# SET LEVEL makes wherever the board is now the middle
+wheel 20 0.2
+expect wheel > 15
+pwr
+wait 0.3
+tap 77 92
+tap 77 92
+expect wheel < 3
+expect wheel > -3
+boot
+boot
+expect mode == 1
+# on foot, the finger steers
+boot
+wait 0.3
+expect incar == 0
+down 77 130
+wait 1
+expect spd > 20
+up
+# a quick turn is followed at once (the gyro), not only after a lag (gravity alone)
+wheel 0 0.3
+set steer 2
+wait 1
+wheel 30 0.1
+expect wheel > 22
+# a gyro that reads the other way round is noticed (gravity disagrees) and turned round
+gyroflip
+wheel -40 0.4
+wheel 40 0.4
+wheel -40 0.4
+wheel 40 0.4
+wheel 0 0.3
+wait 1
+wheel 30 0.1
+expect wheel > 22
+sheet 07_gyro.png 3

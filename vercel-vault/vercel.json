@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/catalog.json", "destination": "/api/catalog" },
+    { "source": "/api/device/catalog.json", "destination": "/api/device-catalog" },
+    { "source": "/api/games/:id.bin", "destination": "/api/download?kind=game&id=:id" },
+    { "source": "/api/download/:id", "destination": "/api/download?kind=file&id=:id" }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "same-origin" }
+      ]
+    }
+  ]
+}

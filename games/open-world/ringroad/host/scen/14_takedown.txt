@@ -1,0 +1,18 @@
+# One takedown job from the garage, played by the simulator's autopilot (god mode: no damage, no clock).
+tap 77 77
+wait 0.5
+set god 1
+boot
+wait 0.3
+expect incar == 1
+set job 4
+expect job == 4
+wait 2
+snap start
+autojob 180
+status
+snap end
+expect jobs == 1
+expect mult == 2
+expect heat == 0
+sheet 14_takedown.png 2

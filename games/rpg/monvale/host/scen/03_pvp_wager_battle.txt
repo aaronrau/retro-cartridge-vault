@@ -1,0 +1,78 @@
+# Scenario 03: System Menu -> 2P Link, Live P2 on Map & Overworld, Walk-into-P2 1-Tap Bet PvP!
+tap 77 116
+expect mode == 1
+set level 8
+# Open System Menu (MENU) -> 2P LINK
+tap 98 132
+expect mode == 5
+tap 77 74
+expect mode == 8
+snap 01_bt_screen
+mp link 1 -46
+expect mplinked == 1
+tap 102 116
+expect mode == 1
+# Inject P2 walking right beside us (24,24) -> inspect on BOTH Overworld & World Map!
+mp p2state 24 24 7 4
+expect mpp2 == 1
+snap 02_overworld_with_p2
+tap 55 132
+expect mode == 3
+snap 03_map_with_p2
+tap 100 128
+expect mode == 1
+# Auto-popup straight to 1-tap "WIN CORALIS / TAP 1 TO BET:" screen!
+mp p2ctrl 1 1 7 4 2
+expect mode == 7
+expect wager == 2
+snap 04_auto_popup_win_coralis
+tap 77 118
+expect mode == 1
+step 1.6
+# Walk right INTO P2 -> opens "BET WHICH?" -> bet PYROKIT -> P2 accepts CORALIS L4 -> GO!
+hold 125 77 0.35
+expect mode == 7
+expect wager == 2
+tap 77 40
+expect wager == 3
+mp p2roster 7 4 1 7 4 1 3
+snap 05_the_deal_go
+tap 77 98
+expect mode == 2
+expect btype == 2
+snap 06_pvp_clean_3btn
+autofight pvp
+expect bres == 0
+expect pvpwin == 1
+expect monswon == 1
+expect nmon == 2
+expect mon1sp == 7
+expect mon1lv == 4
+expect mon1pvp == 1
+expect dexcaught == 2
+snap 07_pvp_won_claimed
+step 0.4
+tap 77 112
+expect mode == 1
+# Lose bet -> PYROKIT removed, CORALIS remains!
+mp bet 0
+mp p2roster 63 18 1 63 18 1 4
+mp accept
+autofight pvp
+expect bres == 1
+expect monslost == 1
+expect nmon == 1
+expect leadsp == 7
+snap 08_pvp_lost_vs_mythic
+step 0.4
+tap 77 112
+# Lose very last monster -> hatches fresh Lv.1 starter (no softlock)!
+mp bet 0
+mp p2roster 63 18 1 63 18 1 5
+mp accept
+autofight pvp
+expect bres == 1
+expect monslost == 2
+expect nmon == 1
+expect leadlv == 1
+sheet 03_pvp_wager_battle.png 4

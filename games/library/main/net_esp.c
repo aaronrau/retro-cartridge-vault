@@ -1,0 +1,922 @@
+// Retro Cartridge Library Wi-Fi + SoftAP Portal + UDP Discovery + HTTP Catalog + Streaming SHA-256 OTA.
+#include "net_esp.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cartlib.h"
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_event.h"
+#include "esp_heap_caps.h"
+#include "esp_http_client.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "lwip/inet.h"
+#include "lwip/sockets.h"
+#include "mbedtls/sha256.h"
+
+static const char *TAG = "net_esp";
+
+#define WIFI_CONNECTED_BIT BIT0
+#define WIFI_FAIL_BIT      BIT1
+#define AP_SSID            "RETROCART-SETUP"
+
+typedef enum {
+    CMD_CONNECT_AND_SYNC = 1,
+    CMD_SYNC,
+    CMD_INSTALL,
+    CMD_AP_START,
+    CMD_AP_STOP,
+    CMD_FIND_LAN,
+} net_cmd_type_t;
+
+typedef struct {
+    net_cmd_type_t type;
+    lib_game_t     game;
+} net_cmd_t;
+
+static EventGroupHandle_t s_ev;
+static QueueHandle_t      s_cmd_q;
+static esp_netif_t       *s_sta_netif;
+static esp_netif_t       *s_ap_netif;
+static httpd_handle_t     s_httpd;
+static int                s_retry_n;
+static bool               s_ap_active;
+
+static cartlib_net_t      s_cfg;
+static lib_net_status_t   s_st;
+static char               s_mac[18];
+
+static void push_status(void)
+{
+    snprintf(s_st.ssid, sizeof(s_st.ssid), "%.32s", s_cfg.ssid);
+    snprintf(s_st.server_url, sizeof(s_st.server_url), "%.95s", s_cfg.server_url);
+    lib_on_net_status(&s_st);
+}
+
+static void refresh_slot_info(void)
+{
+    cartlib_installed_t ci;
+    lib_slot_t sl = {0};
+    if (cartlib_get_installed(&ci) && ci.valid) {
+        sl.valid = true;
+        snprintf(sl.id, sizeof(sl.id), "%.23s", ci.id);
+        snprintf(sl.ver, sizeof(sl.ver), "%.15s", ci.version);
+        sl.slot = ci.slot;
+    }
+    lib_on_slot(&sl);
+}
+
+static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+        if (!s_ap_active && s_cfg.ssid[0]) esp_wifi_connect();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        s_st.ip[0] = '\0';
+        if (!s_ap_active && s_cfg.ssid[0] && s_retry_n < 5) {
+            s_retry_n++;
+            s_st.wifi = WIFI_CONNECTING;
+            push_status();
+            esp_wifi_connect();
+        } else {
+            if (!s_ap_active) {
+                s_st.wifi = WIFI_ERROR;
+                snprintf(s_st.err, sizeof(s_st.err), "WIFI FAILED");
+                push_status();
+            }
+            xEventGroupSetBits(s_ev, WIFI_FAIL_BIT);
+        }
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        ip_event_got_ip_t *ev = (ip_event_got_ip_t *)data;
+        snprintf(s_st.ip, sizeof(s_st.ip), IPSTR, IP2STR(&ev->ip_info.ip));
+        s_retry_n = 0;
+        s_st.wifi = WIFI_CONNECTED;
+        s_st.err[0] = '\0';
+        ESP_LOGI(TAG, "Wi-Fi connected! IP=%s", s_st.ip);
+        push_status();
+        xEventGroupSetBits(s_ev, WIFI_CONNECTED_BIT);
+    }
+}
+
+/* --- UDP LAN Auto-Discovery (port 8089: "RETROCART?" -> "RETROCART http://...") --- */
+static bool discover_server_udp(char *out_url, size_t out_n)
+{
+    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock < 0) return false;
+    int bc = 1;
+    setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &bc, sizeof(bc));
+    struct timeval tv = {.tv_sec = 0, .tv_usec = 850000};
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
+    struct sockaddr_in dst = {0};
+    dst.sin_family = AF_INET;
+    dst.sin_port = htons(CARTLIB_UDP_PORT);
+    dst.sin_addr.s_addr = htonl(INADDR_BROADCAST);
+
+    const char *req = "RETROCART?";
+    sendto(sock, req, strlen(req), 0, (struct sockaddr *)&dst, sizeof(dst));
+
+    char buf[160];
+    struct sockaddr_in from = {0};
+    socklen_t flen = sizeof(from);
+    int r = recvfrom(sock, buf, sizeof(buf) - 1, 0, (struct sockaddr *)&from, &flen);
+    close(sock);
+    if (r <= 0) return false;
+    buf[r] = '\0';
+    if (strncmp(buf, "RETROCART ", 10) != 0) return false;
+    char *url = buf + 10;
+    while (*url == ' ') url++;
+    char *end = url + strlen(url);
+    while (end > url && (end[-1] == '\r' || end[-1] == '\n' || end[-1] == ' ')) *--end = '\0';
+    if (strncmp(url, "http://", 7) != 0) return false;
+    snprintf(out_url, out_n, "%.95s", url);
+    ESP_LOGI(TAG, "UDP discovered Retro Cartridge Server: %s", out_url);
+    return true;
+}
+
+/* --- HTTP Helpers --- */
+typedef struct {
+    char  *buf;
+    size_t len;
+    size_t cap;
+} http_buf_t;
+
+static esp_err_t on_http_data(esp_http_client_event_t *evt)
+{
+    http_buf_t *b = (http_buf_t *)evt->user_data;
+    if (evt->event_id == HTTP_EVENT_ON_DATA && b && b->buf && evt->data_len > 0) {
+        size_t avail = (b->cap > b->len + 1) ? (b->cap - b->len - 1) : 0;
+        size_t take = ((size_t)evt->data_len < avail) ? (size_t)evt->data_len : avail;
+        if (take > 0) {
+            memcpy(b->buf + b->len, evt->data, take);
+            b->len += take;
+            b->buf[b->len] = '\0';
+        }
+    }
+    return ESP_OK;
+}
+
+static void uppercase_trim(char *dst, size_t n, const char *src)
+{
+    if (!n) return;
+    if (!src) { dst[0] = '\0'; return; }
+    size_t o = 0;
+    for (; *src && o + 1 < n; src++) {
+        unsigned char c = (unsigned char)*src;
+        dst[o++] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : (char)c;
+    }
+    dst[o] = '\0';
+}
+
+static void normalize_server_url(char *dst, size_t n, const char *raw)
+{
+    if (!n) return;
+    if (!raw) { snprintf(dst, n, "%s", CARTLIB_DEFAULT_SERVER); return; }
+    while (*raw == ' ' || *raw == '\t') raw++;
+    if (!raw[0]) { snprintf(dst, n, "%s", CARTLIB_DEFAULT_SERVER); return; }
+
+    char tmp[112];
+    if (!strncmp(raw, "http://", 7) || !strncmp(raw, "https://", 8)) {
+        snprintf(tmp, sizeof(tmp), "%s", raw);
+    } else if (strchr(raw, ':')) {
+        snprintf(tmp, sizeof(tmp), "http://%s", raw);
+    } else if (strstr(raw, ".vercel.app")) {
+        snprintf(tmp, sizeof(tmp), "https://%s", raw);
+    } else {
+        snprintf(tmp, sizeof(tmp), "http://%s:8088", raw);
+    }
+    size_t len = strlen(tmp);
+    while (len > 0 && (tmp[len - 1] == '/' || tmp[len - 1] == ' ' || tmp[len - 1] == '\r' || tmp[len - 1] == '\n'))
+        tmp[--len] = '\0';
+    snprintf(dst, n, "%.95s", tmp);
+}
+
+static bool fetch_catalog_from(const char *base_url)
+{
+    char url[160];
+    snprintf(url, sizeof(url), "%s/api/device/catalog.json", base_url);
+
+    char *body = heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!body) body = malloc(16384);
+    if (!body) return false;
+    body[0] = '\0';
+    http_buf_t hb = {.buf = body, .len = 0, .cap = 16384};
+
+    esp_http_client_config_t hc = {
+        .url = url,
+        .timeout_ms = 9000,
+        .buffer_size = 2048,
+        .buffer_size_tx = 1024,
+        .max_redirection_count = 5,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = on_http_data,
+        .user_data = &hb,
+    };
+    esp_http_client_handle_t cl = esp_http_client_init(&hc);
+    if (!cl) { free(body); return false; }
+    esp_err_t err = esp_http_client_perform(cl);
+    int code = esp_http_client_get_status_code(cl);
+    esp_http_client_cleanup(cl);
+
+    if (err != ESP_OK || code != 200 || hb.len == 0) {
+        ESP_LOGW(TAG, "catalog fetch %s failed: err=%s code=%d", url, esp_err_to_name(err), code);
+        free(body);
+        return false;
+    }
+
+    cJSON *root = cJSON_Parse(body);
+    free(body);
+    if (!root) {
+        ESP_LOGW(TAG, "catalog JSON parse error");
+        return false;
+    }
+
+    cJSON *arr = cJSON_GetObjectItem(root, "games");
+    if (!cJSON_IsArray(arr)) {
+        cJSON_Delete(root);
+        return false;
+    }
+
+    lib_game_t *list = calloc(LIB_MAX_GAMES, sizeof(lib_game_t));
+    if (!list) { cJSON_Delete(root); return false; }
+    int count = 0;
+
+    cJSON *it = NULL;
+    cJSON_ArrayForEach(it, arr) {
+        if (count >= LIB_MAX_GAMES) break;
+        cJSON *jid   = cJSON_GetObjectItem(it, "id");
+        cJSON *jname = cJSON_GetObjectItem(it, "name");
+        cJSON *jver  = cJSON_GetObjectItem(it, "ver");
+        if (!cJSON_IsString(jid) || !cJSON_IsString(jname) || !cJSON_IsString(jver)) continue;
+
+        lib_game_t *g = &list[count];
+        snprintf(g->id, sizeof(g->id), "%.23s", jid->valuestring);
+        uppercase_trim(g->name, sizeof(g->name), jname->valuestring);
+        snprintf(g->ver, sizeof(g->ver), "%.15s", jver->valuestring);
+
+        cJSON *jgen = cJSON_GetObjectItem(it, "genre");
+        uppercase_trim(g->genre, sizeof(g->genre), cJSON_IsString(jgen) ? jgen->valuestring : "RETRO GAME");
+
+        cJSON *jsz = cJSON_GetObjectItem(it, "size");
+        g->size = cJSON_IsNumber(jsz) ? (uint32_t)jsz->valuedouble : 0;
+
+        cJSON *jsha = cJSON_GetObjectItem(it, "sha256");
+        if (cJSON_IsString(jsha)) snprintf(g->sha256, sizeof(g->sha256), "%.64s", jsha->valuestring);
+
+        cJSON *jbin = cJSON_GetObjectItem(it, "bin");
+        if (cJSON_IsString(jbin)) snprintf(g->bin_path, sizeof(g->bin_path), "%.63s", jbin->valuestring);
+        else snprintf(g->bin_path, sizeof(g->bin_path), "/api/games/%s.bin", g->id);
+
+        cJSON *jsh = cJSON_GetObjectItem(it, "shell");
+        g->shell = cJSON_IsNumber(jsh) ? (uint8_t)jsh->valueint : (uint8_t)(count & 7);
+
+        cJSON *jic = cJSON_GetObjectItem(it, "icon");
+        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 6);
+
+        cJSON *jnotes = cJSON_GetObjectItem(it, "notes");
+        g->note_n = 0;
+        if (cJSON_IsArray(jnotes)) {
+            cJSON *jn = NULL;
+            cJSON_ArrayForEach(jn, jnotes) {
+                if (g->note_n >= LIB_MAX_NOTES) break;
+                if (cJSON_IsString(jn)) {
+                    uppercase_trim(g->notes[g->note_n], sizeof(g->notes[0]), jn->valuestring);
+                    g->note_n++;
+                }
+            }
+        }
+        count++;
+    }
+
+    cJSON_Delete(root);
+    lib_on_catalog(list, count);
+    free(list);
+    ESP_LOGI(TAG, "synced %d retro cartridges from %s", count, base_url);
+    return count > 0;
+}
+
+static void post_device_checkin(const char *base_url)
+{
+    char url[160], payload[220];
+    snprintf(url, sizeof(url), "%s/api/checkin", base_url);
+    cartlib_installed_t ci = {0};
+    cartlib_get_installed(&ci);
+    snprintf(payload, sizeof(payload),
+             "{\"mac\":\"%s\",\"ip\":\"%s\",\"lib_ver\":\"%s\",\"slot_id\":\"%s\",\"slot_ver\":\"%s\"}",
+             s_mac, s_st.ip, cartlib_running_version(),
+             ci.valid ? ci.id : "", ci.valid ? ci.version : "");
+
+    esp_http_client_config_t hc = {
+        .url = url,
+        .timeout_ms = 4000,
+        .method = HTTP_METHOD_POST,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+    };
+    esp_http_client_handle_t cl = esp_http_client_init(&hc);
+    if (!cl) return;
+    esp_http_client_set_header(cl, "Content-Type", "application/json");
+    esp_http_client_set_post_field(cl, payload, (int)strlen(payload));
+    esp_http_client_perform(cl);
+    esp_http_client_cleanup(cl);
+}
+
+static void do_sync(void)
+{
+    if (s_st.wifi != WIFI_CONNECTED) return;
+    s_st.syncing = true;
+    push_status();
+
+    bool ok = false;
+    if (s_cfg.server_url[0]) {
+        ok = fetch_catalog_from(s_cfg.server_url);
+    }
+    if (!ok) {
+        char found[96] = {0};
+        if (discover_server_udp(found, sizeof(found))) {
+            snprintf(s_cfg.server_url, sizeof(s_cfg.server_url), "%s", found);
+            cartlib_set_net(&s_cfg);
+            ok = fetch_catalog_from(s_cfg.server_url);
+        }
+    }
+    s_st.syncing = false;
+    s_st.synced = ok;
+    if (ok) {
+        s_st.err[0] = '\0';
+        post_device_checkin(s_cfg.server_url);
+    } else {
+        snprintf(s_st.err, sizeof(s_st.err), "HOST OFFLINE");
+    }
+    push_status();
+}
+
+/* Capture authoritative X-Cart-Sha256 & X-Cart-Version headers from the download response */
+typedef struct {
+    char sha256[65];
+    char ver[16];
+} ota_hdr_t;
+
+static esp_err_t on_ota_header(esp_http_client_event_t *evt)
+{
+    ota_hdr_t *h = (ota_hdr_t *)evt->user_data;
+    if (evt->event_id == HTTP_EVENT_ON_HEADER && h && evt->header_key && evt->header_value) {
+        if (strcasecmp(evt->header_key, "X-Cart-Sha256") == 0) {
+            snprintf(h->sha256, sizeof(h->sha256), "%.64s", evt->header_value);
+        } else if (strcasecmp(evt->header_key, "X-Cart-Version") == 0) {
+            snprintf(h->ver, sizeof(h->ver), "%.15s", evt->header_value);
+        }
+    }
+    return ESP_OK;
+}
+
+/* --- Streaming HTTP OTA Installer into Inactive ota_0 / ota_1 Slot with SHA-256 Verification --- */
+static void do_install(const lib_game_t *g)
+{
+    if (!g || s_st.wifi != WIFI_CONNECTED || !s_cfg.server_url[0]) {
+        lib_on_install_progress(INST_ERROR, 0, 0, "NO WIFI");
+        return;
+    }
+
+    uint8_t target_slot = 0;
+    const esp_partition_t *part = cartlib_next_install_partition(&target_slot);
+    if (!part) {
+        lib_on_install_progress(INST_ERROR, 0, 0, "NO OTA SLOT");
+        return;
+    }
+
+    char url[180];
+    if (!strncmp(g->bin_path, "http://", 7) || !strncmp(g->bin_path, "https://", 8))
+        snprintf(url, sizeof(url), "%s", g->bin_path);
+    else
+        snprintf(url, sizeof(url), "%s%s", s_cfg.server_url, g->bin_path);
+
+    ESP_LOGI(TAG, "OTA installing %s v%s -> %s (%s)", g->id, g->ver, part->label, url);
+    lib_on_install_progress(INST_DOWNLOAD, 0, g->size, "CONNECTING...");
+
+    ota_hdr_t hdr = {0};
+    esp_http_client_config_t hc = {
+        .url = url,
+        .timeout_ms = 20000,
+        .buffer_size = 4096,
+        .buffer_size_tx = 1024,
+        .max_redirection_count = 5,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = on_ota_header,
+        .user_data = &hdr,
+    };
+    esp_http_client_handle_t cl = esp_http_client_init(&hc);
+    if (!cl) {
+        lib_on_install_progress(INST_ERROR, 0, g->size, "HTTP INIT ERR");
+        return;
+    }
+
+    esp_err_t err = esp_http_client_open(cl, 0);
+    if (err != ESP_OK) {
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, g->size, "OPEN FAILED");
+        return;
+    }
+
+    int64_t content_len = esp_http_client_fetch_headers(cl);
+    int code = esp_http_client_get_status_code(cl);
+    if (code != 200) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, g->size, "HTTP NOT 200");
+        return;
+    }
+
+    uint32_t total = (content_len > 0) ? (uint32_t)content_len : g->size;
+    if (total > part->size) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, total, "TOO LARGE");
+        return;
+    }
+
+    esp_ota_handle_t ota_h = 0;
+    err = esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &ota_h);
+    if (err != ESP_OK) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, total, "FLASH ERASE ERR");
+        return;
+    }
+
+    uint8_t *buf = heap_caps_malloc(4096, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!buf) buf = malloc(4096);
+    if (!buf) {
+        esp_ota_abort(ota_h);
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, total, "NO MEMORY");
+        return;
+    }
+
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    mbedtls_sha256_starts(&sha, 0);
+
+    uint32_t done = 0;
+    bool ok = true;
+    int64_t last_ui = 0;
+
+    for (;;) {
+        int r = esp_http_client_read(cl, (char *)buf, 4096);
+        if (r < 0) {
+            ESP_LOGE(TAG, "HTTP read error at %lu bytes", (unsigned long)done);
+            ok = false;
+            break;
+        }
+        if (r == 0) {
+            if (esp_http_client_is_complete_data_received(cl) || (total > 0 && done >= total)) break;
+            ok = false;
+            break;
+        }
+        if (done == 0 && buf[0] != 0xE9) {
+            ESP_LOGE(TAG, "bad ESP image magic byte 0x%02x", buf[0]);
+            ok = false;
+            break;
+        }
+        mbedtls_sha256_update(&sha, buf, (size_t)r);
+        err = esp_ota_write(ota_h, buf, (size_t)r);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "esp_ota_write failed: %s", esp_err_to_name(err));
+            ok = false;
+            break;
+        }
+        done += (uint32_t)r;
+        int64_t now = esp_timer_get_time();
+        if (now - last_ui > 120000 || done == total) {
+            last_ui = now;
+            lib_on_install_progress(INST_DOWNLOAD, done, total ? total : done, "FLASHING CART...");
+        }
+    }
+
+    free(buf);
+    esp_http_client_close(cl);
+    esp_http_client_cleanup(cl);
+
+    if (!ok || done < 32768 || (total > 0 && done != total)) {
+        mbedtls_sha256_free(&sha);
+        esp_ota_abort(ota_h);
+        lib_on_install_progress(INST_ERROR, done, total, "INCOMPLETE DL");
+        return;
+    }
+
+    lib_on_install_progress(INST_VERIFY, done, done, "VERIFYING SHA...");
+    uint8_t digest[32];
+    mbedtls_sha256_finish(&sha, digest);
+    mbedtls_sha256_free(&sha);
+
+    char hex[65];
+    for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", digest[i]);
+
+    /* Prefer authoritative X-Cart-Sha256 header sent with this exact response stream so
+     * rebuilding a game on the server never causes a stale-cache checksum mismatch. */
+    const char *exp_sha = (strlen(hdr.sha256) == 64) ? hdr.sha256 : g->sha256;
+    if (exp_sha[0] && strcasecmp(hex, exp_sha) != 0) {
+        ESP_LOGE(TAG, "SHA256 mismatch! got=%s exp=%s (hdr=%s)", hex, exp_sha, hdr.sha256);
+        esp_ota_abort(ota_h);
+        lib_on_install_progress(INST_ERROR, done, done, "BAD CHECKSUM");
+        return;
+    }
+
+    err = esp_ota_end(ota_h);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_end failed: %s", esp_err_to_name(err));
+        lib_on_install_progress(INST_ERROR, done, done, "INVALID IMAGE");
+        return;
+    }
+
+    char sha_short[17];
+    snprintf(sha_short, sizeof(sha_short), "%.16s", hex);
+    const char *inst_ver = hdr.ver[0] ? hdr.ver : g->ver;
+    cartlib_set_installed(g->id, inst_ver, sha_short, target_slot);
+    post_device_checkin(s_cfg.server_url);
+
+    err = esp_ota_set_boot_partition(part);
+    if (err != ESP_OK) {
+        lib_on_install_progress(INST_ERROR, done, done, "BOOT SET ERR");
+        return;
+    }
+
+    ESP_LOGI(TAG, "OTA verified! Booting %s v%s from %s...", g->id, g->ver, part->label);
+    lib_on_install_progress(INST_DONE, done, done, "BOOTING GAME!");
+    vTaskDelay(pdMS_TO_TICKS(700));
+    esp_restart();
+}
+
+/* --- Built-In SoftAP Captive Portal (RETROCART-SETUP -> http://192.168.4.1) --- */
+static void url_decode(char *dst, size_t n, const char *src)
+{
+    size_t o = 0;
+    for (; *src && o + 1 < n; src++) {
+        if (*src == '+') { dst[o++] = ' '; }
+        else if (*src == '%' && isxdigit((unsigned char)src[1]) && isxdigit((unsigned char)src[2])) {
+            char h[3] = {src[1], src[2], 0};
+            dst[o++] = (char)strtol(h, NULL, 16);
+            src += 2;
+        } else {
+            dst[o++] = *src;
+        }
+    }
+    dst[o] = '\0';
+}
+
+static void form_get(const char *body, const char *key, char *out, size_t n)
+{
+    out[0] = '\0';
+    size_t kl = strlen(key);
+    const char *p = body;
+    while (p && *p) {
+        const char *amp = strchr(p, '&');
+        size_t len = amp ? (size_t)(amp - p) : strlen(p);
+        if (len > kl && !strncmp(p, key, kl) && p[kl] == '=') {
+            char raw[128];
+            size_t vl = len - kl - 1;
+            if (vl >= sizeof(raw)) vl = sizeof(raw) - 1;
+            memcpy(raw, p + kl + 1, vl);
+            raw[vl] = '\0';
+            url_decode(out, n, raw);
+            return;
+        }
+        p = amp ? amp + 1 : NULL;
+    }
+}
+
+static void html_esc_attr(char *dst, size_t n, const char *src)
+{
+    size_t o = 0;
+    for (; src && *src && o + 6 < n; src++) {
+        if (*src == '\'') { memcpy(dst + o, "&#39;", 5); o += 5; }
+        else if (*src == '"') { memcpy(dst + o, "&quot;", 6); o += 6; }
+        else if (*src == '<') { memcpy(dst + o, "&lt;", 4); o += 4; }
+        else if (*src == '&') { memcpy(dst + o, "&amp;", 5); o += 5; }
+        else dst[o++] = *src;
+    }
+    dst[o] = '\0';
+}
+
+static esp_err_t ap_get_scan(httpd_req_t *req)
+{
+    wifi_scan_config_t sc = {.show_hidden = false};
+    esp_wifi_scan_stop();
+    esp_err_t err = esp_wifi_scan_start(&sc, true);
+    cJSON *arr = cJSON_CreateArray();
+    if (err == ESP_OK) {
+        uint16_t count = 16;
+        wifi_ap_record_t *recs = calloc(count, sizeof(wifi_ap_record_t));
+        if (recs && esp_wifi_scan_get_ap_records(&count, recs) == ESP_OK) {
+            for (int i = 0; i < count; i++) {
+                const char *ssid = (const char *)recs[i].ssid;
+                if (!ssid[0] || !strcmp(ssid, AP_SSID)) continue;
+                bool dup = false;
+                for (int j = 0; j < i; j++) {
+                    if (!strcmp(ssid, (const char *)recs[j].ssid)) { dup = true; break; }
+                }
+                if (dup) continue;
+                cJSON *it = cJSON_CreateObject();
+                cJSON_AddStringToObject(it, "ssid", ssid);
+                cJSON_AddNumberToObject(it, "rssi", recs[i].rssi);
+                cJSON_AddBoolToObject(it, "open", recs[i].authmode == WIFI_AUTH_OPEN);
+                cJSON_AddItemToArray(arr, it);
+            }
+        }
+        free(recs);
+    }
+    char *json = cJSON_PrintUnformatted(arr);
+    cJSON_Delete(arr);
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t r = httpd_resp_sendstr(req, json ? json : "[]");
+    free(json);
+    return r;
+}
+
+static esp_err_t ap_get_root(httpd_req_t *req)
+{
+    char *html = malloc(4608);
+    if (!html) return httpd_resp_send_500(req);
+    char e_ssid[96], e_srv[160], e_def[160];
+    html_esc_attr(e_ssid, sizeof(e_ssid), s_cfg.ssid);
+    html_esc_attr(e_srv, sizeof(e_srv), s_cfg.server_url[0] ? s_cfg.server_url : CARTLIB_DEFAULT_SERVER);
+    html_esc_attr(e_def, sizeof(e_def), CARTLIB_DEFAULT_SERVER);
+
+    snprintf(html, 4608,
+             "<!doctype html><html><head><meta name=viewport content='width=device-width,initial-scale=1'>"
+             "<title>RetroCart Wi-Fi &amp; Server Setup</title>"
+             "<style>body{background:#101424;color:#eef;font-family:monospace;padding:16px;max-width:440px;margin:auto}"
+             "h2{color:#ffd63e;margin:0 0 6px}label{display:block;color:#40e0ec;font-size:13px;margin-top:10px}"
+             "input,button{width:100%%;padding:10px;margin:6px 0;box-sizing:border-box;font-family:monospace;font-size:15px}"
+             "input{background:#1c243e;color:#fff;border:2px solid #5a6ea8;border-radius:6px}"
+             "button{background:#2a9d56;color:#fff;border:2px solid #ffd63e;border-radius:6px;font-weight:bold;cursor:pointer}"
+             ".row{display:flex;gap:8px}.mini{background:#243058;border:1px solid #40e0ec;font-size:12px;padding:7px}"
+             ".nets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.net{width:auto;padding:6px 10px;font-size:13px;"
+             "background:#1a2240;border:1px solid #6c80ba;color:#eef;border-radius:6px}</style>"
+             "</head><body><h2>RETRO CARTRIDGE SETUP</h2>"
+             "<p style='font-size:12px;color:#9ab'>Watch %s &middot; Pick a 2.4 GHz Wi-Fi network &amp; server:</p>"
+             "<div class=row><button type=button class=mini onclick='scan()'>SCAN NEARBY WIFI</button></div>"
+             "<div id=nets class=nets><span style='font-size:12px;color:#9ab'>Scanning nearby Wi-Fi...</span></div>"
+             "<form method=POST action=/save>"
+             "<label>Wi-Fi Name (2.4 GHz SSID)</label><input id=ssid name=ssid value='%s' required>"
+             "<label>Wi-Fi Password (blank if open)</label><input id=pass name=pass type=password placeholder='Enter password'>"
+             "<label>Game Server (Vercel Default or Custom IP)</label><input id=srv name=srv value='%s'>"
+             "<div class=row>"
+             "<button type=button class=mini onclick=\"document.getElementById('srv').value='%s'\">VERCEL DEFAULT</button>"
+             "<button type=button class=mini onclick=\"document.getElementById('srv').value='http://192.168.1.100:8088'\">CUSTOM LAN IP</button>"
+             "</div>"
+             "<button type=submit>SAVE &amp; CONNECT</button></form>"
+             "<script>async function scan(){var el=document.getElementById('nets');el.textContent='Scanning...';"
+             "try{var r=await fetch('/scan');var a=await r.json();el.innerHTML='';"
+             "if(!a.length){el.textContent='No 2.4GHz networks found. Enter SSID manually.';return;}"
+             "a.forEach(function(n){var b=document.createElement('button');b.type='button';b.className='net';"
+             "b.textContent=n.ssid+' ('+n.rssi+'dBm)'+(n.open?'':' *');"
+             "b.onclick=function(){document.getElementById('ssid').value=n.ssid;document.getElementById('pass').focus();};"
+             "el.appendChild(b);});}catch(e){el.textContent='Scan failed - type SSID below.';}}scan();</script>"
+             "</body></html>",
+             s_mac, e_ssid, e_srv, e_def);
+    httpd_resp_set_type(req, "text/html");
+    esp_err_t r = httpd_resp_send(req, html, HTTPD_RESP_USE_STRLEN);
+    free(html);
+    return r;
+}
+
+static esp_err_t ap_post_save(httpd_req_t *req)
+{
+    char body[384] = {0};
+    int len = req->content_len;
+    if (len >= (int)sizeof(body)) len = (int)sizeof(body) - 1;
+    int got = httpd_req_recv(req, body, (size_t)len);
+    if (got > 0) body[got] = '\0';
+
+    char ssid[33], pass[65], srv[96];
+    form_get(body, "ssid", ssid, sizeof(ssid));
+    form_get(body, "pass", pass, sizeof(pass));
+    form_get(body, "srv", srv, sizeof(srv));
+
+    if (ssid[0]) {
+        /* If user kept same SSID and left password blank, preserve existing password */
+        bool same_ssid = (strcmp(s_cfg.ssid, ssid) == 0);
+        snprintf(s_cfg.ssid, sizeof(s_cfg.ssid), "%s", ssid);
+        if (pass[0] || !same_ssid) {
+            snprintf(s_cfg.pass, sizeof(s_cfg.pass), "%s", pass);
+        }
+        normalize_server_url(s_cfg.server_url, sizeof(s_cfg.server_url), srv);
+        cartlib_set_net(&s_cfg);
+        httpd_resp_set_type(req, "text/html");
+        httpd_resp_sendstr(req, "<html><body style='background:#101424;color:#6f8;font-family:monospace;padding:24px'>"
+                                "<h2>SAVED!</h2><p>Watch is joining Wi-Fi and syncing now...</p></body></html>");
+        net_cmd_t c = {.type = CMD_AP_STOP};
+        xQueueSend(s_cmd_q, &c, 0);
+        return ESP_OK;
+    }
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "SSID required");
+    return ESP_FAIL;
+}
+
+static void start_ap_portal(void)
+{
+    s_ap_active = true;
+    esp_wifi_stop();
+    if (!s_ap_netif) s_ap_netif = esp_netif_create_default_wifi_ap();
+
+    wifi_config_t ap = {0};
+    snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "%s", AP_SSID);
+    ap.ap.ssid_len = (uint8_t)strlen(AP_SSID);
+    ap.ap.channel = 6;
+    ap.ap.max_connection = 4;
+    ap.ap.authmode = WIFI_AUTH_OPEN;
+
+    /* APSTA mode allows hosting RETROCART-SETUP while scanning nearby 2.4 GHz Wi-Fi networks! */
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
+    ESP_ERROR_CHECK(esp_wifi_start());
+
+    if (!s_httpd) {
+        httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+        cfg.stack_size = 6144;
+        if (httpd_start(&s_httpd, &cfg) == ESP_OK) {
+            static const httpd_uri_t r_get  = {.uri = "/",     .method = HTTP_GET,  .handler = ap_get_root};
+            static const httpd_uri_t r_scan = {.uri = "/scan", .method = HTTP_GET,  .handler = ap_get_scan};
+            static const httpd_uri_t r_post = {.uri = "/save", .method = HTTP_POST, .handler = ap_post_save};
+            httpd_register_uri_handler(s_httpd, &r_get);
+            httpd_register_uri_handler(s_httpd, &r_scan);
+            httpd_register_uri_handler(s_httpd, &r_post);
+        }
+    }
+    s_st.wifi = WIFI_AP_MODE;
+    snprintf(s_st.ip, sizeof(s_st.ip), "192.168.4.1");
+    s_st.err[0] = '\0';
+    push_status();
+    ESP_LOGI(TAG, "SoftAP active (APSTA): join '%s' and open http://192.168.4.1", AP_SSID);
+}
+
+static void start_sta_and_sync(void)
+{
+    if (s_httpd) { httpd_stop(s_httpd); s_httpd = NULL; }
+    s_ap_active = false;
+    esp_wifi_stop();
+
+    if (!s_cfg.ssid[0]) {
+        s_st.wifi = WIFI_OFF;
+        snprintf(s_st.err, sizeof(s_st.err), "NO WIFI SET");
+        push_status();
+        return;
+    }
+
+    wifi_config_t sta = {0};
+    snprintf((char *)sta.sta.ssid, sizeof(sta.sta.ssid), "%.31s", s_cfg.ssid);
+    snprintf((char *)sta.sta.password, sizeof(sta.sta.password), "%.63s", s_cfg.pass);
+    sta.sta.threshold.authmode = s_cfg.pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+
+    s_retry_n = 0;
+    xEventGroupClearBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
+    s_st.wifi = WIFI_CONNECTING;
+    s_st.err[0] = '\0';
+    push_status();
+
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+    ESP_ERROR_CHECK(esp_wifi_start());
+
+    EventBits_t bits = xEventGroupWaitBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
+                                           pdFALSE, pdFALSE, pdMS_TO_TICKS(12000));
+    if (bits & WIFI_CONNECTED_BIT) {
+        do_sync();
+    } else {
+        s_st.wifi = WIFI_ERROR;
+        snprintf(s_st.err, sizeof(s_st.err), "WIFI TIMEOUT");
+        push_status();
+    }
+}
+
+static void net_task(void *arg)
+{
+    (void)arg;
+    refresh_slot_info();
+    cartlib_get_net(&s_cfg);
+    push_status();
+
+    if (s_cfg.ssid[0]) {
+        start_sta_and_sync();
+    }
+
+    net_cmd_t cmd;
+    while (1) {
+        if (xQueueReceive(s_cmd_q, &cmd, portMAX_DELAY) != pdTRUE) continue;
+        switch (cmd.type) {
+        case CMD_CONNECT_AND_SYNC: start_sta_and_sync(); break;
+        case CMD_SYNC:
+            if (s_st.wifi == WIFI_CONNECTED) do_sync();
+            else start_sta_and_sync();
+            break;
+        case CMD_INSTALL:          do_install(&cmd.game); break;
+        case CMD_AP_START:         start_ap_portal(); break;
+        case CMD_AP_STOP:          start_sta_and_sync(); break;
+        case CMD_FIND_LAN: {
+            if (s_st.wifi != WIFI_CONNECTED) { start_sta_and_sync(); break; }
+            char found[96] = {0};
+            if (discover_server_udp(found, sizeof(found))) {
+                snprintf(s_cfg.server_url, sizeof(s_cfg.server_url), "%s", found);
+                cartlib_set_net(&s_cfg);
+                push_status();
+                do_sync();
+            } else {
+                snprintf(s_st.err, sizeof(s_st.err), "NO LAN HOST");
+                push_status();
+            }
+            break;
+        }
+        }
+    }
+}
+
+esp_err_t net_esp_start(void)
+{
+    cartlib_device_id(s_mac);
+    s_ev = xEventGroupCreate();
+    s_cmd_q = xQueueCreate(6, sizeof(net_cmd_t));
+    ESP_ERROR_CHECK(esp_netif_init());
+    esp_err_t err = esp_event_loop_create_default();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return err;
+    s_sta_netif = esp_netif_create_default_wifi_sta();
+
+    wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&wcfg));
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi_event, NULL));
+
+    xTaskCreatePinnedToCore(net_task, "net_lib", 10240, NULL, 3, NULL, 0);
+    return ESP_OK;
+}
+
+void net_esp_request_sync(void)
+{
+    net_cmd_t c = {.type = CMD_SYNC};
+    if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
+}
+
+void net_esp_request_install(const lib_game_t *game)
+{
+    if (!game || !s_cmd_q) return;
+    net_cmd_t c = {.type = CMD_INSTALL, .game = *game};
+    xQueueSend(s_cmd_q, &c, 0);
+}
+
+void net_esp_ap_start(void)
+{
+    net_cmd_t c = {.type = CMD_AP_START};
+    if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
+}
+
+void net_esp_ap_stop(void)
+{
+    net_cmd_t c = {.type = CMD_AP_STOP};
+    if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
+}
+
+void net_esp_set_wifi(const char *ssid, const char *pass)
+{
+    snprintf(s_cfg.ssid, sizeof(s_cfg.ssid), "%.32s", ssid ? ssid : "");
+    snprintf(s_cfg.pass, sizeof(s_cfg.pass), "%.64s", pass ? pass : "");
+    cartlib_set_net(&s_cfg);
+    net_cmd_t c = {.type = CMD_CONNECT_AND_SYNC};
+    if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
+}
+
+void net_esp_set_server(const char *url)
+{
+    normalize_server_url(s_cfg.server_url, sizeof(s_cfg.server_url), url);
+    cartlib_set_net(&s_cfg);
+    push_status();
+    net_esp_request_sync();
+}
+
+void net_esp_use_default_server(void)
+{
+    net_esp_set_server(CARTLIB_DEFAULT_SERVER);
+}
+
+void net_esp_find_lan(void)
+{
+    net_cmd_t c = {.type = CMD_FIND_LAN};
+    if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
+}
+
+bool net_esp_is_default_server(const char *url)
+{
+    if (!url || !url[0]) return true;
+    return strcmp(url, CARTLIB_DEFAULT_SERVER) == 0;
+}

@@ -1,0 +1,6 @@
+# The game plays itself from a new save to the end, to check that it can be finished and to see
+# how long it takes, at what levels, and how often the party falls.
+seed 3
+autoplay 14400
+status
+expect won == 1

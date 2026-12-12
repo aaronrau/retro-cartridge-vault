@@ -1,0 +1,7 @@
+# Monster Vale partition table. Same 16 MB layout as Chomp, Ring Road, Lamplight, and Mini GP so
+# all five games can be flashed in turn without losing any save:
+#   factory  the app (~0.7 MB)                                   1 MB
+#   mon      Monster Vale's save (store.c)                       64 KB at 0xFC0000
+# Name,   Type, SubType, Offset,   Size
+factory,  app,  factory, 0x10000,  0x100000,
+mon,      data, 0x45,    0xFC0000, 0x10000,

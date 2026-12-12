@@ -1,0 +1,47 @@
+seed 9
+sfx 0
+upright
+set STAGE 2
+wait 3
+# the uh-oh face: tilt him to the rim in time
+set MESS 2
+wait 1
+snap uh-oh
+tilt 1 0.3 0
+wait 1.5
+snap rim-trip
+wait 3
+upright
+wait 2
+expect mess == 0
+# too late: a plop, flies after two minutes
+set MESS 2
+wait 16
+snap plop
+expect mess == 1
+wait 125
+snap flies
+# sideways does not spill; upside down tips it out of the opening
+tilt -1 0.2 0
+wait 3
+expect mess == 1
+tilt -0.3 -1 0
+wait 3
+upright
+wait 1
+expect mess == 0
+snap clean
+# wiping works too
+flat
+wait 0.5
+ev SPIN_END 3
+wait 3
+set MESS 1
+wait 1
+snap plop-flat
+status
+wipep
+wait 1
+expect mess == 0
+status
+sheet 06_mess.png 4

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retro Cartridge Vault — Public Downloads &amp; Passcode Upload Portal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-led" id="srv-led"></div>
+      <div>
+        <h1>RETRO CARTRIDGE VAULT</h1>
+        <p class="subtitle">Public Download Hub &amp; Passcode-Protected Upload Portal &middot; ESP32-S3 Cartridges &amp; Files</p>
+      </div>
+    </div>
+    <div class="server-pill">
+      <span class="pill-label">VAULT URL</span>
+      <code id="server-url">https://loading...</code>
+      <button class="btn-mini" id="copy-url-btn" title="Copy Vault URL">COPY</button>
+    </div>
+  </header>
+
+  <!-- TOP HOMEPAGE HERO BANNER: HAND-HELD WAVESHARE 1.75C + LIVE SCREENSHOT PLAYER -->
+  <section class="hero-banner">
+    <div class="hero-inner">
+      <div class="hero-visual">
+        <img class="hero-photo" src="/waveshare-hand-hero.jpg" alt="Hand holding the round silver CNC aluminum Waveshare ESP32-S3-Touch-AMOLED-1.75C displaying Retro Cartridge Vault">
+        <div class="hero-photo-caption">
+          <span class="hero-chip">WAVESHARE 1.75C</span>
+          <span class="hero-chip">466&times;466 AMOLED</span>
+          <span class="hero-chip">CNC ALUMINUM</span>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <div class="hero-kicker">WAVESHARE ESP32-S3-TOUCH-AMOLED-1.75C</div>
+        <h2 class="hero-title">PLAY 5 RETRO PIXEL GAMES &amp; SWAP CARTRIDGES OVER WI-FI</h2>
+        <p class="hero-desc">
+          Built for the pocket-sized silver CNC aluminum <strong>Waveshare ESP32-S3-Touch-AMOLED-1.75C</strong>.
+          Preview real on-device screenshots on the right, download SHA-256 verified firmware <code>.bin</code> cartridges from the library below, or swap games wirelessly. Hold <code>PWR</code> anytime to return to the Library or switch Wi-Fi networks &amp; server IPs.
+        </p>
+        <div class="hero-cta-row">
+          <a class="btn-dl" id="hero-dl-btn" href="/api/games/library.bin">DOWNLOAD LIBRARY OS .BIN</a>
+          <a class="btn-retro btn-repo" href="https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm" target="_blank" rel="noopener">WAVESHARE 1.75C SPECS &nearr;</a>
+        </div>
+      </div>
+
+      <div class="hero-watch-stage">
+        <div class="waveshare-device" title="Click screen or side buttons to preview real screenshots on the Waveshare ESP32-S3-Touch-AMOLED-1.75C">
+          <div class="waveshare-screen" id="watch-screen-frame">
+            <img id="hero-screen-img" src="/previews/library.png" alt="Real Waveshare ESP32-S3-Touch-AMOLED-1.75C Screenshot">
+          </div>
+          <img class="waveshare-shell" src="/waveshare-175c-shell.png" alt="Waveshare ESP32-S3-Touch-AMOLED-1.75C CNC Aluminum Case" draggable="false">
+          <button class="ws-hit-btn ws-hit-top" id="watch-btn-play" type="button" title="PWR button: Play / Pause preview"></button>
+          <button class="ws-hit-btn ws-hit-bot" id="watch-btn-next" type="button" title="BOOT button: Next game screenshot"></button>
+        </div>
+        <div class="watch-caption-bar">
+          <strong id="hero-screen-title">RETRO CARTRIDGE LIBRARY</strong>
+          <span id="hero-screen-sub">Scrollable Wi-Fi Shelf &amp; Keep/Delete Save Prompts</span>
+        </div>
+        <div class="watch-pills" id="hero-screen-pills">
+          <button class="wpill active" type="button" data-idx="0">LIBRARY</button>
+          <button class="wpill" type="button" data-idx="1">MONSTER VALE</button>
+          <button class="wpill" type="button" data-idx="2">MINI GP</button>
+          <button class="wpill" type="button" data-idx="3">RING ROAD</button>
+          <button class="wpill" type="button" data-idx="4">LAMPLIGHT</button>
+          <button class="wpill" type="button" data-idx="5">CHOMP</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="shelf">CARTRIDGE SHELF <span class="count" id="tab-count-games">0</span></button>
+    <button class="tab" data-tab="downloads">SHARED DOWNLOADS <span class="count" id="tab-count-files">0</span></button>
+    <button class="tab" data-tab="updates">NEW UPDATES <span class="count badge-new" id="tab-count-updates">0</span></button>
+    <button class="tab" data-tab="upload">UPLOAD STUDIO <span class="count" id="tab-lock-badge">LOCKED</span></button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: RETRO CARTRIDGE SHELF -->
+    <section id="panel-shelf" class="panel active">
+      <div class="shelf-intro">
+        <div>
+          <h2>ESP32-S3 GAME CARTRIDGES</h2>
+          <p class="muted">Anyone can browse and download verified firmware <code>.bin</code> cartridges with SHA-256 checksums and release notes.</p>
+        </div>
+        <button class="btn-retro" id="refresh-btn">REFRESH VAULT</button>
+      </div>
+      <div class="cart-grid" id="cart-grid"></div>
+      <div class="lib-banner" id="lib-banner" style="display:none"></div>
+    </section>
+
+    <!-- TAB 2: SHARED PUBLIC DOWNLOADS -->
+    <section id="panel-downloads" class="panel">
+      <div class="shelf-intro">
+        <div>
+          <h2>PUBLIC DOWNLOADS</h2>
+          <p class="muted">Files, asset packs, tools, and community releases published to this vault. No passcode needed to download.</p>
+        </div>
+        <div style="min-width:240px;flex:0 1 320px">
+          <input class="input-retro" id="file-search" type="search" placeholder="Search downloads by title, tag, or filename...">
+        </div>
+      </div>
+      <div class="files-grid" id="files-grid"></div>
+    </section>
+
+    <!-- TAB 3: NEW UPDATES / VERSION FEED -->
+    <section id="panel-updates" class="panel">
+      <div class="shelf-intro">
+        <div>
+          <h2>NEW UPDATES &amp; VERSION HISTORY</h2>
+          <p class="muted">Chronological log of every cartridge release and uploaded download package.</p>
+        </div>
+      </div>
+      <div class="updates-list" id="updates-list"></div>
+    </section>
+
+    <!-- TAB 4: PASSCODE-PROTECTED UPLOAD STUDIO -->
+    <section id="panel-upload" class="panel">
+      <!-- Locked Gate -->
+      <div id="upload-locked" class="vault-lock-card">
+        <h3>PASSCODE REQUIRED TO UPLOAD</h3>
+        <p class="muted">Downloads are completely public, but uploading or deleting content requires matching the server's long upload passcode (minimum <span id="min-pass-len">24</span> characters, verified server-side).</p>
+        <div class="pass-row">
+          <input class="input-retro" id="passcode-input" type="password" autocomplete="off" spellcheck="false" placeholder="Enter your long upload passcode...">
+          <button class="btn-mini" type="button" id="toggle-pass-btn">SHOW</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn-retro" type="button" id="unlock-btn">UNLOCK UPLOAD STUDIO</button>
+          <span class="muted" id="pass-char-count">0 chars</span>
+        </div>
+        <div class="alert" id="auth-alert"></div>
+      </div>
+
+      <!-- Unlocked Studio -->
+      <div id="upload-unlocked" style="display:none">
+        <div class="shelf-intro">
+          <div>
+            <h2>UPLOAD STUDIO (AUTHORIZED)</h2>
+            <p class="muted">Upload shared files (up to 250 MB on Vercel Blob) or publish verified ESP32-S3 game cartridge <code>.bin</code> releases.</p>
+          </div>
+          <button class="btn-danger" type="button" id="lock-btn">LOCK STUDIO</button>
+        </div>
+
+        <div class="upload-studio">
+          <div class="studio-card">
+            <h3>PUBLISH NEW CONTENT</h3>
+            <div class="mode-pills">
+              <button class="mode-pill active" type="button" data-mode="file">SHARED DOWNLOAD FILE</button>
+              <button class="mode-pill" type="button" data-mode="game">GAME CARTRIDGE (.BIN)</button>
+              <button class="mode-pill" type="button" data-mode="library">LIBRARY OS (.BIN)</button>
+            </div>
+
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="file-input">
+              <div id="dropzone-label">
+                <strong>Click or drop a file here</strong><br>
+                <span class="muted">SHA-256 checksum is automatically computed and verified on upload.</span>
+              </div>
+            </div>
+
+            <!-- Shared File Fields -->
+            <div id="fields-file">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="f-title">DISPLAY TITLE</label>
+                  <input class="input-retro" id="f-title" placeholder="e.g. Retro Watch Starter Pack">
+                </div>
+                <div class="field">
+                  <label for="f-category">CATEGORY TAG</label>
+                  <select class="select-retro" id="f-category">
+                    <option value="DOWNLOAD">DOWNLOAD</option>
+                    <option value="FIRMWARE">FIRMWARE</option>
+                    <option value="ASSETS">ASSETS</option>
+                    <option value="TOOLS">TOOLS</option>
+                    <option value="DOCS">DOCS</option>
+                    <option value="AUDIO">AUDIO</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="f-version">VERSION / LABEL</label>
+                  <input class="input-retro" id="f-version" value="1.0.0" placeholder="1.0.0">
+                </div>
+                <div class="field">
+                  <label for="f-id">URL SLUG (OPTIONAL)</label>
+                  <input class="input-retro" id="f-id" placeholder="auto-from-title">
+                </div>
+              </div>
+              <div class="field">
+                <label for="f-desc">DESCRIPTION</label>
+                <textarea class="textarea-retro" id="f-desc" placeholder="Describe what visitors are downloading..."></textarea>
+              </div>
+            </div>
+
+            <!-- Game Cartridge Fields -->
+            <div id="fields-game" style="display:none">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="g-target">CARTRIDGE TARGET</label>
+                  <select class="select-retro" id="g-target">
+                    <option value="monvale">Monster Vale (monvale)</option>
+                    <option value="minigp">Mini GP (minigp)</option>
+                    <option value="ringroad">Ring Road (ringroad)</option>
+                    <option value="lamplight">Lamplight (lamplight)</option>
+                    <option value="chomp">Chomp (chomp)</option>
+                    <option value="__new__">+ Add New Custom Cartridge...</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="g-version">VERSION (BLANK = AUTO FROM .BIN)</label>
+                  <input class="input-retro" id="g-version" placeholder="auto-detect esp_app_desc">
+                </div>
+              </div>
+              <div id="new-game-fields" style="display:none">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="g-new-id">NEW CARTRIDGE ID</label>
+                    <input class="input-retro" id="g-new-id" placeholder="e.g. starquest">
+                  </div>
+                  <div class="field">
+                    <label for="g-new-name">GAME TITLE</label>
+                    <input class="input-retro" id="g-new-name" placeholder="e.g. Star Quest">
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="g-new-genre">GENRE</label>
+                    <input class="input-retro" id="g-new-genre" placeholder="ACTION RPG">
+                  </div>
+                  <div class="field">
+                    <label for="g-new-players">PLAYERS</label>
+                    <input class="input-retro" id="g-new-players" value="1P">
+                  </div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="g-dev-note">SHORT WATCH NOTE (MAX 22 CHARS)</label>
+                <input class="input-retro" id="g-dev-note" maxlength="22" placeholder="NEW BOSS &amp; FIXES">
+              </div>
+              <div class="field">
+                <label for="g-web-note">DETAILED RELEASE NOTE</label>
+                <textarea class="textarea-retro" id="g-web-note" placeholder="What changed in this firmware update?"></textarea>
+              </div>
+            </div>
+
+            <!-- Library OS Fields -->
+            <div id="fields-library" style="display:none">
+              <div class="field">
+                <label for="l-version">LIBRARY OS VERSION (BLANK = AUTO FROM .BIN)</label>
+                <input class="input-retro" id="l-version" placeholder="auto-detect esp_app_desc">
+              </div>
+            </div>
+
+            <div class="progress-wrap" id="progress-wrap">
+              <div class="progress-bar" id="progress-bar"></div>
+            </div>
+            <button class="btn-dl" type="button" id="publish-btn">UPLOAD &amp; PUBLISH NOW</button>
+            <div class="alert" id="upload-alert"></div>
+          </div>
+
+          <div class="studio-card">
+            <h3>PUBLISHED CONTENT</h3>
+            <p class="muted" style="margin-bottom:12px">Remove or verify uploaded files and cartridges. Deletions require your verified upload passcode.</p>
+            <div class="manage-list" id="manage-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CARTRIDGE DETAIL & WHAT'S NEW MODAL -->
+  <div class="modal-backdrop" id="modal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <button class="modal-close" id="modal-close" aria-label="Close">&times;</button>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>Retro Cartridge Vault &middot; Library OS <code id="lib-ver">v1.0.0</code></span>
+    <span>Storage: <code id="storage-mode">...</code> &middot; Public Downloads &middot; Passcode-Gated Uploads &middot; SHA-256 Verified</span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

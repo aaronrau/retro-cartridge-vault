@@ -1,0 +1,11 @@
+# Chomp firmware partition table. Uses the first 16 MB of the 32 MB flash (no 4-byte addressing).
+# No nvs/phy_init: Chomp has no radio. Sizes are the images plus headroom:
+#   factory  app (~0.6-0.7 MB)                         1 MB
+#   model    MultiNet7 srmodels.bin (2.76 MB)          2.69 MB
+#   pet      the pet's save, a log of 512 B records    64 KB (store.c)
+#   audio    raw space for sound clips, 64 KB aligned  12.19 MB
+# Name,   Type, SubType, Offset,   Size
+factory,  app,  factory, 0x10000,  0x100000,
+model,    data, spiffs,  0x110000, 0x2B0000,
+pet,      data, 0x41,    0x3C0000, 0x10000,
+audio,    data, 0x40,    0x3D0000, 0xC30000,

@@ -1,0 +1,145 @@
+# Bluetooth LE multiplayer: AUTO-DETECT on by default, Host/Join toggle, Free Roam with P2
+# rendering/map/meetup/bump/honk, VS Race 6-checkpoint win, Crown Tag steal & timer, Guest sync, disconnect.
+tap 77 77
+wait 0.4
+boot
+wait 0.2
+# Auto-detect starts ON (PLAT_MP_AUTO == 3) right at boot!
+expect mpstate == 3
+# Open PWR menu and tap BLUETOOTH (row 4: y=109 when no solo job)
+pwr
+wait 0.3
+expect mode == 2
+expect menu == 0
+snap menu_bt_auto
+tap 77 109
+expect menu == 4
+expect mpstate == 3
+snap mp_auto
+
+# Tap HOST (row 1: y=58), JOIN (row 2: y=75), TURN OFF (row 3: y=92), then HOST again
+tap 77 58
+expect mpstate == 1
+snap mp_hosting
+tap 77 75
+expect mpstate == 2
+snap mp_joining
+tap 77 92
+expect mpstate == 0
+snap mp_off
+tap 77 58
+expect mpstate == 1
+pwr
+expect mode == 1
+expect mpstate == 1
+wait 0.3
+
+# Simulate P2 connecting over BLE (-52 dBm)
+mp link -52
+expect mplinked == 1
+expect mptx >= 1
+mp peerrel 22 0 0 15
+expect mpp2 == 1
+wait 0.2
+snap roam_p2
+
+# Honk & P2 honk ripple + car-to-car bump
+mp p2honk
+wait 0.1
+mp p2bump
+wait 0.1
+snap roam_honk_bump
+
+# Open MAP to confirm P2 cyan dot shows on full-city map
+pwr
+wait 0.3
+tap 77 58
+expect menu == 1
+snap map_p2
+tap 77 77
+expect menu == 0
+
+# Open BLUETOOTH menu while linked, verify linked menu + switch MODE -> VS RACE
+tap 77 109
+expect menu == 4
+snap mp_linked
+tap 77 58
+# Switching to RACE closes menu into countdown (phase 1 = COUNTDOWN)
+expect mode == 1
+expect mpmode == 1
+expect mpphase == 1
+mp peerrel -16 0 0 0
+wait 0.6
+snap race_countdown
+
+# Wait for 3..2..1..GO! -> phase 2 = ACTIVE
+wait 2.7
+expect mpphase == 2
+mp peerrel 18 4 0 55
+snap race_go
+
+# Advance P2 to 2 checkpoints, then hit all 6 checkpoints to win!
+mp p2cp 2
+expect mpp2cp == 2
+mp warpcp
+expect mpcp == 1
+mp warpcp
+mp warpcp
+mp warpcp
+mp warpcp
+mp warpcp
+expect mpphase == 3
+expect mpwins == 1
+expect cash == 1500
+snap race_win
+
+# Wait out finish banner -> back to FREE ROAM (phase 0)
+wait 4.5
+expect mpphase == 0
+expect mpmode == 0
+
+# Switch to CROWN TAG (mode 2)
+mp mode 2
+expect mpmode == 2
+expect mpphase == 1
+wait 3.3
+expect mpphase == 2
+# Place P2 directly overlapping our car to trigger a Crown steal!
+mp peerrel 4 0 180 60
+wait 0.2
+snap crown_active
+# Advance clock past 60s to verify match finishes cleanly
+wait 60.5
+expect mpphase == 3
+snap crown_finish
+wait 4.5
+expect mpphase == 0
+
+# Test unexpected peer drop -> returns to HOSTING cleanly without crash
+mp drop
+expect mplinked == 0
+expect mpstate == 1
+
+# Now test GUEST flow (JOIN -> link -> receive Host's MP_PKT_START for RACE)
+mp join
+expect mpstate == 2
+mp link -48
+expect mplinked == 1
+mp hoststart 1
+expect mpmode == 1
+expect mpphase == 1
+wait 3.2
+expect mpphase == 2
+mp peerrel 16 0 0 40
+snap guest_race
+
+# Turn Bluetooth completely off via menu DISCONNECT
+pwr
+wait 0.3
+tap 77 109
+expect menu == 4
+tap 77 92
+expect mpstate == 0
+expect mplinked == 0
+status
+sheet 16_multiplayer.png 4

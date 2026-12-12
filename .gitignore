@@ -1,0 +1,50 @@
+# Flash backups & local hardware dumps (never commit)
+backups/
+boards/
+
+# Third-party SDKs & downloaded resources
+sdk/
+resources/
+.venv-tools/
+
+# ESP-IDF build outputs
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+*.pyc
+__pycache__/
+
+# SAM TTS upstream sources
+games/common/components/sam/upstream/
+
+# PC host simulator binaries, frames, and local save files
+games/virtual-pet/chomp/host/chomp-sim
+games/virtual-pet/chomp/host/out/
+games/virtual-pet/chomp/host/*.png
+games/virtual-pet/chomp/host/pet.bin
+games/open-world/ringroad/host/rr-sim
+games/open-world/ringroad/host/out/
+games/open-world/ringroad/host/save.bin
+games/rpg/lamplight/host/lamp-sim
+games/rpg/lamplight/host/out/
+games/rpg/lamplight/host/save.bin
+games/racing/minigp/host/mg-sim
+games/racing/minigp/host/out/
+games/racing/minigp/host/save.bin
+games/rpg/monvale/host/mv-sim
+games/rpg/monvale/host/out/
+games/rpg/monvale/host/save.bin
+games/library/host/lib-sim
+games/library/host/out/
+
+# Packaged binary outputs
+library/dist/
+
+# Vercel Vault local files & secrets
+vercel-vault/node_modules/
+vercel-vault/.vercel/
+vercel-vault/.env
+vercel-vault/.env.*
+!vercel-vault/.env.example
+vercel-vault/.local-storage/

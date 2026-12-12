@@ -1,0 +1,58 @@
+# Mini GP Scenario 1: Title, all 5 Karts in Garage, all 4 Terrain Courses, Settings & Help!
+seed 10
+wait 0.3
+expect mode == 0
+expect steer == 0
+snap title
+
+# Tap SINGLE RACE -> Garage (all 5 selectable karts!)
+tap 77 74
+expect mode == 1
+expect kart == 0
+snap kart_zipster
+tap 125 45
+expect kart == 1
+snap kart_apex
+tap 125 45
+expect kart == 2
+snap kart_dune
+tap 125 45
+expect kart == 3
+snap kart_drift
+tap 125 45
+expect kart == 4
+snap kart_tanker
+
+# Next -> Course Select (all 4 themed terrain courses!)
+tap 77 130
+expect mode == 2
+expect course == 0
+snap course_sunny
+tap 125 45
+expect course == 1
+snap course_dust
+tap 125 45
+expect course == 2
+snap course_frost
+tap 125 45
+expect course == 3
+snap course_neon
+
+# Open PWR Menu -> Settings -> Help
+pwr
+expect mode == 5
+snap menu_main
+big 4
+expect menu == 2
+snap menu_settings
+big 3
+expect menu == 3
+snap menu_help
+tap 77 77
+tap 77 77
+tap 77 77
+tap 77 77
+tap 77 77
+expect menu == 0
+status
+sheet 01_screens.png 4

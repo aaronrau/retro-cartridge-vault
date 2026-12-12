@@ -1,0 +1,47 @@
+seed 12
+sfx 0
+upright
+set STAGE 2
+wait 2
+hear HELLO
+wait 2
+hear -1 1200
+wait 3
+expect says >= 2
+hear HOW_ARE_YOU
+wait 2
+hear AGE
+wait 2
+hear TIME
+wait 2
+hear JOKE
+wait 2
+hear -1 3000
+wait 3
+hear NO
+wait 2
+hear SPIN 900 0.3
+wait 2
+snap talk
+# a peek: asleep with the light on, 90 minutes later
+set ZIP 0
+set PIPS 1
+ev ROCK 4
+wait 62
+skip 5400
+wait 1
+snap peek
+expect pr == 4
+wait 41
+# saved while asleep: a reset (not a power-off) restores him asleep, quietly
+reboot gap 30
+expect pr == 4
+expect stage == 2
+tapc
+wait 3
+expect pr == 1
+# a power-off loses the stopwatch: treated as a long gap
+reboot cold
+expect dust == 1
+status
+sheet 10_talk.png 4

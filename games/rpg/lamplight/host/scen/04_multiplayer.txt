@@ -1,0 +1,140 @@
+# Lamplight Bluetooth LE co-op multiplayer: Auto Link, Host/Join/Off menu, P2 companion sprite,
+# teal rim radar & map dot, Wave sparkle, Gift Tonic, Warp to P2 across dungeons, Join P2 Fight,
+# live Co-op Battle Assist Strike & Blessing Heal, Great Lamp celebration, and clean disconnect.
+seed 5
+wait 0.4
+tap 77 77
+wait 0.6
+boot
+boot
+boot
+boot
+wait 0.6
+expect mode == 1
+expect mpstate == 3
+set enc 0
+
+# Open PWR menu -> tap bottom BLUETOOTH pill (y=138) -> clear radio menu!
+pwr
+wait 0.3
+expect mode == 4
+expect menu == 0
+snap menu_main_ble
+tap 77 138
+expect menu == 8
+expect mpstate == 3
+snap mp_auto
+
+# Test HOST GAME, JOIN GAME, TURN OFF, then back to HOST GAME
+big 1
+expect mpstate == 1
+snap mp_host
+big 2
+expect mpstate == 2
+snap mp_join
+big 3
+expect mpstate == 0
+snap mp_off
+big 1
+expect mpstate == 1
+pwr
+expect mode == 1
+
+# Link with virtual P2 on the Vale two tiles to the right!
+mp link -52
+expect mplinked == 1
+expect mptx >= 1
+mp peer 0 0 11 33
+expect mpp2 == 1
+wait 0.2
+snap field_p2
+
+# Wave sparkle + P2 map dot
+mp wave
+wait 0.2
+snap field_wave
+pwr
+wait 0.3
+grid 4
+wait 0.2
+snap map_p2
+tap 77 77
+expect menu == 0
+
+# Open BLUETOOTH menu while linked -> verify linked menu & SEND TONIC
+tap 77 138
+expect menu == 8
+snap mp_linked
+expect items0 == 3
+big 2
+expect items0 == 2
+# Receive a Tonic gift & Great Lamp celebration from P2!
+mp tonic
+expect mpgifts == 1
+expect items0 == 3
+mp lamp
+expect gold == 140
+
+# P2 enters Moss Grotto floor 1 -> WARP TO P2 warps us straight into Moss Grotto!
+mp peer 1 0 5 5
+big 1
+wait 1.2
+expect mode == 1
+expect map == 1
+expect floor == 0
+snap dungeon_p2
+
+# P2 starts a Bogmaw Boss fight -> open menu -> JOIN FIGHT!
+set level 12
+set gear 1
+mp peerfight 5 1
+wait 0.2
+pwr
+wait 0.3
+tap 77 138
+expect menu == 8
+snap mp_join_fight
+big 2
+wait 1.2
+expect mode == 3
+# P2 sends a Co-op Fire Strike and a Blessing Heal right into our battle!
+mp strike 1 40
+expect mpassists == 1
+wait 0.1
+snap coop_strike
+mp heal 35
+expect mpassists == 2
+wait 0.1
+snap coop_heal
+# P2 lands the KILLING BLOW while we're in Wait mode -> must cleanly trigger Victory (never hang!)
+mp strike 1 999
+wait 1.5
+boot
+boot
+boot
+boot
+wait 0.8
+expect mode == 1
+
+# Also verify normal full co-op fight victory via AUTO
+mp peerfight 1 0
+wait 0.2
+pwr
+wait 0.3
+tap 77 138
+big 2
+wait 1.2
+expect mode == 3
+set auto 1
+fight 60
+expect mode == 1
+
+# Disconnect cleanly
+pwr
+wait 0.3
+tap 77 138
+big 3
+expect mpstate == 0
+expect mplinked == 0
+status
+sheet 04_multiplayer.png 4

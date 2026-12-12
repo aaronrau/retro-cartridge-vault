@@ -1,0 +1,50 @@
+seed 2
+sfx 0
+upright
+set STAGE 2
+set TUMMY 50
+wait 2
+set FOOD 4
+swipein
+tap 28 41
+tap 61 41
+wait 0.5
+ev JIGGLE
+wait 0.25
+snap air1
+wait 0.25
+snap air2
+wait 2
+status
+expect hat >= 0
+set FOOD 4
+swipein
+tap 28 41
+tap 61 41
+wait 0.5
+ev JIGGLE
+wait 2.5
+status
+set FOOD 4
+swipein
+tap 28 41
+tap 61 41
+wait 0.5
+ev JIGGLE
+wait 2.5
+snap after3
+status
+set FOOD 5
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+boot
+boot
+wait 0.3
+snap gum-pumping
+boot
+boot
+wait 0.5
+snap gum-float
+sheet 09_pancake.png 5

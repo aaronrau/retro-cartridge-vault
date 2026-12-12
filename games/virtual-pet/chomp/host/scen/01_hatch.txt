@@ -1,0 +1,36 @@
+# First session: the egg, three pokes, he eats the caption, first lines.
+seed 7
+upright
+wait 0.5
+snap egg
+tap 77 85
+wait 0.3
+tap 77 85
+wait 0.3
+snap cracked
+tap 77 85
+wait 0.25
+snap hatching
+wait 3.0
+snap eating-letters
+wait 4
+snap hatched
+expect stage == 1
+expect pr == 1
+status
+tapc
+wait 0.4
+snap boop
+tapc
+wait 0.2
+tapc
+wait 0.3
+snap angry
+wait 3
+strokec 3
+wait 0.3
+snap stroked
+wait 8
+snap hint
+status
+sheet 01_hatch.png 4

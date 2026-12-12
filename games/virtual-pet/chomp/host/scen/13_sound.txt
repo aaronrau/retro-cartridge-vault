@@ -1,0 +1,85 @@
+# Mute before hatching; changing sound must not crack the egg.
+seed 7
+upright
+wait 0.5
+expect volume == 2
+tap 77 128
+expect panel == 6
+tap 36 41
+expect volume == 0
+expect hatch_hits == 0
+snap egg-muted
+reboot gap 1
+expect volume == 0
+expect stage == 0
+expect hatch_hits == 0
+# Dragging away from the egg's sound button must neither open a menu nor hatch.
+swipe 77 128 77 95 0.2
+expect panel == 0
+expect hatch_hits == 0
+tap 77 128
+wait 11
+expect panel == 0
+snap egg-sound-button
+tap 77 85
+tap 77 85
+tap 77 85
+wait 8
+expect stage == 1
+expect volume == 0
+# The main menu opens labeled choices; each change persists immediately.
+swipein
+tap 66 41
+expect panel == 6
+tap 77 41
+expect volume == 1
+snap quiet
+reboot gap 1
+expect volume == 1
+wait 3
+swipein
+tap 66 41
+tap 118 41
+expect volume == 2
+reboot cold
+expect volume == 2
+wait 3
+# Sound preferences survive leaving party mode and restarting during a party.
+swipein
+tap 108 41
+expect party == 1
+swipein
+tap 66 41
+tap 36 41
+expect volume == 0
+tap 77 77
+swipein
+tap 108 41
+expect party == 0
+expect volume == 0
+swipein
+tap 108 41
+expect party == 1
+swipein
+tap 66 41
+tap 77 41
+expect volume == 1
+reboot gap 1
+expect party == 0
+expect volume == 1
+wait 3
+# Voice changes use the same persistent preference.
+hear LOUDER
+expect volume == 2
+reboot gap 1
+expect volume == 2
+wait 3
+hear QUIETER
+expect volume == 1
+swipein
+tap 66 41
+expect panel == 6
+snap sound-with-captions
+reboot gap 1
+expect volume == 1
+sheet 13_sound.png 3

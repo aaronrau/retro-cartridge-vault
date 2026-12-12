@@ -1,0 +1,8 @@
+# Lamplight partition table. Same 16 MB layout as Chomp's and Ring Road's, so the three games can
+# be flashed in turn without losing any save:
+#   factory  the app (~0.6 MB)                                   1 MB, same place as the others
+#   lamp     Lamplight's save, a log of 512 B records (store.c)   64 KB at 0xFE0000, just below Ring
+#            Road's "city" save (0xFF0000); both sit in the unused tail of Chomp's "audio" area
+# Name,   Type, SubType, Offset,   Size
+factory,  app,  factory, 0x10000,  0x100000,
+lamp,     data, 0x43,    0xFE0000, 0x10000,

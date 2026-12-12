@@ -1,0 +1,38 @@
+# Scenario 02: Walk to NPC PIP -> Clean 3-Button Safe NPC Win + Safe NPC Loss (0 LOSS, Wake at Camp!)
+tap 77 116
+expect mode == 1
+warp 12 13
+snap 01_meadow_npc_pip
+hold 77 30 0.35
+expect mode == 2
+expect btype == 1
+snap 02_npc_clean_3btn
+set level 6
+set npc 0
+autofight win
+expect bres == 0
+expect npcwins == 1
+snap 03_npc_won
+step 0.4
+tap 77 112
+expect mode == 1
+# Fight Champ VEX (has Mythic ASTRALYX #64!) at Lv.2 -> Lose -> ZERO LOSS, wake at Camp!
+set level 2
+set npc 3
+autofight lose
+expect bres == 1
+snap 04_npc_lost_noloss
+step 0.4
+tap 77 112
+expect mode == 1
+expect px == 24
+expect py == 24
+expect nmon == 1
+expect leadhp == 40
+# Open MENU -> MY TEAM -> verify 1-tap Team screen
+tap 98 132
+expect mode == 5
+tap 77 56
+expect mode == 6
+snap 05_my_team
+sheet 02_npc_and_levelup.png 4

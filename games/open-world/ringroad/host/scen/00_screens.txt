@@ -1,0 +1,50 @@
+# The README's picture: title, a courier job, driving, paid, a chase, the menu, a help page, the paint shop.
+# The test cheat drives it (no damage, no clock) but is off for each snap, so no TEST mark shows.
+seed 7
+wait 1.5
+snap title
+tap 77 77
+wait 0.4
+set god 1
+boot
+wait 0.3
+set job 1
+wait 1
+set god 0
+snap courier
+set god 1
+autojob 8
+set god 0
+snap driving
+set god 1
+autojob 30
+set god 0
+snap paid
+set god 1
+set heat 3
+set job 1
+auto 6
+set god 0
+snap chase
+set god 1
+set cash 12450
+set mult 3
+pwr
+wait 0.3
+set god 0
+snap menu
+set god 1
+tap 77 75
+tap 120 77
+tap 120 77
+set god 0
+snap help
+set god 1
+pwr
+set heat 2
+warpto paint
+wait 1.2
+set god 0
+snap paint
+set god 1
+sheet screens.png 4

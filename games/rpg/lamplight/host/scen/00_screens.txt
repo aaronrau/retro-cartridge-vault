@@ -1,0 +1,79 @@
+# The picture at the top of the README: twelve screens, in the order you meet them.
+seed 1
+wait 0.5
+snap title
+tap 77 77
+wait 0.6
+snap intro
+boot
+boot
+boot
+boot
+wait 0.6
+expect mode == 1
+expect msg == 0
+set enc 0
+walk left 0.25
+walk up 1.0
+wait 0.4
+walk right 0.9
+wait 0.4
+snap field
+goto 12 37 20
+walk up 0.4
+wait 0.6
+expect mode == 2
+set gold 120
+big 1
+snap shop
+boot
+boot
+big 3
+wait 0.9
+expect mode == 1
+set battle 2
+wait 3.5
+expect chooser >= 0
+snap battle
+cmd 1
+wait 0.3
+snap magic
+boot
+set auto 1
+fight 60
+set auto 0
+pwr
+wait 0.4
+snap menu
+pwr
+wait 0.4
+set map 11
+wait 1.4
+goto spring 60
+wait 0.6
+boot
+wait 0.4
+walk right 0.3
+wait 0.6
+snap dungeon
+pwr
+wait 0.3
+grid 4
+wait 0.3
+snap map
+pwr
+wait 0.4
+set level 24
+set gear 4
+set lamps 7
+set map 43
+wait 1.4
+set battle 24
+wait 2.6
+snap king
+set auto 1
+fight 300
+expect won == 1
+wait 24
+snap ending
+sheet screens.png 4

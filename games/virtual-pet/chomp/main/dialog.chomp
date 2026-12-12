@@ -1,0 +1,129 @@
+# Chomp's conversation script. The build compiles it into a packed binary (dialog.bin)
+# that the firmware reads straight from flash: no parsing, no heap.
+#
+#   intent NAME = PHRASE | PHRASE ...      what MultiNet listens for (A-Z and spaces, numbers spelled out)
+#   state NAME                             start a state block ("global" = replies valid anywhere)
+#     INTENT  <mods> : reply | reply ...   replies used in rotation
+#     *       <mods> : ...                 wildcard: any recognized intent while in this state
+#     fallback <mods> : ...                nothing recognized while in this state
+#   greeting / fallback <mods> : ...       top-level greeting and default "didn't catch that"
+#   | more replies                         a line starting with | continues the reply list
+#
+# <mods>, before the colon or in {...} at the start of one reply:
+#   [happy]  expression: neutral happy sad scared sleepy love
+#   -> NAME  go to state NAME (state replies default to idle; global replies stay put)
+#   !action  point reset_score (volume, light and sleep belong to the game: game.c)
+# {score} and {volume} in a reply are filled in. Keep sentences short: SAM speaks one clause at a time.
+#
+# The game (game.c) answers most intents itself, in character and from his needs; these replies
+# are used for the rest (jokes, name, colour, ...) and as a fallback. Every intent needs a global
+# rule, or it can never be chosen. Chomp is a small, round, deadpan creature who thinks about food.
+
+voice speed=70 pitch=52 throat=120 mouth=150
+min_prob 0.12
+
+greeting [happy] : Hello. Snack?
+fallback [sad]   : Huh? | Say again. | My ears are full of crumbs. | Was that food?
+
+intent HELLO       = HELLO | HI | HEY CHOMP | HI CHOMP | HELLO CHOMP | GOOD MORNING | GOOD EVENING
+intent NAME        = WHAT IS YOUR NAME | WHO ARE YOU
+intent HOW_ARE_YOU = HOW ARE YOU | HOW ARE YOU DOING | HOW DO YOU FEEL
+intent AGE         = HOW OLD ARE YOU
+intent MAKER       = WHO MADE YOU | WHERE DO YOU COME FROM
+intent FOOD        = WHAT DO YOU EAT | WHAT IS YOUR FAVORITE FOOD
+intent HUNGRY      = ARE YOU HUNGRY | DO YOU WANT A SNACK | ARE YOU STARVING
+intent FEED        = HAVE A SNACK | EAT A CHERRY | EAT SOME DOTS | HERE IS A COOKIE
+intent COLOR       = WHAT IS YOUR FAVORITE COLOR
+intent JOKE        = TELL ME A JOKE | MAKE ME LAUGH | SAY SOMETHING FUNNY
+intent WHO_THERE   = WHO IS THERE | WHOS THERE
+intent LETTUCE_WHO = LETTUCE WHO
+intent OLIVE_WHO   = OLIVE WHO
+intent BOO_WHO     = BOO WHO
+intent GAME        = PLAY A GAME | LETS PLAY | LETS PLAY A GAME
+intent YES         = YES | YEAH | SURE | OKAY | YES PLEASE | OF COURSE
+intent NO          = NO | NOPE | NO THANKS | NOT NOW
+intent SCARE       = BOO | WATCH OUT | LOOK OUT | GHOST
+intent LOVE        = I LOVE YOU | YOU ARE CUTE | YOU ARE MY FRIEND
+intent SAD         = I AM SAD | I HAD A BAD DAY
+intent THANKS      = THANK YOU | THANKS
+intent HELP        = WHAT CAN YOU DO | HELP | WHAT CAN I SAY
+intent LOUDER      = VOLUME UP | SPEAK LOUDER | LOUDER
+intent QUIETER     = VOLUME DOWN | SPEAK SOFTER | QUIETER | BE QUIET
+intent BRIGHTER    = BRIGHTER | MORE LIGHT | SCREEN BRIGHTER
+intent DIMMER      = DIMMER | LESS LIGHT | SCREEN DIMMER
+intent SLEEP       = GO TO SLEEP | GOOD NIGHT | TAKE A NAP
+intent WAKE        = WAKE UP | RISE AND SHINE | TIME TO WAKE UP
+intent BYE         = GOODBYE | BYE BYE | SEE YOU LATER
+intent REPEAT      = SAY THAT AGAIN | WHAT DID YOU SAY | REPEAT THAT
+intent WELL_DONE   = WELL DONE | GOOD JOB | NICE JOB | GOOD CHOMP
+intent SORRY       = I AM SORRY | I APOLOGIZE | SORRY CHOMP
+intent SPIN        = SPIN AROUND | DO A SPIN
+intent ROLL        = ROLL OVER | DO A ROLL
+intent BOW         = TAKE A BOW
+intent SING        = SING A SONG | SING FOR ME
+intent TIME        = WHAT TIME IS IT | WHAT IS THE TIME
+intent FACE        = MAKE A SILLY FACE | SILLY FACE
+
+state global
+  HELLO       [happy] : Hello. Snack? | Oh. Hi.
+  NAME        [happy] : Chomp. It means eat. | Chomp. Like the noise. | Chomp. Boss of the jar. | Chomp. Eater of crumbs.
+  HOW_ARE_YOU [happy] : Round. | Peckish. | Round. Still round. | Hungry. Also fine.
+  AGE                 : Very old. Some naps. | Older than Kevin. Just.
+  MAKER               : An egg. Before that, nothing. | An egg. I hatched myself. Hard work. | An egg. Best egg ever.
+  FOOD        [happy] : Dots. Cherries. Your sock. | Everything. Except green broccoli. | Snacks. Then more snacks. | Dots. Unless you tickle me.
+  HUNGRY      [happy] : Always.
+  FEED        [love]  : Chomp chomp. | Yes.
+  COLOR       [happy] : Yellow. Look at me. | Crumb brown. Then yellow. | Bright yellow. Not suspicious green.
+  JOKE                : {-> kk1_whos} Knock knock.
+                      | {[happy]} Why is the jar round? So I cannot hide in corners.
+                      | {-> kk2_whos} Knock knock.
+                      | {[happy]} A sock walks in. That is the joke.
+                      | {[happy]} What is round and hungry? Me. Hello.
+                      | {-> kk3_whos} Knock knock.
+                      | {[happy]} What do I hate? Broccoli. Unless tickled.
+                      | {[happy]} Kevin tried to hide. He is one pixel.
+                      | {[happy]} Why did I eat my hat? Looked like pancake.
+                      | {[happy]} What has zero arms and runs this jar? Me.
+  WHO_THERE           : Nobody. Snack?
+  LETTUCE_WHO         : Lettuce? Where?
+  OLIVE_WHO           : Olive? Where?
+  BOO_WHO     [scared] : Eek.
+  GAME        [happy] : Game.
+  YES                 : Yes to what? | Yes. Good. Snack.
+  NO                  : No? Fine. | No is a big word.
+  SCARE       [scared] : Eek.
+  LOVE        [love]  : I know. | Me too. Also snacks.
+  SAD         [sad]   : Have a crumb. | Here. My best crumb.
+  THANKS      [happy] : Yes.
+  HELP                : Say snack. Say game. Say good night. | Swipe in. Tap the book. Read.
+  LOUDER              : Louder.
+  QUIETER             : Shh.
+  BRIGHTER            : Light.
+  DIMMER              : Cozy.
+  SLEEP    [sleepy]   : Not sleepy.
+  WAKE     [happy]    : Awake. Mostly.
+  BYE      [happy]    : Bye. Bring snacks. | Bye. I will guard the crumbs.
+  REPEAT              : I said snack. | Snack. I said snack.
+  WELL_DONE [happy]   : I know.
+  SORRY     [happy]   : Forgiven. Snack?
+  SPIN                : Spin.
+  ROLL                : Roll.
+  BOW                 : Ta da.
+  SING                : La la la.
+  TIME                : Snack time.
+  FACE                : Look.
+
+state idle
+
+state kk1_whos
+  WHO_THERE -> kk1_who : Lettuce.
+state kk1_who
+  LETTUCE_WHO [happy] : Lettuce in. I am hungry.
+state kk2_whos
+  WHO_THERE -> kk2_who : Olive.
+state kk2_who
+  OLIVE_WHO [love] : Olive you. And snacks.
+state kk3_whos
+  WHO_THERE -> kk3_who : Boo.
+state kk3_who
+  BOO_WHO [happy] : Do not cry. It is a joke.

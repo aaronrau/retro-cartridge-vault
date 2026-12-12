@@ -1,0 +1,85 @@
+seed 8
+sfx 0
+upright
+set STAGE 2
+wait 2
+set TUMMY 50
+# broccoli: clamped mouth; tickle him open, then it goes in
+set FOOD 3
+swipein
+tap 28 41
+tap 61 41
+wait 2
+snap broccoli-refused
+tickle
+wait 2
+expect manners > 0
+# pancake: jiggle to toss, catch or a hat
+set FOOD 4
+swipein
+tap 28 41
+tap 61 41
+wait 0.5
+snap pancake-ready
+ev JIGGLE
+wait 0.4
+snap pancake-air
+wait 2
+snap pancake-after
+# gum: BOOT pumps, he floats, tap pops
+set FOOD 5
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+boot
+boot
+boot
+boot
+wait 0.5
+snap gum-float
+wait 2
+tapc
+wait 1
+# ice cream: slow, frozen; strokes warm him
+set FOOD 6
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+snap frozen
+strokec 4
+wait 1
+# lemon
+set FOOD 7
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+snap lemon
+# candy: fast, then a crash
+set FOOD 8
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+flat
+wait 1
+snap candy
+wait 60
+upright
+# popcorn: jiggle to pop the kernels
+set FOOD 9
+swipein
+tap 28 41
+tap 61 41
+wait 1
+snap kernels
+ev JIGGLE
+wait 0.3
+snap popping
+ev JIGGLE
+ev JIGGLE
+wait 3
+status
+sheet 08_foods.png 4

@@ -1,0 +1,244 @@
+# v6: broccoli unstuck fixes, universal clues, and 20+ new funny interactions & visitors
+seed 19
+sfx 1
+upright
+set STAGE 2
+wait 3
+
+# 1. Broccoli flat on desk: does NOT chase endlessly; says helpful clue; tickle eats it
+flat
+set TUMMY 40
+set FOOD 3
+swipein
+tap 28 41
+tap 61 41
+wait 3
+expect broccoli == 1
+snap broc-flat-clue
+tickle
+wait 3
+expect broccoli == 0
+
+# 2. Broccoli upright: tip upside down to dump it out over the rim
+upright
+wait 1
+set FOOD 3
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+expect broccoli == 1
+tilt -0.2 -1 0
+wait 3
+expect broccoli == 0
+upright
+wait 1
+
+# 3. Broccoli upright + joke opens mouth so he eats it!
+set FOOD 3
+swipein
+tap 28 41
+tap 61 41
+wait 1.5
+hear JOKE
+wait 2.5
+expect broccoli == 0
+
+# 4. Tap the wish thought bubble -> speaks a clear wish clue
+set WISH 9
+wait 1
+snap wish-bubble
+tapw
+wait 2
+
+# 5. Double-tap bottom flips him back around
+ev FLIP
+wait 0.6
+expect face == 2
+tapc
+wait 0.5
+tapc
+wait 0.5
+expect face == 0
+
+# 6. Swirl bath cleans dust!
+set DUST 1
+wait 0.5
+swirlc
+wait 1
+expect dust == 0
+snap swirl-bath
+
+# 7. Drag Chomp up to the lid to peek outside
+down 77 125
+wait 0.7
+move 77 60
+wait 0.2
+move 77 25
+wait 0.4
+snap peek-out
+up 77 25
+wait 1.5
+
+# 8. Glass drumbeat (3+ taps) and knock-knock escalation (3 double-taps)
+tap 40 40
+wait 0.35
+tap 110 40
+wait 0.35
+tap 40 60
+wait 0.5
+tap 30 55
+wait 0.1
+tap 31 55
+wait 1.0
+tap 30 55
+wait 0.1
+tap 31 55
+wait 1.0
+tap 30 55
+wait 0.1
+tap 31 55
+wait 1.5
+
+# 9. USB straw tug-of-war
+cable 1
+wait 2.5
+tap 77 142
+wait 0.5
+tap 77 142
+wait 0.5
+tap 77 142
+wait 1
+cable 0
+wait 2.5
+
+# 10. Clap startle + stroke to calm
+mic 0.05
+wait 0.2
+mic 0.9
+wait 0.2
+mic 0.05
+wait 0.6
+snap clap-scare
+strokec 2
+wait 1
+
+# 11. Steep sideways tilt cliffhanger + rescue
+tilt 0.97 0.1 0.1
+wait 3.0
+expect cliff == 1
+snap cliffhanger
+flat
+wait 1.5
+expect cliff == 0
+
+# 12. Food combos: Chili + Ice Cream = Steam soup; Lemon + Tickle = Sour pop
+upright
+wait 1
+set FOOD 2
+swipein
+tap 28 41
+tap 61 41
+wait 2
+expect fire == 1
+set FOOD 6
+swipein
+tap 28 41
+tap 61 41
+wait 2
+expect fire == 0
+expect freeze == 0
+snap steam-combo
+
+set FOOD 7
+swipein
+tap 28 41
+tap 61 41
+wait 2
+expect pucker == 1
+tickle
+wait 0.5
+expect pucker == 0
+
+# 13. All 5 new visitors: Duck, Ghost, Firefly, Paper Airplane, Spider
+set VISIT 9
+wait 2
+snap vis-duck
+tapv
+wait 0.5
+tapv
+wait 0.5
+tapv
+wait 0.4
+expect vstate == 2
+wait 3
+
+set VISIT 10
+wait 2
+snap vis-ghost
+ev BLOW
+wait 0.4
+expect vstate == 2
+wait 3
+
+set VISIT 11
+wait 2
+snap vis-firefly
+tapv
+wait 0.4
+expect glow == 1
+wait 3
+
+set VISIT 12
+wait 2
+snap vis-plane
+tapv
+wait 0.4
+expect vstate == 2
+wait 3
+
+set VISIT 13
+wait 2.5
+snap vis-spider
+ev JIGGLE
+wait 0.4
+expect vstate == 2
+wait 3
+
+# 14. All 7 new antics: Magic, Faint, High Five, Weather, Mirror, Fortune, Tip
+set ANTIC 14
+wait 0.6
+snap antic-magic
+tapc
+wait 1.5
+expect tricks >= 1
+
+set ANTIC 15
+wait 0.6
+snap antic-faint
+strokec 2
+wait 1.5
+expect tricks >= 2
+
+set ANTIC 16
+wait 0.6
+tap 40 50
+wait 1.5
+expect tricks >= 3
+
+set ANTIC 17
+wait 0.5
+ev BLOW
+wait 1.5
+
+set ANTIC 18
+wait 1.5
+set ANTIC 19
+wait 1.5
+set ANTIC 20
+wait 1.5
+
+# Check all 5 new visitors recorded
+expect visits_all >= 5
+status
+sheet 13_v6_clues.png 4

@@ -1,0 +1,134 @@
+# The main loop of play, with checks: town, shop, a fight, saving, a dungeon's spring, chest,
+# stairs and keeper, and falling.
+seed 5
+wait 0.5
+expect mode == 0
+tap 77 77
+wait 0.6
+boot
+boot
+boot
+boot
+wait 0.6
+expect mode == 1
+expect gold == 40
+expect lv == 1
+expect items0 == 3
+set enc 0
+# Hearth is the tile above the start
+walk up 0.4
+wait 0.6
+expect mode == 2
+# the inn: 5G, heals and saves
+set gold 100
+big 0
+wait 0.3
+expect gold == 95
+boot
+wait 0.3
+# the shop: Bram's iron blade
+big 1
+big 0
+expect weapon0 == 1
+expect gold == 35
+big 3
+big 0
+expect items0 == 4
+expect gold == 25
+boot
+boot
+big 3
+wait 0.9
+expect mode == 1
+# a fight with one gloop, on AUTO
+set battle 0
+wait 0.8
+expect mode == 3
+set auto 1
+fight 60
+expect mode == 1
+expect battles == 1
+# save and come back
+pwr
+wait 0.3
+grid 7
+wait 0.3
+boot
+wait 0.2
+pwr
+wait 0.3
+set gold 999
+reload
+wait 0.3
+expect mode == 0
+tap 77 101
+wait 1.0
+expect mode == 1
+expect gold == 28
+expect weapon0 == 1
+set enc 0
+# Moss Grotto: a chest on the first floor, the stairs down
+set map 10
+wait 1.2
+expect map == 1
+expect floor == 0
+goto chest 60
+expect msg > 0
+snap chest
+wait 0.6
+boot
+wait 0.4
+boot
+wait 0.3
+goto down 60
+wait 1.2
+expect floor == 1
+# the last floor: the spring heals and saves, then the keeper
+set heal 0
+goto spring 60
+expect msg > 0
+snap spring
+wait 0.6
+boot
+wait 0.3
+set level 8
+set gear 1
+goto altar 60
+expect msg > 0
+snap keeper
+wait 0.6
+boot
+wait 0.4
+boot
+wait 0.4
+boot
+wait 0.4
+boot
+wait 1.5
+expect mode == 3
+set auto 1
+fight 200
+wait 3
+boot
+boot
+boot
+boot
+boot
+wait 2
+expect lamps == 1
+snap lit
+# falling: the party wakes at the inn with half its gold
+set map 0
+wait 1.2
+set level 1
+set gear 0
+set gold 200
+set battle 18
+wait 1
+set auto 1
+fight 300
+expect defeats == 1
+expect gold == 100
+snap woke
+status
+sheet flow.png 4

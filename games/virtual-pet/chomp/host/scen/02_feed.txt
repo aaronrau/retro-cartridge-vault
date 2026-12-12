@@ -1,0 +1,74 @@
+seed 3
+sfx 0
+upright
+set STAGE 2
+wait 30
+set TUMMY 20
+wait 6
+snap ask-pictogram
+wait 8
+snap ask-words
+swipein
+wait 0.3
+snap panel
+tap 28 41
+wait 0.3
+snap food-panel
+tap 30 41
+wait 0.4
+snap dots-falling
+wait 2
+snap ate
+expect tummy >= 60
+expect ask == 0
+expect pips >= 1
+# full: two refusals, then one more
+set TUMMY 95
+swipein
+tap 28 41
+tap 30 41
+wait 2.5
+swipein
+tap 28 41
+tap 30 41
+wait 2.5
+snap refused
+swipein
+tap 28 41
+tap 30 41
+wait 2.5
+expect roundness == 1
+# soda: swell, then each tap is a burp that jets him
+set TUMMY 50
+set FOOD 1
+swipein
+tap 28 41
+snap pantry
+tap 61 41
+wait 2.5
+snap swollen
+tapc
+wait 0.15
+snap burp-jet
+wait 1.5
+tapc
+wait 1
+tapc
+wait 1
+tapc
+wait 1
+snap after-burps
+# chili: on fire, jiggle to cool
+set FOOD 2
+swipein
+tap 28 41
+tap 61 41
+wait 2.5
+snap fire
+ev JIGGLE
+ev JIGGLE
+ev JIGGLE
+wait 1
+snap cooled
+status
+sheet 02_feed.png 4

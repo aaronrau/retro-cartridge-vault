@@ -1,0 +1,39 @@
+// ESP32-S3 platform bindings for Retro Cartridge Library OS.
+#include "plat.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include "audio.h"
+#include "cartlib.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "net_esp.h"
+
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+
+void plat_log(const char *fmt, ...)
+{
+    char b[192];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof(b), fmt, ap);
+    va_end(ap);
+    ESP_LOGI("lib", "%s", b);
+}
+
+void plat_sfx(sfx_t s) { audio_sfx(s); }
+void plat_set_volume_mode(int mode) { audio_set_mode(mode); }
+void plat_lock(void) { portENTER_CRITICAL(&s_lock); }
+void plat_unlock(void) { portEXIT_CRITICAL(&s_lock); }
+
+void plat_net_sync(void) { net_esp_request_sync(); }
+void plat_net_install(const lib_game_t *game) { net_esp_request_install(game); }
+void plat_net_play_slot(void) { cartlib_launch_installed(); }
+void plat_net_ap_start(void) { net_esp_ap_start(); }
+void plat_net_ap_stop(void) { net_esp_ap_stop(); }
+void plat_net_use_default_server(void) { net_esp_use_default_server(); }
+void plat_net_find_lan(void) { net_esp_find_lan(); }
+bool plat_net_is_default_server(const char *url) { return net_esp_is_default_server(url); }
+
+bool plat_has_save(const char *game_id) { return cartlib_has_save(game_id); }
+void plat_wipe_save(const char *game_id) { cartlib_wipe_save(game_id); }

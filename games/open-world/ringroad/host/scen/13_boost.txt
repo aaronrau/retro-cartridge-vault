@@ -1,0 +1,23 @@
+# One boost job from the garage, played by the simulator's autopilot (god mode: no damage, no clock).
+tap 77 77
+wait 0.5
+set god 1
+boot
+wait 0.3
+expect incar == 1
+set job 3
+expect job == 3
+wait 2
+snap start
+autojob 180
+status
+snap end
+expect jobs == 1
+expect mult == 2
+expect heat == 0
+sheet 13_boost.png 2
+# the boosted car stays at the garage after delivery; a new boost car left far away is not lost
+set job 3
+waituntil job == 3 1
+autojob 60
+expect jobs == 2

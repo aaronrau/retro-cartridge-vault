@@ -1,0 +1,36 @@
+// Platform contract for Retro Cartridge Library OS (plat_esp.c + host/plat_host.c).
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "lib.h"
+
+typedef enum {
+    SFX_TICK = 0,
+    SFX_OK,
+    SFX_BACK,
+    SFX_INSERT,
+    SFX_WIN,
+    SFX_ERR,
+    SFX_COUNT
+} sfx_t;
+
+void plat_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void plat_sfx(sfx_t s);
+void plat_set_volume_mode(int mode);
+void plat_lock(void);
+void plat_unlock(void);
+
+/* Network & OTA actions (executed asynchronously on worker task on device, or mocked on PC) */
+void plat_net_sync(void);
+void plat_net_install(const lib_game_t *game);
+void plat_net_play_slot(void);
+void plat_net_ap_start(void);
+void plat_net_ap_stop(void);
+void plat_net_use_default_server(void);
+void plat_net_find_lan(void);
+bool plat_net_is_default_server(const char *url);
+
+/* Persistent per-game save partition inspection & erase */
+bool plat_has_save(const char *game_id);
+void plat_wipe_save(const char *game_id);

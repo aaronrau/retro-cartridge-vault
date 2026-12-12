@@ -1,0 +1,35 @@
+# Heat: cops come and box in a stopped car (caught: the multiplier halves, you walk out of the
+# precinct); then heat 3 on the move: a chase and roadblocks.
+tap 77 77
+wait 0.5
+boot
+wait 0.3
+set mult 4
+set heat 2
+wait 3
+expect cops >= 1
+snap cops_coming
+waituntil mode == 3 20
+expect mult == 2
+snap caught
+waituntil mode == 1 8
+expect heat == 0
+expect incar == 0
+snap precinct
+# heat 3 on the move, chasing a courier target
+set god 1
+set car 6
+wait 0.3
+boot
+wait 0.3
+expect incar == 1
+set job 1
+set heat 3
+auto 6
+snap chase
+status
+expect cops >= 2
+auto 6
+snap roadblock
+status
+sheet 03_heat.png 3

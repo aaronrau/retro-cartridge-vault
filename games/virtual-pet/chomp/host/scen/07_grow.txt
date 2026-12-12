@@ -1,0 +1,76 @@
+seed 4
+sfx 0
+upright
+set STAGE 3
+set NAPS 6
+wait 2
+snap teen
+# a softie session: lots of strokes, one snack
+strokec 9
+wait 1
+swipein
+tap 28 41
+tap 30 41
+wait 3
+set ZIP 0
+ev ROCK 4
+wait 1
+expect pr == 4
+wait 62
+tapc
+wait 0.5
+snap woke-grown
+expect stage == 4
+expect naps == 7
+wait 3
+expect trial == 1
+snap hat-trial
+hear YES
+wait 2
+snap softie
+expect form == 5
+wait 4
+# party mode: the panel's party hat, then tap his hat to stop
+set FOOD 1
+swipein
+tap 127 41
+wait 1
+snap party
+swipein
+tap 28 41
+wait 0.3
+snap party-pantry
+tap 61 41
+wait 3
+status
+# hat tap ends the party (state restored)
+upright
+wait 2
+tap 77 93
+wait 1
+expect pantry0 == 1
+# the book
+swipein
+tap 102 41
+wait 0.5
+snap book
+wait 15
+# away for a day: asleep, saved, rebooted; he comes back dusty
+set ZIP 0
+set PIPS 1
+ev ROCK 4
+wait 1
+pwrhold
+reboot gap 90000
+wait 2
+expect dust == 1
+expect pr == 4
+tapc
+wait 3.2
+snap dusty
+expect trial == 1
+hear NO
+wait 1
+expect dust == 0
+status
+sheet 07_grow.png 4

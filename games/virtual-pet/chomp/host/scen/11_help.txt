@@ -1,0 +1,73 @@
+seed 5
+sfx 0
+upright
+set STAGE 2
+wait 4
+# the menu's sixth icon, "?", opens the help; a tap turns the page; he reads each one
+swipein
+wait 0.3
+snap menu
+tap 128 41
+wait 0.5
+expect panel == 5
+snap page1
+tap 77 77
+wait 0.5
+snap page2
+tap 77 77
+wait 0.5
+snap page3
+tap 77 77
+wait 0.5
+snap page4
+tap 77 77
+wait 0.5
+snap page5
+tap 77 77
+wait 0.5
+snap page6
+# BOOT turns the page too
+boot
+wait 0.5
+snap page7
+tap 77 77
+wait 0.5
+snap page8
+tap 77 77
+wait 0.5
+snap page9
+tap 77 77
+wait 0.5
+snap page10
+tap 77 77
+wait 0.5
+snap page11
+tap 77 77
+wait 0.5
+snap page12
+tap 77 77
+wait 0.5
+snap page13
+tap 77 77
+wait 0.5
+snap page14
+tap 77 77
+wait 0.5
+snap page15
+sheet 11_help.png 4
+expect panel == 5
+# a minute and a half on one page: he stays put, the card stays up (it closes after two)
+wait 100
+expect pr == 1
+expect panel == 5
+tap 77 77
+wait 0.5
+expect panel == 0
+# saying "help" opens it again; PWR leaves it
+hear HELP
+wait 3
+expect panel == 5
+pwr
+wait 0.5
+expect panel == 0
+expect lights == 1

@@ -1,0 +1,110 @@
+seed 5
+sfx 0
+upright
+set STAGE 2
+wait 8
+# flip: wrong side, and back
+ev FLIP
+wait 0.6
+snap wrong-side
+ev FLIP
+wait 1
+# upside down: on his head
+tilt 0 -1 0.05
+wait 1.6
+snap on-head
+wait 1.5
+upright
+wait 2
+# wind-up: spin the board flat
+flat
+wait 0.5
+ev SPIN 4
+wait 0.3
+snap windup
+ev SPIN_END 6
+wait 0.7
+snap zoomies
+wait 5
+# shake: dizzy count
+upright
+ev SHAKE_START
+shake 1.0 1.0
+ev SHAKE_END 1 5
+wait 0.5
+snap dizzy
+wait 3
+# jiggle: the face falls off; tap the pieces to put them back
+ev JIGGLE
+wait 1.5
+snap loose-face
+expect face == 1
+wait 31
+expect face == 0
+snap face-back
+# tickle: laughing; five tickles = hiccups
+wait 2
+tickle
+wait 0.3
+snap tickle
+# finger bite: four quick taps
+wait 3
+tapc
+wait 0.1
+tapc
+wait 0.1
+tapc
+wait 0.1
+down 77 129
+wait 0.5
+snap bite
+move 77 100
+wait 0.2
+move 77 80
+wait 0.5
+snap hanging
+up 77 80
+wait 1.5
+# hold on him: squeaky toy
+holdc 0.8
+# hold on the glass: he leans
+flat
+wait 1
+hold 40 60 2
+# flick: pinball and splat
+upright
+wait 2
+flick 0 -40
+wait 0.15
+snap flick
+wait 2
+# knock: double tap on the glass
+tap 30 60
+wait 0.1
+tap 31 60
+wait 0.4
+snap knock
+# lights
+pwr
+wait 0.5
+snap dark
+pwr
+wait 0.5
+# prank, then laugh along (yes)
+set PRANK 2
+wait 1
+snap prank-sign
+wait 2
+hear YES
+wait 1
+snap laughed
+expect manners < 0
+set PRANK 1
+wait 2.5
+hear NO
+wait 1
+snap timeout
+expect manners >= 0
+wait 6
+status
+sheet 04_toys.png 4

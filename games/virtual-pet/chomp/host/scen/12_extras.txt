@@ -1,0 +1,160 @@
+# v5: visitors, the hoard, antics, and the payoffs for keeping going
+seed 7
+sfx 1
+upright
+set STAGE 2
+wait 8
+# a trinket drops in through the lid; flat on the desk he goes and gets it
+set TRINKET 2
+wait 0.5
+snap trinket
+flat
+wait 8
+expect hoard == 1
+upright
+wait 2
+# the snail: a tap and it is a rock
+set VISIT 1
+wait 3
+snap snail
+tapv
+wait 0.3
+expect vstate == 1
+snap snail-shell
+# the moth: the big light off sends it away
+set VISIT 2
+wait 8.5
+snap moth-on-nose
+pwr
+wait 1
+expect vstate == 2
+pwr
+wait 4
+# the cloud: blow it away
+set VISIT 3
+wait 4
+snap cloud-rain
+expect wet == 1
+ev BLOW
+wait 0.3
+expect vstate == 3
+wait 3
+expect visitor == 0
+# the cloud again: jiggle it into a rainbow
+set VISIT 3
+wait 4
+ev JIGGLE
+wait 0.5
+expect vstate == 4
+snap rainbow
+wait 6
+expect visitor == 0
+# soap bubbles
+set VISIT 4
+wait 3
+snap bubbles
+wait 12
+expect visitor == 0
+# the bottle: tap it, he reads the note
+set VISIT 5
+wait 4
+snap bottle
+tapv
+wait 2
+expect notes == 1
+snap note
+wait 8
+expect visitor == 0
+# the ball
+set VISIT 6
+wait 1
+snap ball
+wait 10
+# the spotted bug lands on him; a tap and it flies off (lucky)
+set VISIT 7
+wait 9
+snap bug
+tapv
+wait 0.5
+expect vstate == 2
+wait 5
+# the saucer beams Kevin up; a tap makes it drop him
+set VISIT 8
+wait 4.5
+expect kevin == 6
+snap saucer
+tapv
+wait 0.5
+expect kevin == 0
+wait 6
+expect visitor == 0
+# antics: a Jar Law, the complaint, Kevin hides (tap to find him)
+set ANTIC 1
+wait 3
+expect laws >= 1
+set ANTIC 2
+wait 3
+expect complaint == 1
+set ANTIC 13
+wait 1
+expect kevin == 5
+snap kevin-hiding
+tapk
+wait 1
+expect kevins == 1
+expect kevin == 0
+# peekaboo: the big light off and straight back on is a new morning
+wait 3
+pwr
+wait 0.5
+pwr
+wait 0.2
+expect peekaboo == 1
+wait 2
+pwr
+wait 0.5
+pwr
+wait 3
+expect peekaboo == 2
+# six quick boops: he hits the lid
+wait 4
+boot
+wait 0.2
+boot
+wait 0.2
+boot
+wait 0.2
+boot
+wait 0.2
+boot
+expect combo == 5
+wait 0.2
+boot
+wait 0.3
+snap bonk
+expect combo == 0
+wait 4
+# a long stroke: he melts
+strokec 11
+wait 0.5
+expect melt == 1
+snap melted
+wait 6
+expect melt == 0
+# the book's second page: the hoard
+swipein
+wait 0.3
+tap 87 41
+wait 0.5
+expect panel == 4
+tap 77 77
+wait 0.5
+expect book == 1
+snap hoard-page
+tap 77 77
+wait 0.5
+expect panel == 0
+# left alone (but here), he amuses himself; visitors come by on their own
+wait 240
+expect visits >= 255
+sheet extras.png 6

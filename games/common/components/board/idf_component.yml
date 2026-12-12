@@ -1,0 +1,7 @@
+dependencies:
+  idf: ">=5.5"
+  espressif/esp_lcd_co5300: "==2.2.0"
+  # public: board.h includes esp_codec_dev.h, so every user of the board needs its headers
+  espressif/esp_codec_dev:
+    version: "~1.5.11"
+    public: true

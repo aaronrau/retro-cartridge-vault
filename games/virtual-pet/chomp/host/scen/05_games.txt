@@ -1,0 +1,117 @@
+seed 21
+sfx 0
+upright
+set STAGE 2
+wait 3
+set GAME 1
+wait 2.4
+snap says-round
+answer
+wait 1.2
+answer
+wait 1.2
+answer wrong
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 1.2
+answer
+wait 6
+expect game == 0
+expect pantry0 >= 1
+snap says-won
+wait 4
+# staring contest: keep still for 12 s
+set GAME 2
+wait 5
+snap stare
+wait 9
+expect game == 0
+# snack rain: lean left and right
+set GAME 3
+wait 3
+tilt -0.5 1 0
+wait 3
+snap rain
+tilt 0.5 1 0
+wait 4
+upright
+wait 21
+expect game == 0
+# burp alphabet: soda found, tap him for each letter
+set GAME 4
+wait 1
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 0.3
+snap alphabet
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 0.5
+tapc
+wait 2
+expect game == 0
+# musical statues: boop to a beat, stop
+set GAME 6
+wait 1
+boot
+wait 0.5
+boot
+wait 0.5
+boot
+wait 0.3
+snap statue-dance
+wait 2
+boot
+wait 0.5
+boot
+wait 2
+boot
+wait 0.5
+wait 2
+expect game == 0
+# hide and seek: hunt for him in the dark
+set NAPS 3
+set GAME 7
+wait 1
+snap seek
+tapc
+wait 0.3
+snap found
+wait 3
+tapc
+wait 3
+tapc
+wait 1
+expect game == 0
+status
+sheet 05_games.png 4

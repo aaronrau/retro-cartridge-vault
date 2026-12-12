@@ -1,0 +1,87 @@
+# Mini GP Scenario 2: Full single-player racing across all 4 terrains, drift boost, all 5 Mario Kart
+# power-ups (Turbo, Rocket, Oil, Star, Zap!), 3-lap finish, and Results podium!
+seed 22
+wait 0.2
+set auto 1
+
+# Race 1: SUNNY LOOP (Grass + Asphalt)
+tap 77 74
+tap 77 130
+tap 77 120
+expect mode == 3
+expect nkarts == 6
+wait 1.2
+snap countdown_sunny
+wait 2.5
+expect rph == 1
+expect spd > 60
+wait 2.5
+snap race_sunny
+
+# Test default GYRO steering wheel turning left/right + all 5 Mario Kart items live!
+set auto 0
+gyro 1.2 0.35
+expect wheel > 15
+gyro -2.4 0.35
+expect wheel < -15
+gyro 1.2 0.35
+set item 1
+expect item == 1
+snap hud_turbo
+boot
+expect boost > 0.5
+
+set item 2
+boot
+wait 0.2
+snap item_rocket
+
+set item 3
+boot
+wait 0.2
+snap item_oil
+
+set item 4
+boot
+expect star > 3.0
+wait 0.2
+snap item_star
+
+set item 5
+boot
+wait 0.1
+snap item_zap
+set auto 1
+
+# Complete full 3-lap race with AI autopilot + 5 NPC rivals!
+race_to_finish 240
+expect mode == 4
+snap results_podium
+
+# Quick visual check on the other 3 themed terrain courses!
+tap 77 126
+expect mode == 0
+set kart 2
+set course 1
+tap 77 74
+tap 77 130
+tap 77 120
+wait 4.5
+snap race_dust
+
+pwr
+big 2
+tap 125 45
+tap 77 120
+wait 4.5
+snap race_frost
+
+pwr
+big 2
+tap 125 45
+tap 77 120
+wait 4.5
+snap race_neon
+
+status
+sheet 02_race_and_items.png 4

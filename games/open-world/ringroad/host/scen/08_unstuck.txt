@@ -1,0 +1,31 @@
+# Nothing wedges the player: a car pushed into a wall hops back onto the road; trees are rough
+# ground, not walls; someone inside a building steps out to the nearest open tile.
+tap 77 77
+wait 0.5
+boot
+wait 0.3
+expect incar == 1
+# the pavement then a building straight ahead, east of 45,55
+warp 45 55
+wait 0.2
+drive 0 8
+expect rescues >= 1
+snap rescued
+# trees: slow going, but through
+warp 32 63
+wait 0.2
+drive 0 1.0
+expect tile == 3
+snap trees
+drive 0 5
+expect tx >= 37
+# on foot inside a building
+wait 2.5
+boot
+wait 0.3
+expect incar == 0
+warp 22 21
+wait 0.2
+expect tile != 10
+snap out
+sheet 08_unstuck.png 4

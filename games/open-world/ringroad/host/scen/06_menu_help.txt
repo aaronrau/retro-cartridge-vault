@@ -1,0 +1,94 @@
+# The menu: one PWR press opens it (sliding down over the city) and another closes it. HELP's pages
+# turn with taps, swipes and BOOT; the MAP; the settings' toggles; QUIT JOB; the menu from the title.
+tap 77 77
+wait 0.5
+pwr
+expect mode == 2
+snap sliding
+tap 77 41
+expect mode == 2
+wait 0.3
+snap menu
+# help: tap the right side for the next page, the left for the one before; swipe; BOOT
+tap 77 75
+expect menu == 2
+expect page == 0
+snap help_goal
+tap 120 77
+expect page == 1
+down 120 77
+move 90 78
+move 50 78
+up
+wait 0.05
+expect page == 2
+snap help_gyro
+tap 30 77
+expect page == 1
+boot
+expect page == 2
+tap 120 77
+tap 120 77
+tap 120 77
+snap help_heat
+tap 120 77
+tap 120 77
+expect page == 7
+snap help_buttons
+tap 120 77
+expect page == 8
+snap help_bluetooth
+tap 120 77
+expect menu == 0
+# the map, and back
+tap 77 58
+expect menu == 1
+snap map
+tap 77 77
+expect menu == 0
+# PWR again: back to the game; BOOT on the main page does the same
+pwr
+expect mode == 1
+pwr
+wait 0.3
+boot
+expect mode == 1
+# settings: gyro and tilt are each on or off, never both
+pwr
+wait 0.3
+tap 77 92
+expect menu == 3
+tap 77 41
+expect steer == 2
+tap 77 58
+expect steer == 1
+tap 77 58
+expect steer == 0
+tap 77 41
+expect steer == 2
+wheel 25 0.3
+snap settings_wheel
+boot
+expect menu == 0
+pwr
+expect mode == 1
+# quit a job from the menu
+set job 0
+expect job != 0
+pwr
+wait 0.3
+snap menu_job
+tap 77 109
+expect job == 0
+expect mode == 1
+# from the title: PWR opens the menu, BACK returns to the title
+pwrhold
+reload
+expect mode == 0
+snap title
+pwr
+wait 0.3
+expect mode == 2
+tap 77 41
+expect mode == 0
+sheet 06_menu_help.png 4

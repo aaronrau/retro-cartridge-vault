@@ -1,0 +1,729 @@
+// Retro Cartridge Vault — Vercel Public Download Hub & Passcode Upload Studio
+let CATALOG = null;
+let PASSCODE = sessionStorage.getItem("rcv_passcode") || "";
+let UPLOAD_MODE = "file";
+let SELECTED_FILE = null;
+const DIRECT_MAX_BYTES = 4_000_000;
+
+const ICONS_SVG = [
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="3" y="4" width="10" height="9" fill="#e83e44"/>
+    <rect x="3" y="1" width="3" height="4" fill="#e83e44"/>
+    <rect x="10" y="1" width="3" height="4" fill="#e83e44"/>
+    <rect x="5" y="7" width="6" height="4" fill="#f2ecd8"/>
+    <rect x="5" y="5" width="2" height="2" fill="#0c0e18"/>
+    <rect x="9" y="5" width="2" height="2" fill="#0c0e18"/>
+    <rect x="4" y="13" width="3" height="2" fill="#921a24"/>
+    <rect x="9" y="13" width="3" height="2" fill="#921a24"/>
+    <rect x="13" y="4" width="3" height="5" fill="#ffd63e"/>
+  </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="2" y="3" width="3" height="4" fill="#0c0e18"/>
+    <rect x="11" y="3" width="3" height="4" fill="#0c0e18"/>
+    <rect x="2" y="10" width="3" height="4" fill="#0c0e18"/>
+    <rect x="11" y="10" width="3" height="4" fill="#0c0e18"/>
+    <rect x="5" y="2" width="6" height="12" fill="#e83e44"/>
+    <rect x="6" y="1" width="4" height="2" fill="#ffd63e"/>
+    <rect x="6" y="6" width="4" height="4" fill="#ffffff"/>
+    <rect x="7" y="7" width="2" height="2" fill="#40e0ec"/>
+    <rect x="4" y="13" width="8" height="2" fill="#ffd63e"/>
+  </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="2" y="5" width="12" height="7" fill="#3a86f2"/>
+    <rect x="4" y="3" width="8" height="4" fill="#40e0ec"/>
+    <rect x="3" y="12" width="3" height="3" fill="#0c0e18"/>
+    <rect x="10" y="12" width="3" height="3" fill="#0c0e18"/>
+    <rect x="1" y="7" width="2" height="2" fill="#ffd63e"/>
+    <rect x="13" y="7" width="2" height="2" fill="#e83e44"/>
+    <rect x="1" y="15" width="14" height="1" fill="#444a60"/>
+  </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="6" y="1" width="4" height="2" fill="#b88412"/>
+    <rect x="4" y="3" width="8" height="2" fill="#0c0e18"/>
+    <rect x="4" y="5" width="8" height="7" fill="#ffd63e"/>
+    <rect x="6" y="6" width="4" height="5" fill="#ffffff"/>
+    <rect x="3" y="12" width="10" height="2" fill="#0c0e18"/>
+    <rect x="5" y="14" width="6" height="1" fill="#b88412"/>
+  </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="3" y="4" width="10" height="9" fill="#f6862a"/>
+    <rect x="5" y="2" width="6" height="3" fill="#f6862a"/>
+    <rect x="5" y="6" width="2" height="2" fill="#0c0e18"/>
+    <rect x="9" y="6" width="2" height="2" fill="#0c0e18"/>
+    <rect x="6" y="9" width="4" height="2" fill="#921a24"/>
+    <rect x="7" y="9" width="2" height="1" fill="#ffffff"/>
+    <rect x="4" y="13" width="3" height="2" fill="#a64810"/>
+    <rect x="9" y="13" width="3" height="2" fill="#a64810"/>
+  </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="6" y="2" width="4" height="12" fill="#ffd63e"/>
+    <rect x="2" y="6" width="12" height="4" fill="#ffd63e"/>
+    <rect x="4" y="4" width="8" height="8" fill="#40e0ec"/>
+    <rect x="6" y="6" width="4" height="4" fill="#ffffff"/>
+  </svg>`,
+];
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function fmtSize(bytes) {
+  const n = Number(bytes || 0);
+  if (!n) return "NOT UPLOADED";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.ceil(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function encodeBase64Utf8(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+async function computeFileSha256(file) {
+  if (!crypto?.subtle) return "";
+  const buf = await file.arrayBuffer();
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function showAlert(elId, type, msg) {
+  const el = document.getElementById(elId);
+  el.className = `alert show ${type}`;
+  el.innerHTML = msg;
+}
+
+function hideAlert(elId) {
+  const el = document.getElementById(elId);
+  el.className = "alert";
+  el.textContent = "";
+}
+
+function renderShelf(cat) {
+  const grid = document.getElementById("cart-grid");
+  const games = cat.games || [];
+  document.getElementById("tab-count-games").textContent = games.length;
+  document.getElementById("lib-ver").textContent = `v${cat.library_version || "1.0.0"}`;
+  document.getElementById("server-url").textContent = cat.server_url || location.origin;
+  document.getElementById("storage-mode").textContent = cat.storage_mode || "vercel-blob";
+  document.getElementById("min-pass-len").textContent = String(cat.min_passcode_length || 24);
+
+  const pinsHtml = "<i></i>".repeat(12);
+  grid.innerHTML = games.map((g) => `
+    <article class="cart-card" data-id="${esc(g.id)}" style="--shell:${esc(g.shell_hex)};--shell-dk:${esc(g.shell_dark)}">
+      ${g.is_new_update ? `<span class="cart-new-badge">NEW UPDATE!</span>` : ""}
+      <div class="cart-shell">
+        <div class="cart-ribs"><span></span><span></span><span></span></div>
+        <div class="cart-sticker">
+          <div class="sticker-bar">
+            <span>${esc(g.players || "1P")}</span>
+            <span class="sticker-ver">v${esc(g.version)}</span>
+          </div>
+          <div class="sticker-art">${ICONS_SVG[(g.icon || 0) % ICONS_SVG.length]}</div>
+          <div class="sticker-title">
+            ${esc(g.name.toUpperCase())}
+            <span class="sticker-sub">${esc(g.genre)}</span>
+          </div>
+        </div>
+        <div class="cart-arrow"></div>
+      </div>
+      <div class="cart-pins">${pinsHtml}</div>
+      <div class="cart-meta">
+        <p class="cart-tagline">${esc(g.tagline)}</p>
+        <div class="cart-pills">
+          <span class="pill ${g.available ? "ok" : "warn"}">${g.available ? fmtSize(g.size) : "UPLOAD NEEDED"}</span>
+          <span class="pill">${esc(g.updated_at || "")}</span>
+        </div>
+        ${g.available ? `
+          <div class="cart-dl-row">
+            <a class="btn-dl" href="${esc(g.bin_url)}" onclick="event.stopPropagation()">DOWNLOAD .BIN</a>
+          </div>
+        ` : ""}
+      </div>
+    </article>
+  `).join("");
+
+  grid.querySelectorAll(".cart-card").forEach((el) => {
+    el.addEventListener("click", () => openGameModal(el.dataset.id));
+  });
+
+  const libBanner = document.getElementById("lib-banner");
+  if (cat.library_available) {
+    libBanner.style.display = "flex";
+    libBanner.innerHTML = `
+      <div>
+        <strong style="color:var(--gold)">RETRO CARTRIDGE LIBRARY OS v${esc(cat.library_version)}</strong>
+        <p class="muted" style="margin-top:4px">Permanent watch launcher firmware (${fmtSize(cat.library_size)}) &middot; SHA-256: <code>${esc((cat.library_sha256 || "").slice(0, 16))}...</code></p>
+      </div>
+      <a class="btn-dl" href="${esc(cat.library_bin_url)}">DOWNLOAD LIBRARY.BIN</a>
+    `;
+  } else {
+    libBanner.style.display = "none";
+  }
+}
+
+function renderFiles(cat) {
+  const files = cat.files || [];
+  document.getElementById("tab-count-files").textContent = files.length;
+  const q = (document.getElementById("file-search").value || "").trim().toLowerCase();
+  const filtered = q
+    ? files.filter((f) =>
+        `${f.title} ${f.filename} ${f.category} ${f.description} ${f.version}`.toLowerCase().includes(q)
+      )
+    : files;
+
+  const grid = document.getElementById("files-grid");
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="file-card"><p class="muted">${
+      files.length ? "No downloads match your search." : "No shared files uploaded yet. Authorized admins can publish files from the Upload Studio tab."
+    }</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map((f) => `
+    <article class="file-card">
+      <div class="file-card-head">
+        <h3 class="file-title">${esc(f.title)}</h3>
+        <span class="file-cat">${esc(f.category || "DOWNLOAD")}</span>
+      </div>
+      ${f.description ? `<p class="file-desc">${esc(f.description)}</p>` : ""}
+      <div class="file-meta-row">
+        <span class="pill ok">${fmtSize(f.size)}</span>
+        <span class="pill">v${esc(f.version || "1.0.0")}</span>
+        <span class="pill">${esc(f.filename)}</span>
+        <span class="pill">${esc(f.date || "")}</span>
+      </div>
+      ${f.sha256 ? `<div class="file-sha">SHA-256: ${esc(f.sha256)}</div>` : ""}
+      <div class="file-actions">
+        <a class="btn-dl" href="${esc(f.download_url)}">DOWNLOAD FILE</a>
+      </div>
+    </article>
+  `).join("");
+}
+
+function renderManageList(cat) {
+  const el = document.getElementById("manage-list");
+  const rows = [];
+  for (const f of cat.files || []) {
+    rows.push(`
+      <div class="manage-row">
+        <div>
+          <strong>${esc(f.title)}</strong>
+          <div class="meta">FILE &middot; ${esc(f.filename)} &middot; ${fmtSize(f.size)}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <a class="btn-mini" style="text-decoration:none" href="${esc(f.download_url)}">DL</a>
+          <button class="btn-danger" data-del-kind="file" data-del-id="${esc(f.id)}">DELETE</button>
+        </div>
+      </div>
+    `);
+  }
+  for (const g of cat.games || []) {
+    if (!g.available) continue;
+    rows.push(`
+      <div class="manage-row">
+        <div>
+          <strong>${esc(g.name)} v${esc(g.version)}</strong>
+          <div class="meta">CARTRIDGE &middot; ${esc(g.id)}.bin &middot; ${fmtSize(g.size)}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <a class="btn-mini" style="text-decoration:none" href="${esc(g.bin_url)}">DL</a>
+          <button class="btn-danger" data-del-kind="game" data-del-id="${esc(g.id)}">REMOVE</button>
+        </div>
+      </div>
+    `);
+  }
+  el.innerHTML = rows.length ? rows.join("") : `<p class="muted">No uploaded items in storage yet.</p>`;
+
+  el.querySelectorAll("[data-del-id]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const kind = btn.dataset.delKind;
+      const id = btn.dataset.delId;
+      if (!confirm(`Delete ${kind} "${id}" from public downloads?`)) return;
+      btn.disabled = true;
+      const res = await fetch("/api/items", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", "X-Upload-Passcode": PASSCODE },
+        body: JSON.stringify({ kind, id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert("upload-alert", "err", esc(data.error || "Delete failed"));
+        btn.disabled = false;
+        return;
+      }
+      showAlert("upload-alert", "ok", `Deleted ${esc(kind)} <strong>${esc(id)}</strong>.`);
+      await refreshAll();
+    });
+  });
+}
+
+function openGameModal(id) {
+  if (!CATALOG) return;
+  const g = CATALOG.games.find((x) => x.id === id);
+  if (!g) return;
+  const body = document.getElementById("modal-body");
+  const devNotes = (g.device_notes || []).map((n) => `<div>* ${esc(n)}</div>`).join("");
+  const whatsNew = (g.whats_new || []).map((n) => `<li>${esc(n)}</li>`).join("");
+  const hist = (g.history || []).map((h) => `
+    <div class="update-item" style="--shell:${esc(g.shell_hex)}">
+      <div class="update-head">
+        <span class="update-ver">v${esc(h.version)}</span>
+        <span class="update-title">${esc(h.title || "")}</span>
+        <span class="update-date">${esc(h.date || "")}</span>
+      </div>
+      <ul>${(h.changes || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+    </div>
+  `).join("");
+
+  body.innerHTML = `
+    <div class="modal-header" style="--shell:${esc(g.shell_hex)}">
+      <div class="modal-icon-box">${ICONS_SVG[(g.icon || 0) % ICONS_SVG.length]}</div>
+      <div>
+        <h2 style="margin:0;color:var(--gold)">${esc(g.name.toUpperCase())} <span class="update-ver">v${esc(g.version)}</span></h2>
+        <p class="muted" style="margin:4px 0 8px">${esc(g.tagline)}</p>
+        <div class="cart-pills" style="justify-content:flex-start">
+          <span class="pill">${esc(g.genre)}</span>
+          <span class="pill ${g.available ? "ok" : "warn"}">${g.available ? fmtSize(g.size) : "NOT UPLOADED"}</span>
+          <span class="pill">ID: ${esc(g.id)}</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-section">
+      <h4>WHAT'S NEW IN v${esc(g.version)}</h4>
+      <ul style="margin:0;padding-left:18px;font-size:0.84rem;color:var(--cream)">${whatsNew}</ul>
+    </div>
+    <div class="modal-section">
+      <h4>ON-WATCH CARTRIDGE DISPLAY PREVIEW</h4>
+      <div class="watch-preview">
+        <div style="color:var(--gold);margin-bottom:4px">WHAT'S NEW:</div>
+        ${devNotes}
+      </div>
+    </div>
+    <div class="modal-section">
+      <h4>FIRMWARE SHA-256 CHECKSUM</h4>
+      <div class="sha-box">${esc(g.sha256 || "Not uploaded yet")}</div>
+    </div>
+    <div class="modal-section">
+      <h4>VERSION HISTORY</h4>
+      <div class="updates-list">${hist}</div>
+    </div>
+    <div class="modal-actions">
+      ${g.available ? `<a class="btn-dl" href="${esc(g.bin_url)}">DOWNLOAD .BIN (${fmtSize(g.size)})</a>` : ""}
+      <button class="btn-retro" id="modal-close-btn">CLOSE</button>
+    </div>
+  `;
+  body.querySelector("#modal-close-btn").addEventListener("click", () => {
+    document.getElementById("modal").classList.remove("open");
+  });
+  document.getElementById("modal").classList.add("open");
+}
+
+async function loadUpdates() {
+  const res = await fetch("/api/updates");
+  const data = await res.json();
+  const list = data.updates || [];
+  document.getElementById("tab-count-updates").textContent = list.filter((u) => u.is_latest).length;
+  document.getElementById("updates-list").innerHTML = list.map((u) => `
+    <div class="update-item" style="--shell:${esc(u.shell_hex)}">
+      <div class="update-head">
+        <span class="update-game">${esc(u.game_name.toUpperCase())}</span>
+        <span class="update-ver">v${esc(u.version)}</span>
+        ${u.is_latest ? `<span class="update-latest">LATEST</span>` : ""}
+        <span class="update-date">${esc(u.date)}</span>
+      </div>
+      <div class="update-title">${esc(u.title)}</div>
+      <ul>${(u.changes || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+    </div>
+  `).join("");
+}
+
+async function refreshAll() {
+  const res = await fetch("/api/catalog.json");
+  CATALOG = await res.json();
+  renderShelf(CATALOG);
+  renderFiles(CATALOG);
+  renderManageList(CATALOG);
+  await loadUpdates();
+}
+
+function setUnlocked(unlocked) {
+  document.getElementById("upload-locked").style.display = unlocked ? "none" : "block";
+  document.getElementById("upload-unlocked").style.display = unlocked ? "block" : "none";
+  const badge = document.getElementById("tab-lock-badge");
+  badge.textContent = unlocked ? "OPEN" : "LOCKED";
+  badge.style.color = unlocked ? "var(--green)" : "var(--cyan)";
+}
+
+async function verifyAndUnlock(code, silent = false) {
+  if (!silent) hideAlert("auth-alert");
+  const res = await fetch("/api/auth", {
+    method: "POST",
+    headers: { "X-Upload-Passcode": code },
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    PASSCODE = "";
+    sessionStorage.removeItem("rcv_passcode");
+    setUnlocked(false);
+    if (!silent) showAlert("auth-alert", "err", esc(data.error || "Passcode rejected."));
+    return false;
+  }
+  PASSCODE = code;
+  sessionStorage.setItem("rcv_passcode", code);
+  setUnlocked(true);
+  if (!data.can_write) {
+    showAlert("upload-alert", "info", "Passcode verified! Connect a Vercel Blob Store (<code>BLOB_READ_WRITE_TOKEN</code>) in Vercel Storage settings to persist uploads.");
+  }
+  return true;
+}
+
+function setSelectedFile(file) {
+  SELECTED_FILE = file || null;
+  const label = document.getElementById("dropzone-label");
+  if (!SELECTED_FILE) {
+    label.innerHTML = `<strong>Click or drop a file here</strong><br><span class="muted">SHA-256 checksum is automatically computed and verified on upload.</span>`;
+    return;
+  }
+  label.innerHTML = `<strong>${esc(SELECTED_FILE.name)}</strong><br><span class="muted">${fmtSize(SELECTED_FILE.size)} &middot; ${esc(SELECTED_FILE.type || "application/octet-stream")}</span>`;
+  if (UPLOAD_MODE === "file" && !document.getElementById("f-title").value.trim()) {
+    document.getElementById("f-title").value = SELECTED_FILE.name.replace(/\.[^.]+$/, "");
+  }
+}
+
+function uploadWithProgress(url, headers, body, onPct) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) onPct(Math.round((ev.loaded / ev.total) * 100));
+    };
+    xhr.onload = () => {
+      let json = {};
+      try { json = JSON.parse(xhr.responseText || "{}"); } catch {}
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data: json });
+    };
+    xhr.onerror = () => reject(new Error("Network error during upload"));
+    xhr.send(body);
+  });
+}
+
+async function handlePublish() {
+  hideAlert("upload-alert");
+  if (!PASSCODE) return setUnlocked(false);
+  if (!SELECTED_FILE) return showAlert("upload-alert", "err", "Choose a file first.");
+
+  const btn = document.getElementById("publish-btn");
+  const pWrap = document.getElementById("progress-wrap");
+  const pBar = document.getElementById("progress-bar");
+  btn.disabled = true;
+  pWrap.classList.add("show");
+  pBar.style.width = "5%";
+
+  try {
+    // Large files (> 4 MB) in Shared File mode on Vercel Blob use direct client Blob upload
+    if (UPLOAD_MODE === "file" && SELECTED_FILE.size > DIRECT_MAX_BYTES) {
+      if (CATALOG?.storage_mode !== "vercel-blob") {
+        throw new Error("Files over 4 MB require Vercel Blob storage (BLOB_READ_WRITE_TOKEN).");
+      }
+      showAlert("upload-alert", "info", "Computing SHA-256 & uploading large file directly to Vercel Blob...");
+      const sha = await computeFileSha256(SELECTED_FILE);
+      const { upload } = await import("/vendor/blob-client.mjs");
+      const title = document.getElementById("f-title").value.trim() || SELECTED_FILE.name;
+      const slug = (document.getElementById("f-id").value.trim() || title)
+        .toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "file";
+      const safeName = SELECTED_FILE.name.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^[^a-zA-Z0-9]+/, "").slice(0, 96) || "upload.bin";
+      const blob = await upload(`vault/files/${slug}/${safeName}`, SELECTED_FILE, {
+        access: "public",
+        handleUploadUrl: "/api/blob-upload",
+        headers: { "X-Upload-Passcode": PASSCODE },
+        multipart: SELECTED_FILE.size > 16 * 1024 * 1024,
+        onUploadProgress: (ev) => {
+          pBar.style.width = `${Math.max(10, Math.round(ev.percentage || 0))}%`;
+        },
+      });
+      const res = await fetch("/api/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Upload-Passcode": PASSCODE },
+        body: JSON.stringify({
+          id: slug,
+          title,
+          category: document.getElementById("f-category").value,
+          version: document.getElementById("f-version").value.trim() || "1.0.0",
+          description: document.getElementById("f-desc").value.trim(),
+          filename: safeName,
+          contentType: SELECTED_FILE.type || "application/octet-stream",
+          sha256: sha,
+          blobUrl: blob.url,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to publish file metadata");
+      pBar.style.width = "100%";
+      showAlert("upload-alert", "ok", `Published! Public download link: <a style="color:#fff" href="${esc(data.download_url)}">${esc(location.origin + data.download_url)}</a>`);
+      setSelectedFile(null);
+      await refreshAll();
+      return;
+    }
+
+    let meta;
+    if (UPLOAD_MODE === "game") {
+      const targetVal = document.getElementById("g-target").value;
+      const isNew = targetVal === "__new__";
+      meta = {
+        kind: "game",
+        id: isNew ? document.getElementById("g-new-id").value.trim() : targetVal,
+        name: isNew ? document.getElementById("g-new-name").value.trim() : "",
+        genre: isNew ? document.getElementById("g-new-genre").value.trim() : "",
+        players: isNew ? document.getElementById("g-new-players").value.trim() : "",
+        version: document.getElementById("g-version").value.trim(),
+        deviceNote: document.getElementById("g-dev-note").value.trim(),
+        webNote: document.getElementById("g-web-note").value.trim(),
+      };
+    } else if (UPLOAD_MODE === "library") {
+      meta = {
+        kind: "library",
+        version: document.getElementById("l-version").value.trim(),
+      };
+    } else {
+      meta = {
+        kind: "file",
+        id: document.getElementById("f-id").value.trim(),
+        title: document.getElementById("f-title").value.trim() || SELECTED_FILE.name,
+        category: document.getElementById("f-category").value,
+        version: document.getElementById("f-version").value.trim() || "1.0.0",
+        description: document.getElementById("f-desc").value.trim(),
+        filename: SELECTED_FILE.name,
+        contentType: SELECTED_FILE.type || "application/octet-stream",
+      };
+    }
+
+    const res = await uploadWithProgress(
+      "/api/upload",
+      {
+        "Content-Type": "application/octet-stream",
+        "X-Upload-Passcode": PASSCODE,
+        "X-Upload-Meta": encodeBase64Utf8(meta),
+      },
+      SELECTED_FILE,
+      (pct) => { pBar.style.width = `${Math.max(8, pct)}%`; }
+    );
+
+    if (!res.ok) {
+      if (res.status === 401) setUnlocked(false);
+      throw new Error(res.data?.error || `Upload failed (HTTP ${res.status})`);
+    }
+
+    pBar.style.width = "100%";
+    const dlUrl = `${location.origin}${res.data.download_url}`;
+    showAlert(
+      "upload-alert",
+      "ok",
+      `Uploaded &amp; SHA-256 verified (<code>${esc((res.data.sha256 || "").slice(0, 16))}...</code>)!<br>Public link: <a style="color:#fff" href="${esc(res.data.download_url)}">${esc(dlUrl)}</a>`
+    );
+    setSelectedFile(null);
+    await refreshAll();
+  } catch (err) {
+    showAlert("upload-alert", "err", esc(err.message || "Upload failed"));
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => pWrap.classList.remove("show"), 900);
+  }
+}
+
+// Navigation tabs
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
+  });
+});
+
+// Upload mode selector
+document.querySelectorAll(".mode-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-pill").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    UPLOAD_MODE = btn.dataset.mode;
+    document.getElementById("fields-file").style.display = UPLOAD_MODE === "file" ? "block" : "none";
+    document.getElementById("fields-game").style.display = UPLOAD_MODE === "game" ? "block" : "none";
+    document.getElementById("fields-library").style.display = UPLOAD_MODE === "library" ? "block" : "none";
+  });
+});
+
+document.getElementById("g-target").addEventListener("change", (e) => {
+  document.getElementById("new-game-fields").style.display = e.target.value === "__new__" ? "block" : "none";
+});
+
+// Dropzone
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("file-input");
+dz.addEventListener("click", () => fi.click());
+fi.addEventListener("change", () => setSelectedFile(fi.files?.[0]));
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dz.classList.remove("dragover");
+  if (e.dataTransfer?.files?.[0]) setSelectedFile(e.dataTransfer.files[0]);
+});
+
+// Passcode controls
+const passInput = document.getElementById("passcode-input");
+passInput.addEventListener("input", () => {
+  document.getElementById("pass-char-count").textContent = `${passInput.value.length} chars`;
+});
+passInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") verifyAndUnlock(passInput.value.trim());
+});
+document.getElementById("toggle-pass-btn").addEventListener("click", (e) => {
+  const show = passInput.type === "password";
+  passInput.type = show ? "text" : "password";
+  e.target.textContent = show ? "HIDE" : "SHOW";
+});
+document.getElementById("unlock-btn").addEventListener("click", () => {
+  verifyAndUnlock(passInput.value.trim());
+});
+document.getElementById("lock-btn").addEventListener("click", () => {
+  PASSCODE = "";
+  passInput.value = "";
+  sessionStorage.removeItem("rcv_passcode");
+  setUnlocked(false);
+});
+document.getElementById("publish-btn").addEventListener("click", handlePublish);
+
+// Misc controls
+document.getElementById("file-search").addEventListener("input", () => CATALOG && renderFiles(CATALOG));
+document.getElementById("refresh-btn").addEventListener("click", refreshAll);
+document.getElementById("modal-close").addEventListener("click", () => {
+  document.getElementById("modal").classList.remove("open");
+});
+document.getElementById("modal").addEventListener("click", (e) => {
+  if (e.target.id === "modal") document.getElementById("modal").classList.remove("open");
+});
+document.getElementById("copy-url-btn").addEventListener("click", () => {
+  const txt = document.getElementById("server-url").textContent;
+  navigator.clipboard?.writeText(txt);
+  const b = document.getElementById("copy-url-btn");
+  b.textContent = "COPIED!";
+  setTimeout(() => (b.textContent = "COPY"), 1200);
+});
+
+await refreshAll();
+if (PASSCODE) {
+  await verifyAndUnlock(PASSCODE, true);
+}
+
+// === TOP HOMEPAGE INTERACTIVE WATCH SCREENSHOT SHOWCASE ===
+const HERO_SCREENS = [
+  {
+    id: "library",
+    title: "RETRO CARTRIDGE LIBRARY",
+    sub: "Scrollable Wi-Fi Shelf & Keep/Delete Save Prompts",
+    img: "/previews/library.png",
+    dl: "/api/games/library.bin",
+    dlLabel: "DOWNLOAD LIBRARY OS .BIN",
+  },
+  {
+    id: "monvale",
+    title: "MONSTER VALE v2.0.0",
+    sub: "64 Bit-Packed Creatures, Encyclopedia & 2P Wager PvP",
+    img: "/previews/monvale.png",
+    dl: "/api/games/monvale.bin",
+    dlLabel: "DOWNLOAD MONSTER VALE .BIN",
+  },
+  {
+    id: "minigp",
+    title: "MINI GP v1.1.1",
+    sub: "Top-Down Gyro Kart Racing — 5 Karts, 4 Courses, 2P BLE",
+    img: "/previews/minigp.png",
+    dl: "/api/games/minigp.bin",
+    dlLabel: "DOWNLOAD MINI GP .BIN",
+  },
+  {
+    id: "ringroad",
+    title: "RING ROAD v1.4.0",
+    sub: "Open-City Heists, Police Chases & 2P Roam/Races",
+    img: "/previews/ringroad.png",
+    dl: "/api/games/ringroad.bin",
+    dlLabel: "DOWNLOAD RING ROAD .BIN",
+  },
+  {
+    id: "lamplight",
+    title: "LAMPLIGHT v1.2.0",
+    sub: "Classic Pixel JRPG Adventure & 2P Co-Op Battles",
+    img: "/previews/lamplight.png",
+    dl: "/api/games/lamplight.bin",
+    dlLabel: "DOWNLOAD LAMPLIGHT .BIN",
+  },
+  {
+    id: "chomp",
+    title: "CHOMP PET v1.3.0",
+    sub: "Voice-Interactive Virtual Pet with 20+ Hilarious Antics",
+    img: "/previews/chomp.png",
+    dl: "/api/games/chomp.bin",
+    dlLabel: "DOWNLOAD CHOMP .BIN",
+  },
+];
+
+let heroIdx = 0;
+let heroPlaying = true;
+let heroTimer = null;
+
+function setHeroScreen(idx) {
+  heroIdx = ((idx % HERO_SCREENS.length) + HERO_SCREENS.length) % HERO_SCREENS.length;
+  const s = HERO_SCREENS[heroIdx];
+  const img = document.getElementById("hero-screen-img");
+  if (img) img.src = s.img;
+  const t = document.getElementById("hero-screen-title");
+  if (t) t.textContent = s.title;
+  const sub = document.getElementById("hero-screen-sub");
+  if (sub) sub.textContent = s.sub;
+  const dl = document.getElementById("hero-dl-btn");
+  if (dl) {
+    dl.href = s.dl;
+    dl.textContent = s.dlLabel;
+  }
+  document.querySelectorAll("#hero-screen-pills .wpill").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.idx) === heroIdx);
+  });
+}
+
+function resetHeroTimer() {
+  if (heroTimer) clearInterval(heroTimer);
+  if (heroPlaying) {
+    heroTimer = setInterval(() => setHeroScreen(heroIdx + 1), 3600);
+  }
+}
+
+document.querySelectorAll("#hero-screen-pills .wpill").forEach((b) => {
+  b.addEventListener("click", () => {
+    setHeroScreen(Number(b.dataset.idx));
+    resetHeroTimer();
+  });
+});
+
+document.getElementById("watch-screen-frame")?.addEventListener("click", () => {
+  setHeroScreen(heroIdx + 1);
+  resetHeroTimer();
+});
+
+document.getElementById("watch-btn-next")?.addEventListener("click", () => {
+  setHeroScreen(heroIdx + 1);
+  resetHeroTimer();
+});
+
+document.getElementById("watch-btn-play")?.addEventListener("click", () => {
+  heroPlaying = !heroPlaying;
+  resetHeroTimer();
+});
+
+setHeroScreen(0);
+resetHeroTimer();

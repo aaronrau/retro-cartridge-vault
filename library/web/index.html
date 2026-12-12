@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retro Cartridge Vault — ESP32-S3 Game Library</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-led" id="srv-led"></div>
+      <div>
+        <h1>RETRO CARTRIDGE VAULT</h1>
+        <p class="subtitle">Wi-Fi Game Cartridge Server &amp; Library &middot; Waveshare ESP32-S3-AMOLED-1.75C</p>
+      </div>
+    </div>
+    <div class="server-pill">
+      <span class="pill-label">WIFI SERVER URL</span>
+      <code id="server-url">http://loading...</code>
+      <button class="btn-mini" id="copy-url-btn" title="Copy Server URL">COPY</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="shelf">CARTRIDGE SHELF <span class="count" id="tab-count-games">0</span></button>
+    <button class="tab" data-tab="updates">NEW UPDATES <span class="count badge-new" id="tab-count-updates">0</span></button>
+    <button class="tab" data-tab="devices">CONNECTED WATCHES <span class="count" id="tab-count-devices">0</span></button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: RETRO CARTRIDGE SHELF -->
+    <section id="panel-shelf" class="panel active">
+      <div class="shelf-intro">
+        <div>
+          <h2>GAME CARTRIDGES</h2>
+          <p class="muted">Click any cartridge to inspect <strong>What's New</strong>, version history, and SHA-256 firmware details. On your watch, browse the same cartridges over Wi-Fi to download &amp; swap games instantly.</p>
+        </div>
+        <button class="btn-retro" id="refresh-btn">REFRESH CATALOG</button>
+      </div>
+      <div class="cart-grid" id="cart-grid"></div>
+    </section>
+
+    <!-- TAB 2: NEW UPDATES / VERSION FEED -->
+    <section id="panel-updates" class="panel">
+      <div class="shelf-intro">
+        <div>
+          <h2>NEW UPDATES &amp; VERSION HISTORY</h2>
+          <p class="muted">Every update published here automatically lights up the <strong>NEW!</strong> badge and <strong>WHAT'S NEW</strong> viewer on connected ESP32-S3 watches.</p>
+        </div>
+      </div>
+      <div class="updates-list" id="updates-list"></div>
+    </section>
+
+    <!-- TAB 3: CONNECTED WATCHES & WIFI SETUP -->
+    <section id="panel-devices" class="panel">
+      <div class="shelf-intro">
+        <div>
+          <h2>LIVE WATCH INVENTORY</h2>
+          <p class="muted">Watches running the Retro Cartridge Library automatically check in when synced over Wi-Fi.</p>
+        </div>
+      </div>
+
+      <div id="devices-list" class="devices-grid"></div>
+
+      <div class="setup-card">
+        <h3>HOW TO CONNECT YOUR ESP32-S3 WATCH OVER WI-FI</h3>
+        <div class="setup-steps">
+          <div class="step">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Open Retro Library on Watch</strong>
+              <p>From any game, tap <code>LIBRARY</code> in Settings/Menu — or hold <code>BOOT + PWR</code> together for 1.2s.</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Connect to 2.4 GHz Wi-Fi</strong>
+              <p>Tap <code>WIFI</code> &rarr; <code>WIFI SETUP AP</code>, join Wi-Fi <code>RETROCART-SETUP</code> on your phone/PC, open <code>http://192.168.4.1</code>, and enter your home Wi-Fi + <code id="setup-url-inline">http://...</code>. (Or via USB serial: <code>wifi SSID PASS</code>)</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Download &amp; Replace Cartridges</strong>
+              <p>Browse cartridges with <code>&lt; &gt;</code> or <code>BOOT</code>, tap <code>NEW</code> for update notes, and tap <code>GET</code> / <code>UPD!</code> to flash safely into the alternate OTA slot (your saves are never wiped!).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CARTRIDGE DETAIL & WHAT'S NEW MODAL -->
+  <div class="modal-backdrop" id="modal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <button class="modal-close" id="modal-close" aria-label="Close">&times;</button>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>Retro Cartridge Vault &middot; Library OS <code id="lib-ver">v1.0.0</code></span>
+    <span>UDP LAN Auto-Discovery: <code>:8089</code> &middot; Atomic A/B OTA Slots &middot; SHA-256 Verified</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

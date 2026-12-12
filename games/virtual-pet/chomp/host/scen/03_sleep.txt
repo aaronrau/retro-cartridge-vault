@@ -1,0 +1,76 @@
+seed 11
+sfx 0
+upright
+set STAGE 1
+wait 6
+# one snack lights a pip; the first nap counts even with zip left
+swipein
+tap 28 41
+tap 30 41
+wait 3
+expect pips >= 1
+pwr
+wait 1
+snap lights-off
+wait 11
+expect pr == 4
+snap asleep-dim
+wait 1
+expect naps == 0
+# the scripted first nap: 20 seconds, then he wakes by himself
+wait 19.2
+snap woke
+wait 4
+snap wake-beat
+expect naps == 1
+expect stage == 2
+expect pips == 0
+expect zip >= 98
+wait 5
+snap wish
+expect lights == 1
+status
+# lights off at any time tucks him in; this nap does not count (zip was not empty)
+pwr
+wait 12
+expect pr == 4
+ev HANDLED
+wait 1
+expect pr == 4
+wait 10
+tap 77 77
+wait 1
+snap not-asleep
+expect pr == 4
+wait 61
+snap asleep-black
+skip 5400
+wait 2
+snap peek
+expect pr == 4
+wait 45
+tapc
+wait 3
+expect pr == 1
+expect naps == 1
+# inside the first minute: the first try gets "I was not asleep", the second wakes him (no count)
+pwr
+wait 12
+expect pr == 4
+tap 77 77
+wait 1
+expect pr == 4
+tap 77 77
+wait 3
+expect pr == 1
+expect naps == 1
+# supper ask: zip empty with no pip
+set ZIP 0
+set PIPS 0
+wait 35
+snap supper
+ev ROCK 8
+wait 1
+expect pr == 4
+status
+sheet 03_sleep.png 4

@@ -1,0 +1,76 @@
+# No way to get stuck. Every map at every lamp stage and every dungeon floor, checked exhaustively;
+# the screen put to sleep at awkward moments; then random presses (sleep and power cuts too) in turn
+# with the bot, right through the game three times. The monkey fails on a scene change that never
+# ends, a party inside a wall, nonsense HP or MP, a sleeping screen that lights by itself, a waking
+# press that does something else too, or four minutes in which the bot can't make anything happen.
+seed 3
+mapcheck
+wait 0.5
+# no save yet: any press starts, then four lines of story
+boot
+wait 0.6
+boot
+boot
+boot
+boot
+wait 0.6
+expect mode == 1
+set enc 0
+
+# asleep while a fight is starting: the fight waits, dark, until the screen is woken
+set battle 0
+wait 0.1
+pwrhold
+wait 2
+expect mode == 5
+expect wipe == 0
+pwr
+expect mode == 4
+pwr
+expect mode == 3
+# woken by a touch: the menu, and nothing pressed (the touch lands where CLOSE is)
+pwrhold
+wait 0.5
+grid 0
+expect mode == 4
+expect menu == 0
+grid 0
+expect mode == 3
+# woken by BOOT: the menu, still open
+pwrhold
+wait 0.5
+boot
+expect mode == 4
+pwr
+expect mode == 3
+fight 60
+expect mode == 1
+
+# asleep on the way into a town: in the town when woken
+walk up 0.25
+wait 0.05
+pwrhold
+wait 1
+expect mode == 5
+pwr
+expect mode == 4
+pwr
+expect mode == 2
+boot
+wait 0.6
+expect mode == 1
+set enc 1
+
+# the monkey, three times through
+monkey 7000
+expect won == 1
+seed 41
+set wipe 1
+reload
+monkey 7000
+expect won == 1
+seed 77
+set wipe 1
+reload
+monkey 7000
+expect won == 1

@@ -1,0 +1,44 @@
+# The paint shop clears heat for cash, the menu's settings, holding power saves, and a power cycle
+# comes back with the same cash, multiplier and settings.
+tap 77 77
+wait 0.5
+boot
+wait 0.3
+set cash 2000
+set mult 3
+set heat 2
+warpto paint
+wait 1.5
+status
+expect heat == 0
+expect cash == 1500
+snap painted
+# the menu: one PWR press; SETTINGS, gyro steering on, sound down a step, back, resume
+pwr
+wait 0.3
+expect mode == 2
+expect menu == 0
+snap menu
+tap 77 92
+expect menu == 3
+tap 77 41
+expect steer == 2
+tap 77 75
+expect sound == 1
+snap settings
+tap 77 109
+expect menu == 0
+tap 77 41
+expect mode == 1
+pwrhold
+expect mode == 4
+reload
+expect cash == 1500
+expect mult == 3
+expect steer == 2
+expect sound == 1
+snap title_again
+tap 77 77
+expect mode == 1
+expect cash == 1500
+sheet 05_pause_save.png 3

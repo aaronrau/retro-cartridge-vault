@@ -1,0 +1,8 @@
+# Mini GP partition table. Same 16 MB layout as Chomp, Ring Road and Lamplight, so all four games
+# can be flashed in turn without losing any save:
+#   factory  the app (~0.7 MB)                                   1 MB, same place as the others
+#   kart     Mini GP's save, a log of 512 B records (store.c)    64 KB at 0xFD0000, right below
+#            Lamplight's "lamp" (0xFE0000) and Ring Road's "city" (0xFF0000)
+# Name,   Type, SubType, Offset,   Size
+factory,  app,  factory, 0x10000,  0x100000,
+kart,     data, 0x44,    0xFD0000, 0x10000,

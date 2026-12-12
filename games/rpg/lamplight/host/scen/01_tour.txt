@@ -1,0 +1,88 @@
+# Dungeons, menus, bosses, falling and the ending.
+seed 2
+wait 0.5
+tap 77 77
+wait 0.6
+boot
+boot
+boot
+boot
+wait 0.6
+set enc 0
+set map 11
+wait 1.2
+expect map == 1
+expect floor == 1
+snap moss_last
+pwr
+wait 0.3
+grid 4
+wait 0.3
+snap map
+tap 77 140
+pwr
+wait 0.3
+pwr
+wait 0.3
+grid 5
+wait 0.3
+snap help
+pwr
+wait 0.3
+pwr
+wait 0.3
+grid 6
+snap settings
+pwr
+wait 0.3
+set map 22
+wait 1.2
+snap tide_last
+set map 33
+wait 1.2
+snap cinder_last
+set map 43
+wait 1.2
+snap spire_last
+set level 22
+set gear 3
+set battle 5
+wait 2.5
+snap bogmaw
+fight 120
+set battle 12
+wait 2.5
+snap hulk
+fight 120
+set battle 18
+wait 2.5
+snap drake
+fight 120
+set level 1
+set gear 0
+set auto 1
+set battle 18
+wait 1
+fight 200
+snap wake
+status
+wait 3
+set level 30
+set gear 4
+set lamps 7
+set map 43
+wait 1.2
+set battle 24
+wait 2.5
+snap king
+wait 4
+snap king_fight
+fight 300
+expect won == 1
+wait 2
+snap end
+wait 20
+snap credits
+wait 30
+snap stats
+sheet tour.png 4

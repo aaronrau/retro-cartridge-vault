@@ -1,0 +1,60 @@
+# Scenario 01: Starter -> Camp Signpost -> World Map -> Physical BOOT Encyclopedia (64 Creatures!) -> Wild Catch -> Bit-Packed Save!
+expect mode == 0
+tap 122 54
+tap 77 116
+expect mode == 1
+expect nmon == 1
+expect leadsp == 1
+expect dexcaught == 1
+snap 01_camp_with_sign
+# Bump Camp Signpost (26,22) from (26,23) -> "GO EXPLORE! CATCH ALL 64!"
+warp 26 23
+hold 77 30 0.35
+snap 02_camp_sign_clue
+# Lower-left button MAP -> opens Live 48x48 World Map!
+tap 55 132
+expect mode == 3
+snap 03_world_map
+tap 100 128
+expect mode == 1
+# Physical BOOT button -> directly opens 64-Creature Encyclopedia (DEX)!
+boot
+expect mode == 4
+expect dexidx == 1
+snap 04_dex_caught_dewfin
+# Tap >> (+8) to inspect an UNSEEN creature (#10 VOLTFOX -> silhouette + biome clue!)
+tap 112 122
+expect dexidx == 9
+snap 05_dex_unseen_clue
+# Close DEX with BOOT
+boot
+expect mode == 1
+# Trigger Fire Mythic PYROLORD (sp=36, Lv.4 -> (4<<6)|36 = 292) vs our Water DEWFIN (1.5x SUPER!) & Catch!
+set level 6
+set wild 292
+expect mode == 2
+expect dexseen == 2
+snap 06_wild_mythic_pyrolord
+autofight tame
+expect bres == 3
+expect dexcaught == 2
+step 0.4
+tap 77 112
+expect mode == 1
+expect nmon == 2
+# Open System Menu (lower-right MENU) -> inspect System Menu -> open DEX & jump to #37 PYROLORD (idx 36)!
+tap 98 132
+expect mode == 5
+snap 07_system_menu
+tap 77 38
+expect mode == 4
+# Jump from idx 9 to 36: +8=17, +8=25, +8=33, +1=34, +1=35, +1=36
+tap 112 122
+tap 112 122
+tap 112 122
+tap 122 50
+tap 122 50
+tap 122 50
+expect dexidx == 36
+snap 08_dex_mythic_caught
+sheet 01_world_and_tame.png 4
