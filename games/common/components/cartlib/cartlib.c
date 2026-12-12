@@ -210,7 +210,86 @@ esp_err_t cartlib_set_net(const cartlib_net_t *in)
     if (in->server_url[0]) nvs_set_str(h, "server_url", in->server_url);
     err = nvs_commit(h);
     nvs_close(h);
+    if (err == ESP_OK && in->ssid[0]) {
+        cartlib_wifi_remember(in->ssid, in->pass);
+    }
     return err;
+}
+
+#define CARTLIB_MAX_KNOWN_WIFI 6
+
+esp_err_t cartlib_wifi_remember(const char *ssid, const char *pass)
+{
+    if (!ssid || !ssid[0] || ensure_nvs() != ESP_OK) return ESP_ERR_INVALID_ARG;
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(CARTLIB_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+
+    char ssids[CARTLIB_MAX_KNOWN_WIFI][33] = {{0}};
+    char passes[CARTLIB_MAX_KNOWN_WIFI][65] = {{0}};
+    int count = 0;
+
+    for (int i = 0; i < CARTLIB_MAX_KNOWN_WIFI; i++) {
+        char ks[8], kp[8];
+        snprintf(ks, sizeof(ks), "w_s%d", i);
+        snprintf(kp, sizeof(kp), "w_p%d", i);
+        size_t sn = sizeof(ssids[0]), pn = sizeof(passes[0]);
+        if (nvs_get_str(h, ks, ssids[count], &sn) == ESP_OK && ssids[count][0]) {
+            if (nvs_get_str(h, kp, passes[count], &pn) != ESP_OK) passes[count][0] = '\0';
+            if (strcmp(ssids[count], ssid) != 0) count++;
+            else ssids[count][0] = '\0';
+        }
+    }
+
+    /* Put newest/active network at slot 0 (MRU order) */
+    nvs_set_str(h, "w_s0", ssid);
+    nvs_set_str(h, "w_p0", pass ? pass : "");
+    for (int i = 0; i < count && (i + 1) < CARTLIB_MAX_KNOWN_WIFI; i++) {
+        char ks[8], kp[8];
+        snprintf(ks, sizeof(ks), "w_s%d", i + 1);
+        snprintf(kp, sizeof(kp), "w_p%d", i + 1);
+        nvs_set_str(h, ks, ssids[i]);
+        nvs_set_str(h, kp, passes[i]);
+    }
+    err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
+bool cartlib_wifi_lookup(const char *ssid, char *pass_out, size_t pass_n)
+{
+    if (!ssid || !ssid[0] || ensure_nvs() != ESP_OK) return false;
+    nvs_handle_t h;
+    if (nvs_open(CARTLIB_NS, NVS_READONLY, &h) != ESP_OK) return false;
+
+    /* Check current active wifi_ssid first */
+    char cur[33] = {0};
+    size_t cn = sizeof(cur);
+    if (nvs_get_str(h, "wifi_ssid", cur, &cn) == ESP_OK && !strcmp(cur, ssid)) {
+        if (pass_out && pass_n) {
+            size_t pn = pass_n;
+            if (nvs_get_str(h, "wifi_pass", pass_out, &pn) != ESP_OK) pass_out[0] = '\0';
+        }
+        nvs_close(h);
+        return true;
+    }
+
+    for (int i = 0; i < CARTLIB_MAX_KNOWN_WIFI; i++) {
+        char ks[8], kp[8], sbuf[33] = {0};
+        snprintf(ks, sizeof(ks), "w_s%d", i);
+        snprintf(kp, sizeof(kp), "w_p%d", i);
+        size_t sn = sizeof(sbuf);
+        if (nvs_get_str(h, ks, sbuf, &sn) == ESP_OK && !strcmp(sbuf, ssid)) {
+            if (pass_out && pass_n) {
+                size_t pn = pass_n;
+                if (nvs_get_str(h, kp, pass_out, &pn) != ESP_OK) pass_out[0] = '\0';
+            }
+            nvs_close(h);
+            return true;
+        }
+    }
+    nvs_close(h);
+    return false;
 }
 
 const char *cartlib_running_version(void)

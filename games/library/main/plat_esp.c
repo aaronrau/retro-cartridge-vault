@@ -34,6 +34,12 @@ void plat_net_ap_stop(void) { net_esp_ap_stop(); }
 void plat_net_use_default_server(void) { net_esp_use_default_server(); }
 void plat_net_find_lan(void) { net_esp_find_lan(); }
 bool plat_net_is_default_server(const char *url) { return net_esp_is_default_server(url); }
+void plat_net_scan(void) { net_esp_request_scan(); }
+void plat_net_connect_wifi(const char *ssid, const char *pass) { net_esp_set_wifi(ssid, pass); }
+bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n)
+{
+    return cartlib_wifi_lookup(ssid, pass_out, pass_n > 0 ? (size_t)pass_n : 0);
+}
 
 bool plat_has_save(const char *game_id) { return cartlib_has_save(game_id); }
 void plat_wipe_save(const char *game_id) { cartlib_wipe_save(game_id); }

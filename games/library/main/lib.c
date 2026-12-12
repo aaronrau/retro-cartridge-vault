@@ -161,7 +161,7 @@ static void handle_tap(float x, float y)
     }
 
     if (L.mode == MODE_SHELF) {
-        if (L.ngames <= 0 || y < 24) {
+        if (L.ngames <= 0 || y < 26) {
             L.mode = MODE_WIFI;
             L.mode_t = 0;
             sfx(SFX_OK);
@@ -262,19 +262,29 @@ static void handle_tap(float x, float y)
     }
 
     if (L.mode == MODE_WIFI) {
-        /* 4 clear rows: y=46..63 (JOIN WIFI / IP), y=66..83 (SYNC CATALOG),
-         * y=86..103 (VERCEL CLOUD / FIND LAN IP), y=108..125 (BACK) */
+        /* 4 clear rows:
+         * y=46..63: PICK WIFI NET (on-device scanner + keyboard!)
+         * y=66..83: PHONE SETUP AP (captive portal for Wi-Fi + custom IP)
+         * y=86..103: SYNC (left) | VERCEL / LAN IP (right)
+         * y=108..125: BACK */
         if (y >= 44 && y < 65) {
+            L.mode = MODE_WIFI_SCAN;
+            L.mode_t = 0;
+            L.scan_page = 0;
+            L.scanning = true;
+            sfx(SFX_OK);
+            plat_net_scan();
+        } else if (y >= 65 && y < 85) {
             L.mode = MODE_AP_SETUP;
             L.mode_t = 0;
             sfx(SFX_OK);
             plat_net_ap_start();
-        } else if (y >= 65 && y < 85) {
-            lib_banner("SYNCING...", "WAIT", 1.5f);
-            sfx(SFX_OK);
-            plat_net_sync();
-        } else if (y >= 85 && y < 105) {
-            if (plat_net_is_default_server(L.net.server_url)) {
+        } else if (y >= 85 && y < 106) {
+            if (x < 77) {
+                lib_banner("SYNCING...", "WAIT", 1.5f);
+                sfx(SFX_OK);
+                plat_net_sync();
+            } else if (plat_net_is_default_server(L.net.server_url)) {
                 lib_banner("FIND LAN IP", "SCANNING...", 1.6f);
                 sfx(SFX_OK);
                 plat_net_find_lan();
@@ -283,10 +293,124 @@ static void handle_tap(float x, float y)
                 sfx(SFX_OK);
                 plat_net_use_default_server();
             }
-        } else if (y >= 105 && y <= 138) {
+        } else if (y >= 106 && y <= 138) {
             L.mode = MODE_SHELF;
             L.mode_t = 0;
             sfx(SFX_BACK);
+        }
+        return;
+    }
+
+    if (L.mode == MODE_WIFI_SCAN) {
+        if (y >= 35 && y < 111 && !L.scanning && L.scan_n > 0) {
+            int row = (int)((y - 35.0f) / 19.0f);
+            int idx = L.scan_page * 4 + row;
+            if (row >= 0 && row < 4 && idx < L.scan_n) {
+                const lib_wifi_ap_t *ap = &L.scan_aps[idx];
+                bool failed_this = (L.net.wifi == WIFI_ERROR && !strcmp(L.net.ssid, ap->ssid));
+                if (!ap->locked) {
+                    sfx(SFX_OK);
+                    lib_banner("JOINING...", ap->ssid, 2.0f);
+                    L.mode = MODE_SHELF;
+                    L.mode_t = 0;
+                    plat_net_connect_wifi(ap->ssid, "");
+                    return;
+                }
+                if (ap->saved && !failed_this) {
+                    char saved_pass[65] = {0};
+                    if (plat_wifi_lookup(ap->ssid, saved_pass, (int)sizeof(saved_pass))) {
+                        sfx(SFX_OK);
+                        lib_banner("JOIN SAVED", ap->ssid, 2.0f);
+                        L.mode = MODE_SHELF;
+                        L.mode_t = 0;
+                        plat_net_connect_wifi(ap->ssid, saved_pass);
+                        return;
+                    }
+                }
+                /* New or failed password-protected network -> open on-device touch keyboard! */
+                snprintf(L.kb_ssid, sizeof(L.kb_ssid), "%.32s", ap->ssid);
+                L.kb_pass[0] = '\0';
+                L.kb_len = 0;
+                L.kb_page = 0;
+                L.mode = MODE_KEYB;
+                L.mode_t = 0;
+                sfx(SFX_OK);
+            }
+            return;
+        }
+        if (y >= 111) {
+            if (x < 61) {
+                int pages = (L.scan_n + 3) / 4;
+                if (pages > 1) {
+                    L.scan_page = (L.scan_page + 1) % pages;
+                    sfx(SFX_TICK);
+                } else {
+                    L.scanning = true;
+                    sfx(SFX_OK);
+                    plat_net_scan();
+                }
+            } else if (x < 95) {
+                L.scanning = true;
+                L.scan_page = 0;
+                sfx(SFX_OK);
+                plat_net_scan();
+            } else {
+                L.mode = MODE_WIFI;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+            }
+        }
+        return;
+    }
+
+    if (L.mode == MODE_KEYB) {
+        static const char KB_KEYS[3][28] = {
+            { 'a','b','c','d','e','f','g',
+              'h','i','j','k','l','m','n',
+              'o','p','q','r','s','t','u',
+              'v','w','x','y','z','_','\b' },
+            { 'A','B','C','D','E','F','G',
+              'H','I','J','K','L','M','N',
+              'O','P','Q','R','S','T','U',
+              'V','W','X','Y','Z','-','\b' },
+            { '1','2','3','4','5','6','7',
+              '8','9','0','!','@','#','$',
+              '%','^','&','*','(',')','+',
+              '.',',','?','/',':','=','\b' },
+        };
+        if (y >= 44 && y < 108 && x >= 14 && x < 141) {
+            int col = (int)((x - 15.0f) / 18.0f);
+            int row = (int)((y - 44.0f) / 16.0f);
+            if (col >= 0 && col < 7 && row >= 0 && row < 4) {
+                char ch = KB_KEYS[L.kb_page % 3][row * 7 + col];
+                if (ch == '\b') {
+                    if (L.kb_len > 0) {
+                        L.kb_pass[--L.kb_len] = '\0';
+                        sfx(SFX_BACK);
+                    }
+                } else if (L.kb_len < 63) {
+                    L.kb_pass[L.kb_len++] = ch;
+                    L.kb_pass[L.kb_len] = '\0';
+                    sfx(SFX_TICK);
+                }
+            }
+            return;
+        }
+        if (y >= 109) {
+            if (x < 60) {
+                L.kb_page = (uint8_t)((L.kb_page + 1) % 3);
+                sfx(SFX_TICK);
+            } else if (x < 97) {
+                sfx(SFX_OK);
+                lib_banner("JOINING...", L.kb_ssid, 2.0f);
+                L.mode = MODE_SHELF;
+                L.mode_t = 0;
+                plat_net_connect_wifi(L.kb_ssid, L.kb_pass);
+            } else {
+                L.mode = MODE_WIFI_SCAN;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+            }
         }
         return;
     }
@@ -416,6 +540,20 @@ void lib_on_install_progress(lib_inst_st_t st, uint32_t done, uint32_t total, co
     plat_unlock();
 }
 
+void lib_on_wifi_scan(const lib_wifi_ap_t *aps, int count)
+{
+    plat_lock();
+    if (count < 0) count = 0;
+    if (count > LIB_MAX_SCAN) count = LIB_MAX_SCAN;
+    if (count > 0 && aps) {
+        memcpy(L.scan_aps, aps, (size_t)count * sizeof(lib_wifi_ap_t));
+    }
+    L.scan_n = count;
+    if (L.scan_page * 4 >= L.scan_n) L.scan_page = 0;
+    L.scanning = false;
+    plat_unlock();
+}
+
 static void drain_events(void)
 {
     for (;;) {
@@ -496,8 +634,14 @@ static void drain_events(void)
                 L.cur = (L.cur + 1) % L.ngames;
                 L.note_page = 0;
                 sfx(SFX_TICK);
-            }
-            else if (L.mode == MODE_CONFIRM || L.mode == MODE_INFO || L.mode == MODE_WIFI) {
+            } else if (L.mode == MODE_WIFI_SCAN && L.scan_n > 4) {
+                int pages = (L.scan_n + 3) / 4;
+                L.scan_page = (L.scan_page + 1) % pages;
+                sfx(SFX_TICK);
+            } else if (L.mode == MODE_KEYB) {
+                L.kb_page = (uint8_t)((L.kb_page + 1) % 3);
+                sfx(SFX_TICK);
+            } else if (L.mode == MODE_CONFIRM || L.mode == MODE_INFO || L.mode == MODE_WIFI) {
                 L.mode = MODE_SHELF; L.mode_t = 0; sfx(SFX_BACK);
             }
             break;
@@ -505,6 +649,8 @@ static void drain_events(void)
             if (L.mode == MODE_DARK) { L.mode = MODE_SHELF; L.mode_t = 0; }
             else if (L.mode == MODE_SHELF) { L.mode = MODE_WIFI; L.mode_t = 0; sfx(SFX_OK); }
             else if (L.mode == MODE_AP_SETUP) { plat_net_ap_stop(); L.mode = MODE_WIFI; L.mode_t = 0; sfx(SFX_BACK); }
+            else if (L.mode == MODE_KEYB) { L.mode = MODE_WIFI_SCAN; L.mode_t = 0; sfx(SFX_BACK); }
+            else if (L.mode == MODE_WIFI_SCAN) { L.mode = MODE_WIFI; L.mode_t = 0; sfx(SFX_BACK); }
             else if (L.mode != MODE_INSTALL) { L.mode = MODE_SHELF; L.mode_t = 0; sfx(SFX_BACK); }
             break;
         case EV_PWR_HOLD:
@@ -512,11 +658,13 @@ static void drain_events(void)
                 L.mode = MODE_SHELF;
                 L.mode_t = 0;
             } else if (L.mode == MODE_WIFI) {
-                /* Holding PWR inside Wi-Fi screen immediately starts Wi-Fi Setup AP */
-                L.mode = MODE_AP_SETUP;
+                /* Holding PWR inside Wi-Fi screen jumps straight to on-device Wi-Fi scan */
+                L.mode = MODE_WIFI_SCAN;
                 L.mode_t = 0;
+                L.scan_page = 0;
+                L.scanning = true;
                 sfx(SFX_OK);
-                plat_net_ap_start();
+                plat_net_scan();
             } else if (L.mode == MODE_AP_SETUP) {
                 plat_net_ap_stop();
                 L.mode = MODE_SHELF;
@@ -589,13 +737,13 @@ uint8_t lib_brightness(void) { return L.mode == MODE_DARK ? 0 : 0xD8; }
 
 void lib_status(char *buf, int n)
 {
-    static const char *const MN[] = {"SHELF", "CONFIRM", "INFO", "INSTALL", "WIFI", "AP_SETUP", "DARK"};
+    static const char *const MN[] = {"SHELF", "CONFIRM", "INFO", "INSTALL", "WIFI", "WIFI_SCAN", "KEYB", "AP_SETUP", "DARK"};
     static const char *const WN[] = {"OFF", "CONN", "ONLINE", "AP", "ERR"};
     const char *cur_id = (L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].id : "none";
     const char *cur_ver = (L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].ver : "0";
     snprintf(buf, (size_t)n,
              "mode=%s wifi=%s ip=%s srv=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu",
-             L.mode < 7 ? MN[L.mode] : "?",
+             L.mode < 9 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
              L.net.server_url[0] ? L.net.server_url : "-",

@@ -30,6 +30,9 @@ void plat_net_ap_stop(void);
 void plat_net_use_default_server(void);
 void plat_net_find_lan(void);
 bool plat_net_is_default_server(const char *url);
+void plat_net_scan(void);
+void plat_net_connect_wifi(const char *ssid, const char *pass);
+bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n);
 
 /* Persistent per-game save partition inspection & erase */
 bool plat_has_save(const char *game_id);

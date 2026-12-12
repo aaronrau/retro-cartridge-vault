@@ -50,6 +50,10 @@ const esp_partition_t *cartlib_next_install_partition(uint8_t *slot_out);
 bool cartlib_get_net(cartlib_net_t *out);
 esp_err_t cartlib_set_net(const cartlib_net_t *in);
 
+/* Remember up to 6 known Wi-Fi networks in NVS for 1-tap switching on the device. */
+esp_err_t cartlib_wifi_remember(const char *ssid, const char *pass);
+bool      cartlib_wifi_lookup(const char *ssid, char *pass_out, size_t pass_n);
+
 /* Return the running firmware's semantic version string from esp_app_desc_t. */
 const char *cartlib_running_version(void);
 

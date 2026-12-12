@@ -154,14 +154,18 @@ static void draw_shelf(const band_t *B)
     uint8_t wcol = (L.net.wifi == WIFI_CONNECTED) ? P_GREEN
                  : (L.net.wifi == WIFI_CONNECTING) ? (D.blink ? P_GOLD : P_DGREY)
                  : (L.net.wifi == WIFI_AP_MODE) ? P_CYAN : P_RED;
+    /* Compact tappable top WIFI pill (y=11..23, strictly inside top circular chord) */
     char hdr[32];
-    if (L.ngames > 0) snprintf(hdr, sizeof(hdr), "%d/%d", L.cur + 1, L.ngames);
+    if (L.ngames > 0) snprintf(hdr, sizeof(hdr), "WIFI %d/%d", L.cur + 1, L.ngames);
     else if (L.net.syncing) snprintf(hdr, sizeof(hdr), "SYNC");
-    else snprintf(hdr, sizeof(hdr), "LIBRARY");
+    else snprintf(hdr, sizeof(hdr), "WIFI");
     int hw = text_width(hdr, 1);
-    int hx = LC - (hw + 8) / 2;
-    fill_rect(B, hx, 16, 5, 5, wcol);
-    draw_text(B, hdr, hx + 8, 15, P_GREY, 1);
+    int pw = hw + 14;
+    if (pw > 64) pw = 64;
+    int px = LC - pw / 2;
+    draw_box(B, px, 11, pw, 13, P_PANEL, (L.net.wifi == WIFI_CONNECTED) ? P_PANEL_EDGE : P_GOLD);
+    fill_rect(B, px + 4, 15, 4, 5, wcol);
+    draw_text(B, hdr, px + 10, 14, (L.net.wifi == WIFI_CONNECTED) ? P_CREAM : P_GOLD, 1);
 
     if (L.ngames > 0) {
         /* Pure, uncluttered scrollable retro cartridge carousel — ZERO bottom buttons!
@@ -396,12 +400,123 @@ static void draw_wifi(const band_t *B)
     draw_label(B, line2, 34, P_GREY, 1);
 
     bool is_def = plat_net_is_default_server(L.net.server_url);
-    draw_btn(B, 22, 46, 111, 17, P_PURPLE_DK, P_GOLD,       "JOIN WIFI / IP",  P_GOLD);
-    draw_btn(B, 22, 66, 111, 17, P_BLUE_DK,   P_CYAN,       "SYNC CATALOG",    P_WHITE);
-    draw_btn(B, 22, 86, 111, 17, is_def ? P_PANEL : P_GREEN_DK,
+    draw_btn(B, 22, 46, 111, 17, P_GREEN_DK,  P_GOLD,       "PICK WIFI NET",  P_WHITE);
+    draw_btn(B, 22, 66, 111, 17, P_PURPLE_DK, P_CYAN,       "PHONE SETUP AP", P_GOLD);
+    draw_btn(B, 22, 86, 53,  17, P_BLUE_DK,   P_CYAN,       "SYNC",           P_WHITE);
+    draw_btn(B, 79, 86, 54,  17, is_def ? P_PANEL : P_GREEN_DK,
              is_def ? P_CYAN : P_GREEN,
-             is_def ? "FIND LAN IP" : "VERCEL CLOUD", P_WHITE);
-    draw_btn(B, 42, 108, 71, 17, P_PANEL,     P_PANEL_EDGE, "BACK",            P_WHITE);
+             is_def ? "LAN IP" : "VERCEL", P_WHITE);
+    draw_btn(B, 42, 108, 71, 17, P_PANEL,     P_PANEL_EDGE, "BACK",           P_WHITE);
+}
+
+/* --- 4b. On-Device Nearby 2.4 GHz Wi-Fi Network Picker (MODE_WIFI_SCAN) --- */
+static void draw_wifi_scan(const band_t *B)
+{
+    fill_rect(B, 0, 0, LW, LH, P_BG);
+    draw_label(B, "PICK WIFI", 13, P_GOLD, 1);
+
+    if (L.scanning) {
+        draw_label(B, "SCANNING 2.4GHZ", 56, P_CYAN, 1);
+        draw_label(B, "PLEASE WAIT...", 70, P_GREY, 1);
+    } else if (L.scan_n <= 0) {
+        draw_label(B, "NO WIFI FOUND", 56, P_RED, 1);
+        draw_label(B, "TAP SCAN AGAIN", 70, P_GREY, 1);
+    } else {
+        int pages = (L.scan_n + 3) / 4;
+        char sub[36];
+        snprintf(sub, sizeof(sub), "TAP NET (%d/%d)", L.scan_page + 1, pages > 0 ? pages : 1);
+        draw_label(B, sub, 24, P_CYAN, 1);
+
+        for (int row = 0; row < 4; row++) {
+            int idx = L.scan_page * 4 + row;
+            if (idx >= L.scan_n) break;
+            const lib_wifi_ap_t *ap = &L.scan_aps[idx];
+            int ry = 36 + row * 19;
+            bool is_cur = (L.net.wifi == WIFI_CONNECTED && !strcmp(L.net.ssid, ap->ssid));
+            uint8_t bg = is_cur ? P_GREEN_DK : P_PANEL;
+            uint8_t ed = is_cur ? P_GREEN : (ap->saved ? P_CYAN : P_PANEL_EDGE);
+            draw_box(B, 17, ry, 121, 16, bg, ed);
+
+            char lbl[16];
+            snprintf(lbl, sizeof(lbl), "%.14s", ap->ssid);
+            draw_text(B, lbl, 21, ry + 5, is_cur ? P_WHITE : P_CREAM, 1);
+
+            /* Saved (*) / Locked (#) / Open indicator */
+            if (ap->saved) draw_text(B, "*", 110, ry + 5, P_GOLD, 1);
+            else if (ap->locked) draw_text(B, "L", 110, ry + 5, P_GREY, 1);
+
+            /* 3-bar RSSI signal meter at x=121..133 */
+            int bars = (ap->rssi > -58) ? 3 : ((ap->rssi > -72) ? 2 : 1);
+            for (int b = 0; b < 3; b++) {
+                int bh = 3 + b * 3;
+                uint8_t bc = (b < bars) ? (bars >= 2 ? P_GREEN : P_GOLD) : P_DGREY;
+                fill_rect(B, 121 + b * 4, ry + 13 - bh, 3, bh, bc);
+            }
+        }
+    }
+
+    draw_btn(B, 28, 114, 31, 16, P_PANEL,   P_PANEL_EDGE, "NEXT", P_WHITE);
+    draw_btn(B, 62, 114, 31, 16, P_BLUE_DK, P_CYAN,       "SCAN", P_WHITE);
+    draw_btn(B, 96, 114, 31, 16, P_PANEL,   P_PANEL_EDGE, "BACK", P_WHITE);
+}
+
+/* --- 4c. On-Device Circular Touch Keyboard for Wi-Fi Password (MODE_KEYB) --- */
+static void draw_keyb(const band_t *B)
+{
+    static const char KB_KEYS[3][28] = {
+        { 'a','b','c','d','e','f','g',
+          'h','i','j','k','l','m','n',
+          'o','p','q','r','s','t','u',
+          'v','w','x','y','z','_','<' },
+        { 'A','B','C','D','E','F','G',
+          'H','I','J','K','L','M','N',
+          'O','P','Q','R','S','T','U',
+          'V','W','X','Y','Z','-','<' },
+        { '1','2','3','4','5','6','7',
+          '8','9','0','!','@','#','$',
+          '%','^','&','*','(',')','+',
+          '.',',','?','/',':','=','<' },
+    };
+    fill_rect(B, 0, 0, LW, LH, P_BG);
+
+    char title[16];
+    snprintf(title, sizeof(title), "%.12s", L.kb_ssid);
+    draw_label(B, title, 13, P_GOLD, 1);
+
+    /* Password text input box (cyan = lowercase, gold = UPPERCASE, white = digits/symbols) */
+    draw_box(B, 20, 24, 115, 16, P_INK, L.kb_page == 1 ? P_GOLD : P_CYAN);
+    const char *vis = L.kb_pass;
+    int vlen = L.kb_len;
+    if (vlen > 16) { vis = L.kb_pass + (vlen - 16); vlen = 16; }
+    for (int i = 0; i < vlen; i++) {
+        char cs[2] = {vis[i], '\0'};
+        uint8_t cc = (vis[i] >= 'a' && vis[i] <= 'z') ? P_CYAN
+                   : (vis[i] >= 'A' && vis[i] <= 'Z') ? P_GOLD : P_WHITE;
+        draw_text(B, cs, 24 + i * 6, 29, cc, 1);
+    }
+    if (D.blink) draw_text(B, "_", 24 + vlen * 6, 29, P_WHITE, 1);
+
+    /* 4 rows x 7 cols of large tappable keys cleanly inside circle (x=15..140) */
+    const char *map = KB_KEYS[L.kb_page % 3];
+    uint8_t kcol = (L.kb_page == 0) ? P_CYAN : (L.kb_page == 1 ? P_GOLD : P_WHITE);
+    uint8_t ked  = (L.kb_page == 1) ? P_GOLD : P_PANEL_EDGE;
+    for (int row = 0; row < 4; row++) {
+        for (int col = 0; col < 7; col++) {
+            int kx = 15 + col * 18;
+            int ky = 44 + row * 16;
+            char ch = map[row * 7 + col];
+            bool is_del = (row == 3 && col == 6);
+            char ks[2] = {ch, '\0'};
+            draw_box(B, kx, ky, 17, 15, is_del ? P_RED_DK : P_PANEL,
+                     is_del ? P_GOLD : ked);
+            draw_text(B, ks, kx + 6, ky + 4, is_del ? P_GOLD : kcol, 1);
+        }
+    }
+
+    static const char *const MLBL[3] = {"LOW", "CAP", "123"};
+    draw_btn(B, 28, 112, 30, 16, P_PURPLE_DK, L.kb_page == 1 ? P_GOLD : P_CYAN, MLBL[L.kb_page % 3], kcol);
+    draw_btn(B, 61, 112, 34, 16, P_GREEN_DK,  P_GREEN,      "JOIN",              P_WHITE);
+    draw_btn(B, 98, 112, 29, 16, P_PANEL,     P_PANEL_EDGE, "BACK",              P_WHITE);
 }
 
 /* --- 5. SoftAP Setup Portal Active Screen (MODE_AP_SETUP) --- */
@@ -425,13 +540,15 @@ void draw_band(const band_t *B)
     }
 
     switch (L.mode) {
-    case MODE_SHELF:    draw_shelf(B); break;
-    case MODE_CONFIRM:  draw_confirm(B); break;
-    case MODE_INFO:     draw_info(B); break;
-    case MODE_INSTALL:  draw_install(B); break;
-    case MODE_WIFI:     draw_wifi(B); break;
-    case MODE_AP_SETUP: draw_ap_setup(B); break;
-    default:            fill_rect(B, 0, 0, LW, LH, P_BLACK); break;
+    case MODE_SHELF:     draw_shelf(B); break;
+    case MODE_CONFIRM:   draw_confirm(B); break;
+    case MODE_INFO:      draw_info(B); break;
+    case MODE_INSTALL:   draw_install(B); break;
+    case MODE_WIFI:      draw_wifi(B); break;
+    case MODE_WIFI_SCAN: draw_wifi_scan(B); break;
+    case MODE_KEYB:      draw_keyb(B); break;
+    case MODE_AP_SETUP:  draw_ap_setup(B); break;
+    default:             fill_rect(B, 0, 0, LW, LH, P_BLACK); break;
     }
 
     if (L.banner_t > 0) {

@@ -18,6 +18,14 @@ typedef struct {
 
 #define LIB_MAX_GAMES 16
 #define LIB_MAX_NOTES 5
+#define LIB_MAX_SCAN  12
+
+typedef struct {
+    char   ssid[33];
+    int8_t rssi;
+    bool   locked;
+    bool   saved;
+} lib_wifi_ap_t;
 
 typedef enum {
     EV_NONE = 0,
@@ -107,3 +115,4 @@ void lib_on_catalog(const lib_game_t *games, int count);
 void lib_on_slot(const lib_slot_t *slot);
 void lib_on_net_status(const lib_net_status_t *st);
 void lib_on_install_progress(lib_inst_st_t st, uint32_t done, uint32_t total, const char *msg);
+void lib_on_wifi_scan(const lib_wifi_ap_t *aps, int count);

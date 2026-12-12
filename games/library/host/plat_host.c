@@ -52,6 +52,41 @@ bool plat_net_is_default_server(const char *url)
     return url && strstr(url, ".vercel.app") != NULL;
 }
 
+void plat_net_scan(void)
+{
+    plat_log("scanning nearby 2.4GHz Wi-Fi networks");
+    lib_wifi_ap_t aps[5] = {
+        {.ssid = "HOME-WIFI",       .rssi = -46, .locked = true,  .saved = true},
+        {.ssid = "RETROCART-VAULT", .rssi = -52, .locked = true,  .saved = true},
+        {.ssid = "COFFEE-SHOP",     .rssi = -64, .locked = false, .saved = false},
+        {.ssid = "PHONE-HOTSPOT",   .rssi = -71, .locked = true,  .saved = false},
+        {.ssid = "STUDIO-2G",       .rssi = -78, .locked = true,  .saved = false},
+    };
+    lib_on_wifi_scan(aps, 5);
+}
+
+void plat_net_connect_wifi(const char *ssid, const char *pass)
+{
+    plat_log("joining Wi-Fi '%s' (pass len=%d)", ssid ? ssid : "", pass ? (int)strlen(pass) : 0);
+    lib_net_status_t st = {0};
+    st.wifi = WIFI_CONNECTED;
+    st.synced = true;
+    snprintf(st.ssid, sizeof(st.ssid), "%.32s", ssid ? ssid : "");
+    snprintf(st.ip, sizeof(st.ip), "192.168.1.99");
+    snprintf(st.server_url, sizeof(st.server_url), "https://retro-cartridge-vault.vercel.app");
+    lib_on_net_status(&st);
+}
+
+bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n)
+{
+    if (!ssid) return false;
+    if (!strcmp(ssid, "HOME-WIFI") || !strcmp(ssid, "RETROCART-VAULT")) {
+        if (pass_out && pass_n > 0) snprintf(pass_out, (size_t)pass_n, "savedpass");
+        return true;
+    }
+    return false;
+}
+
 static bool s_mock_save[5] = {true, false, true, false, true};
 static int mock_idx(const char *id)
 {

@@ -15,3 +15,4 @@ void      net_esp_set_server(const char *url);
 void      net_esp_use_default_server(void);
 void      net_esp_find_lan(void);
 bool      net_esp_is_default_server(const char *url);
+void      net_esp_request_scan(void);

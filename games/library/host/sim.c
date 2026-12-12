@@ -209,33 +209,60 @@ int main(int argc, char **argv)
     if (!strstr(st, "mode=INSTALL") || !host_installing || !strstr(st, "save=0")) fails++;
     snap("07_ota_flashing");
 
-    /* 7. Back to Shelf & HOLD PWR -> opens WIFI & SERVER setup! */
+    /* 7. Back to Shelf & tap top WIFI pill (y=16) -> opens WIFI & IP menu */
     lib_on_install_progress(INST_ERROR, 0, 729088, "WIFI DROPPED");
     step_time(0.15);
     dn.x = 103; dn.y = 126; up.x = 103; up.y = 126;
     lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
-    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.2);
+    dn.x = 77; dn.y = 16; up.x = 77; up.y = 16;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=WIFI")) fails++;
-    snap("08_wifi_via_pwrhold");
+    snap("08_wifi_menu");
 
-    /* 8. Tap JOIN WIFI / IP (y=54) -> opens SoftAP RETROCART-SETUP portal! */
+    /* 8. Tap PICK WIFI NET (y=54) -> opens on-device 2.4 GHz Wi-Fi network list! */
     dn.x = 77; dn.y = 54; up.x = 77; up.y = 54;
     lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=AP_SETUP")) fails++;
-    snap("09_ap_setup_portal");
+    if (!strstr(st, "mode=WIFI_SCAN")) fails++;
+    snap("09_wifi_scan");
 
-    /* 9. Back to Shelf & touch-hold 1.0s -> also opens WIFI setup! */
-    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.2);
+    /* 9. Tap locked network row 3 (PHONE-HOTSPOT, y=100) -> opens circular touch keyboard! */
+    dn.x = 77; dn.y = 100; up.x = 77; up.y = 100;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=KEYB")) fails++;
+    /* Type 'h' (col 0, row 1 -> x=20, y=68) and 'i' (col 1, row 1 -> x=39, y=68) */
+    dn.x = 20; dn.y = 68; up.x = 20; up.y = 68;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
+    dn.x = 39; dn.y = 68; up.x = 39; up.y = 68;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
+    snap("10_wifi_keyb");
+
+    /* 10. Tap JOIN (x=78, y=120) -> connects to PHONE-HOTSPOT & returns to Shelf */
+    dn.x = 78; dn.y = 120; up.x = 78; up.y = 120;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.25);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=SHELF")) fails++;
+
+    /* 11. Hold PWR -> MODE_WIFI -> Tap PHONE SETUP AP (y=74) -> MODE_AP_SETUP */
+    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.15);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=WIFI")) fails++;
+    dn.x = 77; dn.y = 74; up.x = 77; up.y = 74;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=AP_SETUP")) fails++;
+    snap("11_ap_setup");
+
+    /* 12. Cancel back to Shelf & touch-hold 1.0s -> also opens WIFI setup */
+    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.15);
     dn.x = 77; dn.y = 62; up.x = 77; up.y = 62;
     lib_post(&dn); step_time(1.0); lib_post(&up); step_time(0.1);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=WIFI")) fails++;
 
-    write_sheet("out/01_cartridge_library.png", 3);
+    write_sheet("out/01_cartridge_library.png", 4);
     printf("LIBRARY SIM: %d failures\n", fails);
     return fails ? 1 : 0;
 }

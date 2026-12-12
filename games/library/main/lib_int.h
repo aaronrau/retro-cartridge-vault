@@ -6,12 +6,14 @@
 #include "plat.h"
 
 typedef enum {
-    MODE_SHELF = 0,   /* Clean Scrollable Retro Cartridge Carousel (no bottom buttons) */
+    MODE_SHELF = 0,   /* Clean Scrollable Retro Cartridge Carousel (top WIFI pill, no bottom buttons) */
     MODE_CONFIRM,     /* Install/Overwrite & Persistent Save Data (Keep vs Delete) Prompt */
     MODE_INFO,        /* Cartridge Details + What's New changelog */
     MODE_INSTALL,     /* Live Wi-Fi OTA download + verify + boot */
-    MODE_WIFI,        /* Wi-Fi & Server controls (PWR tap) */
-    MODE_AP_SETUP,    /* Built-in RETROCART-SETUP SoftAP portal */
+    MODE_WIFI,        /* Wi-Fi & Server controls (top WIFI pill / PWR / hold) */
+    MODE_WIFI_SCAN,   /* On-device nearby 2.4 GHz Wi-Fi network picker */
+    MODE_KEYB,        /* On-device circular touch keyboard for Wi-Fi password */
+    MODE_AP_SETUP,    /* Built-in RETROCART-SETUP Captive Portal */
     MODE_DARK,        /* Sleep */
 } lib_mode_t;
 
@@ -31,6 +33,16 @@ typedef struct {
 
     lib_slot_t       slot;       /* currently flashed game in ota_0 / ota_1 */
     lib_net_status_t net;
+
+    lib_wifi_ap_t    scan_aps[LIB_MAX_SCAN];
+    int              scan_n;
+    int              scan_page;
+    bool             scanning;
+
+    char             kb_ssid[33];
+    char             kb_pass[65];
+    int              kb_len;
+    uint8_t          kb_page;    /* 0=abc, 1=ABC, 2=123 */
 
     bool             touch;
     float            tx0, ty0, tx, ty;

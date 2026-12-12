@@ -40,6 +40,7 @@ typedef enum {
     CMD_AP_START,
     CMD_AP_STOP,
     CMD_FIND_LAN,
+    CMD_SCAN,
 } net_cmd_type_t;
 
 typedef struct {
@@ -53,7 +54,10 @@ static esp_netif_t       *s_sta_netif;
 static esp_netif_t       *s_ap_netif;
 static httpd_handle_t     s_httpd;
 static int                s_retry_n;
-static bool               s_ap_active;
+static volatile bool      s_ap_active;
+static TaskHandle_t       s_dns_task;
+static lib_wifi_ap_t      s_scan_aps[LIB_MAX_SCAN];
+static int                s_scan_n;
 
 static cartlib_net_t      s_cfg;
 static lib_net_status_t   s_st;
@@ -607,32 +611,118 @@ static void html_esc_attr(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-static esp_err_t ap_get_scan(httpd_req_t *req)
+static void run_wifi_scan_internal(bool ensure_sta_started)
 {
+    if (ensure_sta_started) {
+        wifi_mode_t mode = WIFI_MODE_NULL;
+        esp_wifi_get_mode(&mode);
+        if (mode == WIFI_MODE_NULL) {
+            esp_wifi_set_mode(WIFI_MODE_STA);
+            esp_wifi_start();
+            vTaskDelay(pdMS_TO_TICKS(120));
+        }
+    }
     wifi_scan_config_t sc = {.show_hidden = false};
     esp_wifi_scan_stop();
     esp_err_t err = esp_wifi_scan_start(&sc, true);
-    cJSON *arr = cJSON_CreateArray();
+    int out_n = 0;
     if (err == ESP_OK) {
-        uint16_t count = 16;
+        uint16_t count = 20;
         wifi_ap_record_t *recs = calloc(count, sizeof(wifi_ap_record_t));
         if (recs && esp_wifi_scan_get_ap_records(&count, recs) == ESP_OK) {
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < count && out_n < LIB_MAX_SCAN; i++) {
                 const char *ssid = (const char *)recs[i].ssid;
                 if (!ssid[0] || !strcmp(ssid, AP_SSID)) continue;
                 bool dup = false;
-                for (int j = 0; j < i; j++) {
-                    if (!strcmp(ssid, (const char *)recs[j].ssid)) { dup = true; break; }
+                for (int j = 0; j < out_n; j++) {
+                    if (!strcmp(ssid, s_scan_aps[j].ssid)) { dup = true; break; }
                 }
                 if (dup) continue;
-                cJSON *it = cJSON_CreateObject();
-                cJSON_AddStringToObject(it, "ssid", ssid);
-                cJSON_AddNumberToObject(it, "rssi", recs[i].rssi);
-                cJSON_AddBoolToObject(it, "open", recs[i].authmode == WIFI_AUTH_OPEN);
-                cJSON_AddItemToArray(arr, it);
+                snprintf(s_scan_aps[out_n].ssid, sizeof(s_scan_aps[0].ssid), "%.32s", ssid);
+                s_scan_aps[out_n].rssi   = recs[i].rssi;
+                s_scan_aps[out_n].locked = (recs[i].authmode != WIFI_AUTH_OPEN);
+                s_scan_aps[out_n].saved  = cartlib_wifi_lookup(ssid, NULL, 0);
+                out_n++;
             }
         }
         free(recs);
+    } else {
+        ESP_LOGW(TAG, "wifi scan failed: %s", esp_err_to_name(err));
+    }
+    s_scan_n = out_n;
+    lib_on_wifi_scan(s_scan_aps, s_scan_n);
+    ESP_LOGI(TAG, "wifi scan complete: %d networks found", s_scan_n);
+}
+
+/* Lightweight UDP :53 Captive Portal DNS responder -> always resolves to 192.168.4.1 */
+static void captive_dns_task(void *arg)
+{
+    (void)arg;
+    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock >= 0) {
+        int reuse = 1;
+        setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+        struct timeval tv = {.tv_sec = 0, .tv_usec = 300000};
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
+        struct sockaddr_in bind_addr = {0};
+        bind_addr.sin_family = AF_INET;
+        bind_addr.sin_port = htons(53);
+        bind_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+
+        if (bind(sock, (struct sockaddr *)&bind_addr, sizeof(bind_addr)) == 0) {
+            uint8_t buf[256];
+            while (s_ap_active) {
+                struct sockaddr_in from = {0};
+                socklen_t flen = sizeof(from);
+                int r = recvfrom(sock, buf, sizeof(buf) - 16, 0, (struct sockaddr *)&from, &flen);
+                if (r < 12) continue;
+                /* Build minimal DNS A-record reply pointing to 192.168.4.1 */
+                buf[2] = 0x81; buf[3] = 0x80; /* Standard response, no error */
+                buf[6] = 0x00; buf[7] = 0x01; /* 1 answer */
+                buf[8] = 0x00; buf[9] = 0x00;
+                buf[10] = 0x00; buf[11] = 0x00;
+                static const uint8_t ans[16] = {
+                    0xC0, 0x0C,       /* Name pointer to offset 12 */
+                    0x00, 0x01,       /* Type A */
+                    0x00, 0x01,       /* Class IN */
+                    0x00, 0x00, 0x00, 0x3C, /* TTL 60s */
+                    0x00, 0x04,       /* RDLENGTH 4 */
+                    192, 168, 4, 1    /* 192.168.4.1 */
+                };
+                memcpy(buf + r, ans, sizeof(ans));
+                sendto(sock, buf, r + sizeof(ans), 0, (struct sockaddr *)&from, flen);
+            }
+        }
+        close(sock);
+    }
+    s_dns_task = NULL;
+    vTaskDelete(NULL);
+}
+
+static esp_err_t ap_err_redirect(httpd_req_t *req, httpd_err_code_t err)
+{
+    (void)err;
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    return httpd_resp_send(req, "Redirecting to RetroCart Wi-Fi Setup...", HTTPD_RESP_USE_STRLEN);
+}
+
+static esp_err_t ap_get_scan(httpd_req_t *req)
+{
+    char q[32] = {0};
+    bool fresh = (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK && strstr(q, "fresh=1"));
+    if (fresh || s_scan_n == 0) {
+        run_wifi_scan_internal(false);
+    }
+    cJSON *arr = cJSON_CreateArray();
+    for (int i = 0; i < s_scan_n; i++) {
+        cJSON *it = cJSON_CreateObject();
+        cJSON_AddStringToObject(it, "ssid", s_scan_aps[i].ssid);
+        cJSON_AddNumberToObject(it, "rssi", s_scan_aps[i].rssi);
+        cJSON_AddBoolToObject(it, "open", !s_scan_aps[i].locked);
+        cJSON_AddBoolToObject(it, "saved", s_scan_aps[i].saved);
+        cJSON_AddItemToArray(arr, it);
     }
     char *json = cJSON_PrintUnformatted(arr);
     cJSON_Delete(arr);
@@ -664,24 +754,24 @@ static esp_err_t ap_get_root(httpd_req_t *req)
              "background:#1a2240;border:1px solid #6c80ba;color:#eef;border-radius:6px}</style>"
              "</head><body><h2>RETRO CARTRIDGE SETUP</h2>"
              "<p style='font-size:12px;color:#9ab'>Watch %s &middot; Pick a 2.4 GHz Wi-Fi network &amp; server:</p>"
-             "<div class=row><button type=button class=mini onclick='scan()'>SCAN NEARBY WIFI</button></div>"
-             "<div id=nets class=nets><span style='font-size:12px;color:#9ab'>Scanning nearby Wi-Fi...</span></div>"
+             "<div class=row><button type=button class=mini onclick='scan(true)'>RESCAN NEARBY WIFI</button></div>"
+             "<div id=nets class=nets><span style='font-size:12px;color:#9ab'>Loading nearby Wi-Fi...</span></div>"
              "<form method=POST action=/save>"
              "<label>Wi-Fi Name (2.4 GHz SSID)</label><input id=ssid name=ssid value='%s' required>"
-             "<label>Wi-Fi Password (blank if open)</label><input id=pass name=pass type=password placeholder='Enter password'>"
+             "<label>Wi-Fi Password (blank if open or saved)</label><input id=pass name=pass type=password placeholder='Enter password'>"
              "<label>Game Server (Vercel Default or Custom IP)</label><input id=srv name=srv value='%s'>"
              "<div class=row>"
              "<button type=button class=mini onclick=\"document.getElementById('srv').value='%s'\">VERCEL DEFAULT</button>"
              "<button type=button class=mini onclick=\"document.getElementById('srv').value='http://192.168.1.100:8088'\">CUSTOM LAN IP</button>"
              "</div>"
              "<button type=submit>SAVE &amp; CONNECT</button></form>"
-             "<script>async function scan(){var el=document.getElementById('nets');el.textContent='Scanning...';"
-             "try{var r=await fetch('/scan');var a=await r.json();el.innerHTML='';"
+             "<script>async function scan(fresh){var el=document.getElementById('nets');el.textContent='Scanning...';"
+             "try{var r=await fetch(fresh?'/scan?fresh=1':'/scan');var a=await r.json();el.innerHTML='';"
              "if(!a.length){el.textContent='No 2.4GHz networks found. Enter SSID manually.';return;}"
              "a.forEach(function(n){var b=document.createElement('button');b.type='button';b.className='net';"
-             "b.textContent=n.ssid+' ('+n.rssi+'dBm)'+(n.open?'':' *');"
+             "b.textContent=n.ssid+' ('+n.rssi+'dBm)'+(n.saved?' [SAVED]':(n.open?'':' *'));"
              "b.onclick=function(){document.getElementById('ssid').value=n.ssid;document.getElementById('pass').focus();};"
-             "el.appendChild(b);});}catch(e){el.textContent='Scan failed - type SSID below.';}}scan();</script>"
+             "el.appendChild(b);});}catch(e){el.textContent='Scan failed - type SSID below.';}}scan(false);</script>"
              "</body></html>",
              s_mac, e_ssid, e_srv, e_def);
     httpd_resp_set_type(req, "text/html");
@@ -704,17 +794,18 @@ static esp_err_t ap_post_save(httpd_req_t *req)
     form_get(body, "srv", srv, sizeof(srv));
 
     if (ssid[0]) {
-        /* If user kept same SSID and left password blank, preserve existing password */
-        bool same_ssid = (strcmp(s_cfg.ssid, ssid) == 0);
+        /* If password left blank and SSID is already saved in NVS, reuse saved password */
         snprintf(s_cfg.ssid, sizeof(s_cfg.ssid), "%s", ssid);
-        if (pass[0] || !same_ssid) {
+        if (pass[0]) {
             snprintf(s_cfg.pass, sizeof(s_cfg.pass), "%s", pass);
+        } else if (!cartlib_wifi_lookup(ssid, s_cfg.pass, sizeof(s_cfg.pass))) {
+            s_cfg.pass[0] = '\0';
         }
         normalize_server_url(s_cfg.server_url, sizeof(s_cfg.server_url), srv);
         cartlib_set_net(&s_cfg);
         httpd_resp_set_type(req, "text/html");
         httpd_resp_sendstr(req, "<html><body style='background:#101424;color:#6f8;font-family:monospace;padding:24px'>"
-                                "<h2>SAVED!</h2><p>Watch is joining Wi-Fi and syncing now...</p></body></html>");
+                                "<h2>SAVED!</h2><p>Device is joining Wi-Fi and syncing now...</p></body></html>");
         net_cmd_t c = {.type = CMD_AP_STOP};
         xQueueSend(s_cmd_q, &c, 0);
         return ESP_OK;
@@ -725,6 +816,9 @@ static esp_err_t ap_post_save(httpd_req_t *req)
 
 static void start_ap_portal(void)
 {
+    /* Pre-scan nearby 2.4 GHz networks BEFORE bringing up SoftAP so phone connections never drop! */
+    run_wifi_scan_internal(true);
+
     s_ap_active = true;
     esp_wifi_stop();
     if (!s_ap_netif) s_ap_netif = esp_netif_create_default_wifi_ap();
@@ -736,7 +830,7 @@ static void start_ap_portal(void)
     ap.ap.max_connection = 4;
     ap.ap.authmode = WIFI_AUTH_OPEN;
 
-    /* APSTA mode allows hosting RETROCART-SETUP while scanning nearby 2.4 GHz Wi-Fi networks! */
+    /* APSTA mode allows hosting RETROCART-SETUP while also supporting manual rescans! */
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
     ESP_ERROR_CHECK(esp_wifi_start());
@@ -751,13 +845,17 @@ static void start_ap_portal(void)
             httpd_register_uri_handler(s_httpd, &r_get);
             httpd_register_uri_handler(s_httpd, &r_scan);
             httpd_register_uri_handler(s_httpd, &r_post);
+            httpd_register_err_handler(s_httpd, HTTPD_404_NOT_FOUND, ap_err_redirect);
         }
+    }
+    if (!s_dns_task) {
+        xTaskCreatePinnedToCore(captive_dns_task, "cap_dns", 3072, NULL, 2, &s_dns_task, 0);
     }
     s_st.wifi = WIFI_AP_MODE;
     snprintf(s_st.ip, sizeof(s_st.ip), "192.168.4.1");
     s_st.err[0] = '\0';
     push_status();
-    ESP_LOGI(TAG, "SoftAP active (APSTA): join '%s' and open http://192.168.4.1", AP_SSID);
+    ESP_LOGI(TAG, "SoftAP captive portal active: join '%s' (auto-popup or http://192.168.4.1)", AP_SSID);
 }
 
 static void start_sta_and_sync(void)
@@ -822,6 +920,13 @@ static void net_task(void *arg)
         case CMD_INSTALL:          do_install(&cmd.game); break;
         case CMD_AP_START:         start_ap_portal(); break;
         case CMD_AP_STOP:          start_sta_and_sync(); break;
+        case CMD_SCAN:
+            if (s_ap_active) {
+                run_wifi_scan_internal(false);
+            } else {
+                run_wifi_scan_internal(true);
+            }
+            break;
         case CMD_FIND_LAN: {
             if (s_st.wifi != WIFI_CONNECTED) { start_sta_and_sync(); break; }
             char found[96] = {0};
@@ -916,4 +1021,10 @@ bool net_esp_is_default_server(const char *url)
 {
     if (!url || !url[0]) return true;
     return strcmp(url, CARTLIB_DEFAULT_SERVER) == 0;
+}
+
+void net_esp_request_scan(void)
+{
+    net_cmd_t c = {.type = CMD_SCAN};
+    if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
 }
