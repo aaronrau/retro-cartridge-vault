@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0f1d">
   <title>Retro Cartridge Vault — Public Downloads &amp; Passcode Upload Portal</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -41,7 +42,7 @@
         <h2 class="hero-title">PLAY 5 RETRO PIXEL GAMES &amp; SWAP CARTRIDGES OVER WI-FI</h2>
         <p class="hero-desc">
           Built for the pocket-sized silver CNC aluminum <strong>Waveshare ESP32-S3-Touch-AMOLED-1.75C</strong>.
-          Preview real on-device screenshots on the right, download SHA-256 verified firmware <code>.bin</code> cartridges from the library below, or swap games wirelessly. Hold <code>PWR</code> anytime to return to the Library or switch Wi-Fi networks &amp; server IPs.
+          Preview real on-device screenshots in the live device preview, download SHA-256 verified firmware <code>.bin</code> cartridges from the library below, or swap games wirelessly. Hold <code>PWR</code> anytime to return to the Library or switch Wi-Fi networks &amp; server IPs.
         </p>
         <div class="hero-cta-row">
           <a class="btn-dl" id="hero-dl-btn" href="/api/games/library.bin">DOWNLOAD LIBRARY OS .BIN</a>
@@ -102,7 +103,7 @@
           <h2>PUBLIC DOWNLOADS</h2>
           <p class="muted">Files, asset packs, tools, and community releases published to this vault. No passcode needed to download.</p>
         </div>
-        <div style="min-width:240px;flex:0 1 320px">
+        <div class="search-box">
           <input class="input-retro" id="file-search" type="search" placeholder="Search downloads by title, tag, or filename...">
         </div>
       </div>

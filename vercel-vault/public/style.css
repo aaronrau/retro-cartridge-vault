@@ -19,6 +19,12 @@
 
 * { box-sizing: border-box; }
 
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -665,8 +671,13 @@ h1 {
 
 .files-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
+}
+
+.search-box {
+  flex: 0 1 320px;
+  min-width: 220px;
 }
 
 .file-card {
@@ -1176,4 +1187,377 @@ h1 {
   background: var(--panel-hi);
   color: var(--gold);
   border-color: var(--cyan);
+}
+
+/* === MOBILE & TABLET RESPONSIVE COMPATIBILITY === */
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+
+.server-pill {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.server-pill code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.watch-preview {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (hover: none) {
+  .cart-card:hover {
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .brand {
+    gap: 10px;
+    width: 100%;
+  }
+
+  .brand-led {
+    flex: none;
+  }
+
+  h1 {
+    font-size: 1.08rem;
+    letter-spacing: 1.2px;
+  }
+
+  .subtitle {
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .server-pill {
+    width: 100%;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .pill-label {
+    display: none;
+  }
+
+  .server-pill code {
+    flex: 1;
+    font-size: 0.78rem;
+  }
+
+  .btn-mini {
+    min-height: 36px;
+    padding: 6px 10px;
+    flex: none;
+  }
+
+  /* Hero Banner */
+  .hero-banner {
+    margin: 14px auto 0;
+    padding: 0 12px;
+  }
+
+  .hero-inner {
+    padding: 14px;
+    gap: 16px;
+    border-radius: 12px;
+  }
+
+  .hero-title {
+    font-size: 1.12rem;
+    line-height: 1.28;
+  }
+
+  .hero-desc {
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .hero-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-cta-row .btn-dl,
+  .hero-cta-row .btn-retro {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .waveshare-device {
+    width: min(216px, 66vw);
+    height: min(216px, 66vw);
+  }
+
+  .wpill {
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 0.68rem;
+  }
+
+  /* 2x2 Thumb-Friendly Navigation Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 16px auto 10px;
+    padding: 0 12px;
+  }
+
+  .tab {
+    border: 2px solid var(--panel-hi);
+    border-radius: 8px;
+    padding: 10px 8px;
+    font-size: 0.72rem;
+    letter-spacing: 0.4px;
+    justify-content: center;
+    min-height: 44px;
+    text-align: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .tab.active {
+    border-color: var(--gold);
+  }
+
+  .container {
+    padding: 0 12px;
+    margin-bottom: 28px;
+  }
+
+  .panel {
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .shelf-intro {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .shelf-intro .btn-retro,
+  .shelf-intro .btn-danger {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .search-box {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Crisp 2-Column Mobile Cartridge Shelf */
+  .cart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+
+  .cart-shell {
+    padding: 8px 9px 10px;
+    border-radius: 8px 18px 6px 6px;
+  }
+
+  .cart-shell::before {
+    width: 18px;
+    height: 15px;
+  }
+
+  .cart-ribs {
+    margin: 1px 20px 7px 2px;
+    gap: 3px;
+  }
+
+  .sticker-bar {
+    font-size: 0.56rem;
+    padding: 3px 5px;
+  }
+
+  .sticker-art {
+    padding: 10px 4px 6px;
+  }
+
+  .sticker-art svg {
+    width: 54px;
+    height: 54px;
+  }
+
+  .sticker-title {
+    font-size: 0.76rem;
+    padding: 5px 4px 7px;
+  }
+
+  .sticker-sub {
+    font-size: 0.56rem;
+  }
+
+  .cart-new-badge {
+    font-size: 0.58rem;
+    padding: 2px 6px;
+    top: -8px;
+    left: -4px;
+  }
+
+  .cart-tagline {
+    font-size: 0.68rem;
+    min-height: 0;
+  }
+
+  .cart-dl-row .btn-dl {
+    width: 100%;
+    justify-content: center;
+    font-size: 0.7rem;
+    padding: 8px 6px;
+    min-height: 38px;
+  }
+
+  .lib-banner {
+    padding: 14px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lib-banner .btn-dl {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Prevent iOS Safari input auto-zoom (require >= 16px) & improve touch targets */
+  .input-retro,
+  .select-retro,
+  .textarea-retro {
+    font-size: 16px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .btn-dl,
+  .btn-retro,
+  .btn-danger,
+  .mode-pill {
+    min-height: 44px;
+  }
+
+  .mode-pills {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .vault-lock-card,
+  .studio-card {
+    padding: 16px;
+  }
+
+  .pass-row {
+    flex-direction: column;
+  }
+
+  .pass-row .btn-mini {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  #unlock-btn,
+  #publish-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .manage-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .manage-row > div:last-child {
+    display: flex;
+    gap: 8px;
+  }
+
+  .manage-row > div:last-child > * {
+    flex: 1;
+    text-align: center;
+    justify-content: center;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Updates & Modal */
+  .update-item {
+    padding: 12px 14px;
+  }
+
+  .update-date {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+    align-items: end;
+  }
+
+  .modal-card {
+    max-height: 90dvh;
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .modal-header {
+    padding-right: 36px;
+    gap: 12px;
+  }
+
+  .modal-icon-box {
+    width: 64px;
+    height: 64px;
+  }
+
+  .modal-icon-box svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .modal-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footer {
+    padding: 0 14px env(safe-area-inset-bottom, 12px);
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .cart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tabs {
+    grid-template-columns: 1fr;
+  }
 }
