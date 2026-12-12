@@ -192,8 +192,9 @@ bool cartlib_get_net(cartlib_net_t *out)
     n = sizeof(out->pass);
     if (nvs_get_str(h, "wifi_pass", out->pass, &n) != ESP_OK) out->pass[0] = '\0';
     n = sizeof(out->server_url);
-    if (nvs_get_str(h, "server_url", out->server_url, &n) != ESP_OK || out->server_url[0] == '\0')
+    if (nvs_get_str(h, "server_url", out->server_url, &n) != ESP_OK || out->server_url[0] == '\0') {
         snprintf(out->server_url, sizeof(out->server_url), "%s", CARTLIB_DEFAULT_SERVER);
+    }
     nvs_close(h);
     return has_ssid;
 }

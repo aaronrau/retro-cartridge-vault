@@ -594,10 +594,11 @@ void lib_status(char *buf, int n)
     const char *cur_id = (L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].id : "none";
     const char *cur_ver = (L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].ver : "0";
     snprintf(buf, (size_t)n,
-             "mode=%s wifi=%s ip=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu",
+             "mode=%s wifi=%s ip=%s srv=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu",
              L.mode < 7 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
+             L.net.server_url[0] ? L.net.server_url : "-",
              (int)L.net.synced,
              L.ngames, L.cur, cur_id, cur_ver,
              (int)lib_has_save(L.cur),

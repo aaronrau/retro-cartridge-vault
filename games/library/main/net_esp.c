@@ -343,13 +343,10 @@ static void do_sync(void)
     if (s_cfg.server_url[0]) {
         ok = fetch_catalog_from(s_cfg.server_url);
     }
-    if (!ok) {
-        char found[96] = {0};
-        if (discover_server_udp(found, sizeof(found))) {
-            snprintf(s_cfg.server_url, sizeof(s_cfg.server_url), "%s", found);
-            cartlib_set_net(&s_cfg);
-            ok = fetch_catalog_from(s_cfg.server_url);
-        }
+    /* Never silently overwrite the user's configured default server URL in NVS;
+     * use explicit FIND LAN IP or Setup Portal to switch to a custom local IP. */
+    if (!ok && !net_esp_is_default_server(s_cfg.server_url)) {
+        ok = fetch_catalog_from(CARTLIB_DEFAULT_SERVER);
     }
     s_st.syncing = false;
     s_st.synced = ok;
