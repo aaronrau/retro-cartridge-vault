@@ -2993,7 +2993,7 @@ static void handle_event(const game_ev_t *e)
     case EV_PWR_HOLD:
         if (G.pr == PR_PLAYING) say_line(L_GOING_DARK);
         save_now("power button");
-        plat_open_library();
+        plat_power_off();
         return;
     case EV_HANDLED:
         if (G.pr == PR_EGG) { egg_hit(); return; }

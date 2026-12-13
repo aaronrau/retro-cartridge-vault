@@ -116,3 +116,5 @@ void lib_on_slot(const lib_slot_t *slot);
 void lib_on_net_status(const lib_net_status_t *st);
 void lib_on_install_progress(lib_inst_st_t st, uint32_t done, uint32_t total, const char *msg);
 void lib_on_wifi_scan(const lib_wifi_ap_t *aps, int count);
+/* True when the UI is idle on the Shelf/Wi-Fi screen and safe for silent automatic background sync */
+bool lib_can_auto_sync(void);

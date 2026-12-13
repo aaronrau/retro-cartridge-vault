@@ -23,22 +23,67 @@ static void shell_colors(uint8_t idx, uint8_t *hi, uint8_t *dk)
     *dk = DK[idx & 7];
 }
 
+/* Blit a crisp 16x16 ASCII-encoded pixel-art cartridge icon */
+static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[16])
+{
+    for (int y = 0; y < 16; y++) {
+        int py = oy + y;
+        if (py < B->y0 || py >= B->y1) continue;
+        const char *row = rows[y];
+        for (int x = 0; x < 16; x++) {
+            uint8_t col;
+            switch (row[x]) {
+            case 'K': col = P_INK;       break;
+            case 'W': col = P_WHITE;     break;
+            case 'C': col = P_CREAM;     break;
+            case 'S': col = P_GREY;      break;
+            case 'D': col = P_DGREY;     break;
+            case 'Y': col = P_GOLD;      break;
+            case 'y': col = P_GOLD_DK;   break;
+            case 'G': col = P_GREEN;     break;
+            case 'g': col = P_GREEN_DK;  break;
+            case 'c': col = P_CYAN;      break;
+            case 'd': col = P_CYAN_DK;   break;
+            case 'R': col = P_RED;       break;
+            case 'r': col = P_RED_DK;    break;
+            case 'B': col = P_BLUE;      break;
+            case 'b': col = P_BLUE_DK;   break;
+            case 'O': col = P_ORANGE;    break;
+            case 'o': col = P_ORANGE_DK; break;
+            default:  continue;
+            }
+            fill_rect(B, ox + x, py, 1, 1, col);
+        }
+    }
+}
+
 /* Crisp 16x16 retro pixel-art icons drawn inside each cartridge sticker label */
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 6) {
-    case 0: /* MONSTER VALE: cute fire creature + sparkle */
-        fill_rect(B, ox + 3, oy + 4, 10, 9, P_RED);
-        fill_rect(B, ox + 3, oy + 1, 3, 4, P_RED);
-        fill_rect(B, ox + 10, oy + 1, 3, 4, P_RED);
-        fill_rect(B, ox + 5, oy + 7, 6, 4, P_CREAM);
-        fill_rect(B, ox + 5, oy + 5, 2, 2, P_INK);
-        fill_rect(B, ox + 9, oy + 5, 2, 2, P_INK);
-        fill_rect(B, ox + 4, oy + 13, 3, 2, P_RED_DK);
-        fill_rect(B, ox + 9, oy + 13, 3, 2, P_RED_DK);
-        fill_rect(B, ox + 13, oy + 4, 3, 5, P_GOLD);
+    switch (icon % 9) {
+    case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
+        static const char *const MV_ICON[16] = {
+            "..KK.....KK.....",
+            ".KRYK...KYRK....",
+            ".KOYOKKKOYOK..K.",
+            ".KOOOYOYOOOK.KYK",
+            ".KOOOOOOOOOKKWYK",
+            ".KOWKOOOWKOKKOYK",
+            ".KCKKOCOKKCKKOYK",
+            ".KoCCCKCCCoKROYK",
+            "..KKCWWWCKKROOYK",
+            "..KoCWWWCoKROOK.",
+            "..KOoCCCoOOROK..",
+            "..KOOoCoOOOKK...",
+            ".GKooKGKooKGG...",
+            "GGGKKGGGKKGGGg..",
+            ".gGGGgGGGGgGGg..",
+            "..gggggggggggg..",
+        };
+        blit_icon16(B, ox, oy, MV_ICON);
         break;
+    }
     case 1: /* MINI GP: top-down formula kart + checkered flag accent */
         fill_rect(B, ox + 2, oy + 3, 3, 4, P_INK);
         fill_rect(B, ox + 11, oy + 3, 3, 4, P_INK);
@@ -77,6 +122,70 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
         fill_rect(B, ox + 4, oy + 13, 3, 2, P_ORANGE_DK);
         fill_rect(B, ox + 9, oy + 13, 3, 2, P_ORANGE_DK);
         break;
+    case 5: /* GIGAWATT: Neon Lightning GPU Chip */
+        /* Gold IC pins along all 4 sides */
+        fill_rect(B, ox + 4, oy + 1, 2, 2, P_GOLD);
+        fill_rect(B, ox + 7, oy + 1, 2, 2, P_GOLD);
+        fill_rect(B, ox + 10, oy + 1, 2, 2, P_GOLD);
+        fill_rect(B, ox + 4, oy + 13, 2, 2, P_GOLD);
+        fill_rect(B, ox + 7, oy + 13, 2, 2, P_GOLD);
+        fill_rect(B, ox + 10, oy + 13, 2, 2, P_GOLD);
+        fill_rect(B, ox + 1, oy + 4, 2, 2, P_GOLD);
+        fill_rect(B, ox + 1, oy + 7, 2, 2, P_GOLD);
+        fill_rect(B, ox + 1, oy + 10, 2, 2, P_GOLD);
+        fill_rect(B, ox + 13, oy + 4, 2, 2, P_GOLD);
+        fill_rect(B, ox + 13, oy + 7, 2, 2, P_GOLD);
+        fill_rect(B, ox + 13, oy + 10, 2, 2, P_GOLD);
+        /* Silicon GPU package + green PCB trim */
+        fill_rect(B, ox + 3, oy + 3, 10, 10, P_GREEN_DK);
+        fill_rect(B, ox + 4, oy + 4, 8, 8, P_INK);
+        /* Glowing high-voltage lightning bolt across GPU die */
+        fill_rect(B, ox + 8, oy + 4, 3, 2, P_GOLD);
+        fill_rect(B, ox + 6, oy + 6, 4, 2, P_GOLD);
+        fill_rect(B, ox + 7, oy + 7, 4, 2, P_WHITE);
+        fill_rect(B, ox + 6, oy + 9, 3, 2, P_GOLD);
+        fill_rect(B, ox + 5, oy + 11, 2, 1, P_CYAN);
+        break;
+    case 6: /* CRYPT RUSH: Dungeon Crest Shield + Glowing Rune Sword */
+        /* Crossed silver sword pommel & blade peeking behind shield */
+        fill_rect(B, ox + 1, oy + 1, 3, 3, P_GOLD);
+        fill_rect(B, ox + 3, oy + 3, 2, 2, P_WHITE);
+        fill_rect(B, ox + 12, oy + 1, 3, 3, P_GOLD);
+        fill_rect(B, ox + 11, oy + 3, 2, 2, P_WHITE);
+        fill_rect(B, ox + 2, oy + 12, 2, 3, P_WHITE);
+        fill_rect(B, ox + 12, oy + 12, 2, 3, P_WHITE);
+        /* Iron heater shield body */
+        fill_rect(B, ox + 3, oy + 3, 10, 7, P_TEAL);
+        fill_rect(B, ox + 4, oy + 10, 8, 3, P_TEAL);
+        fill_rect(B, ox + 6, oy + 13, 4, 2, P_TEAL_DK);
+        fill_rect(B, ox + 4, oy + 4, 8, 6, P_INK);
+        /* Golden glowing dungeon emblem + cyan gem center */
+        fill_rect(B, ox + 7, oy + 4, 2, 7, P_GOLD);
+        fill_rect(B, ox + 5, oy + 6, 6, 2, P_GOLD);
+        fill_rect(B, ox + 7, oy + 6, 2, 2, P_CYAN);
+        break;
+    case 7: { /* WARP DRIFT: Retro Vanguard Star Cruiser + Ringed Planet in Deep Space */
+        static const char *const WD_ICON[16] = {
+            "KKKKKKKKKKKKKKKK",
+            "KWKKKKKKKKKKcBYK",
+            "KKKKKKWKKKKBBYBK",
+            "KKKKKSWSKKKYBBbK",
+            "KKKcKSWSKcKYbbKK",
+            "KKKSKWcWKSKKKKKK",
+            "KKKDKScSKDKKKKWK",
+            "KKDRSWBWSRDKKKKK",
+            "KSRSWWSWWSRSKKYK",
+            "KYDDSWDWSDDYKKKK",
+            "KDKKDSKSDKKDKKKK",
+            "KKKKOWKWOKKKcKKK",
+            "KKKKRYKYRKKKKKKK",
+            "KKWKKOKOKKKKKKWK",
+            "KKKKKRKRKKKKKKKK",
+            "KKKKKKKKKKKKKKKK",
+        };
+        blit_icon16(B, ox, oy, WD_ICON);
+        break;
+    }
     default: /* GENERIC RETRO GAME STAR */
         fill_rect(B, ox + 6, oy + 2, 4, 12, P_GOLD);
         fill_rect(B, ox + 2, oy + 6, 12, 4, P_GOLD);
@@ -214,16 +323,23 @@ static void draw_shelf(const band_t *B)
                 fill_rect(B, dx0 + i * 8, 117, (i == L.cur) ? 5 : 4, 3, dc);
             }
         }
-        if (saved) draw_label(B, "SAVED DATA", 126, P_CYAN, 1);
+        if (saved) draw_label(B, "SAVED DATA", 124, P_CYAN, 1);
     } else {
         draw_label(B, "RETRO LIBRARY", 48, P_CYAN, 1);
         if (L.net.wifi == WIFI_CONNECTING || L.net.syncing) {
             draw_label(B, "CONNECTING...", 66, P_GOLD, 1);
             draw_label(B, L.net.ssid[0] ? L.net.ssid : "AUTO", 78, P_GREY, 1);
         } else {
-            draw_label(B, "HOLD PWR OR TAP", 66, P_WHITE, 1);
+            draw_label(B, "TAP WIFI ABOVE", 66, P_WHITE, 1);
             draw_label(B, "FOR WIFI SETUP", 78, P_CYAN, 1);
         }
+    }
+
+    /* Small Library OS version label at bottom of circular dial */
+    {
+        char osv[20];
+        snprintf(osv, sizeof(osv), "OS V%.10s", plat_os_version());
+        draw_label(B, osv, 135, P_GREY, 1);
     }
 }
 

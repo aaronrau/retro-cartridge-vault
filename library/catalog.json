@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.0.0",
+  "library_version": "1.2.4",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -10,30 +10,62 @@
       "genre": "RPG 1-2P BLE",
       "players": "1-2P BLE",
       "project_dir": "games/rpg/monvale",
-      "version": "2.0.0",
+      "version": "2.3.0",
       "shell": 0,
       "icon": 0,
       "shell_hex": "#e83e44",
       "shell_dark": "#921a24",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 686256,
-      "sha256": "9f635d6f8ab26f95e331924da85b26db0e7916df8354c8a8164bd69b19b54458",
+      "size": 714944,
+      "sha256": "513ab1ff6cf860ca5678aa0a44c34bc81218ec14e2ebeabec75dd4752220db84",
       "updated_at": "2026-12-12",
       "device_notes": [
-        "64 BIT-PACKED MONS",
-        "BOOT ENCYCLOPEDIA",
-        "WORLD MAP & MENU",
-        "1-TAP 2P BET PVP",
-        "RETRO LIBRARY LINK"
+        "SUNNY FOREST WILDLIFE",
+        "32X32 HD-2D MONSTERS",
+        "2D-HD JRPG OVERHAUL",
+        "HOLD PWR = POWER OFF",
+        "64 BIT-PACKED MONS"
       ],
       "whats_new": [
-        "Expanded creature roster to 64 unique bit-packed fantasy species (832B ROM, 1KB LRU sprite cache)",
-        "Press physical BOOT button anytime to open the 64-Creature Encyclopedia with stats, strengths & weaknesses",
-        "Added Camp exploration signpost, live 4-biome World Map (lower-left MAP), and System Menu (lower-right MENU)",
-        "Unified Retro Cartridge Library support: return via System Menu -> LIBRARY or hold BOOT+PWR"
+        "Sunny Forest Wilderness Adventure Overhaul! Replaced dark twilight shading and heavy edge vignette with a bright, vibrant sunlit emerald forest palette, swaying wildflowers, fluttering colorful butterflies, a lively bouncing following partner creature right behind your Hero on the trail, a cozy flowering forest Camp glade with sparkling Healing Fountain, plus cheerful daytime skies, fluffy drifting clouds, oval grassy battle pads, warm cream HP cards, and sunny nature windows in the 64-Creature Dex!",
+        "Upgraded all 64 Monster Vale creatures to native handcrafted 32x32 HD-2D pixel-art sprites (4x the pixel detail!) across 16 sculpted fantasy archetypes (Fox, Axolotl, Dino, Raptor, Runic Golem, Phantom, Dragon, Serpent, Stag, Wolf, Rhino, Owl, Slime, Scarab Crab, Mystic Moth & Paladin Knight) with multi-tone shading, detailed trait accessories, living idle breathing & mythic star auras!",
+        "2D-HD JRPG Adventure overhaul! Real-time 3-bank atmospheric lighting (volumetric diagonal sunbeams, flickering Sanctuary lanterns, tilt-shift depth-of-field vignette & floating particles), handcrafted 16x16 JRPG pixel-art Hero, P2 & named NPC characters with stride animation, 2.5D layered tiles & cinematic parallax Battle Stages!",
+        "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
       ],
       "history": [
+        {
+          "version": "2.3.0",
+          "date": "2026-12-12",
+          "title": "Update v2.3.0",
+          "changes": [
+            "Sunny Forest Wilderness Adventure Overhaul! Replaced dark twilight shading and heavy edge vignette with a bright, vibrant sunlit emerald forest palette, swaying wildflowers, fluttering colorful butterflies, a lively bouncing following partner creature right behind your Hero on the trail, a cozy flowering forest Camp glade with sparkling Healing Fountain, plus cheerful daytime skies, fluffy drifting clouds, oval grassy battle pads, warm cream HP cards, and sunny nature windows in the 64-Creature Dex!"
+          ]
+        },
+        {
+          "version": "2.2.0",
+          "date": "2026-12-12",
+          "title": "Update v2.2.0",
+          "changes": [
+            "Upgraded all 64 Monster Vale creatures to native handcrafted 32x32 HD-2D pixel-art sprites (4x the pixel detail!) across 16 sculpted fantasy archetypes (Fox, Axolotl, Dino, Raptor, Runic Golem, Phantom, Dragon, Serpent, Stag, Wolf, Rhino, Owl, Slime, Scarab Crab, Mystic Moth & Paladin Knight) with multi-tone shading, detailed trait accessories, living idle breathing & mythic star auras!"
+          ]
+        },
+        {
+          "version": "2.1.0",
+          "date": "2026-12-12",
+          "title": "Update v2.1.0",
+          "changes": [
+            "2D-HD JRPG Adventure overhaul! Real-time 3-bank atmospheric lighting (volumetric diagonal sunbeams, flickering Sanctuary lanterns, tilt-shift depth-of-field vignette & floating particles), handcrafted 16x16 JRPG pixel-art Hero, P2 & named NPC characters with stride animation, 2.5D layered tiles & cinematic parallax Battle Stages!"
+          ]
+        },
+        {
+          "version": "2.0.1",
+          "date": "2026-12-12",
+          "title": "Update v2.0.1",
+          "changes": [
+            "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
+          ]
+        },
         {
           "version": "2.0.0",
           "date": "2026-12-12",
@@ -70,30 +102,38 @@
       "genre": "RACER 1-2P BLE",
       "players": "1-2P BLE",
       "project_dir": "games/racing/minigp",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "shell": 1,
       "icon": 1,
       "shell_hex": "#f2bf26",
       "shell_dark": "#a6750c",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 703392,
-      "sha256": "ff51d66ca11f16176b2f857ff4c06a8bf23612ede002c3d785db799a45904afb",
+      "size": 711648,
+      "sha256": "a8a96bd13f25732b550b2d1c5f46c6c05119903b287bf12803a33eb4cbf81b87",
       "updated_at": "2026-12-12",
       "device_notes": [
+        "HOLD PWR = POWER OFF",
         "HOLD PWR = LIBRARY",
         "GYRO STEER DEFAULT",
         "5 KARTS 4 TERRAINS",
-        "TURBO ROCKETS & ZAP",
-        "RETRO LIBRARY LINK"
+        "TURBO ROCKETS & ZAP"
       ],
       "whats_new": [
+        "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
         "Hold PWR (1.5s) anywhere in Mini GP to save and return straight to the Retro Cartridge Library",
         "Unified Retro Cartridge Library support with Settings -> LIBRARY button and BOOT+PWR shortcut",
-        "Gyroscope wheel steering enabled by default with drift boost sparks and 5 power-up items",
-        "4 vibrant terrains (Sunny Loop, Dust Canyon, Frost Fjord, Neon Docks) with 1P Cup & 2P BLE"
+        "Gyroscope wheel steering enabled by default with drift boost sparks and 5 power-up items"
       ],
       "history": [
+        {
+          "version": "1.1.2",
+          "date": "2026-12-12",
+          "title": "Update v1.1.2",
+          "changes": [
+            "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
+          ]
+        },
         {
           "version": "1.1.1",
           "date": "2026-12-12",
@@ -116,7 +156,7 @@
           "date": "2026-12-11",
           "title": "Initial Release",
           "changes": [
-            "5 unique karts, 4 courses, 6-racer NPC/2P BLE grids, and Mario-Kart style items"
+            "5 unique karts, 4 courses, 6-racer NPC/2P BLE grids, and arcade power-up items"
           ]
         }
       ]
@@ -128,28 +168,46 @@
       "genre": "CITY 1-2P BLE",
       "players": "1-2P BLE",
       "project_dir": "games/open-world/ringroad",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "shell": 2,
       "icon": 2,
       "shell_hex": "#3a86f2",
       "shell_dark": "#1a4498",
       "accent_hex": "#ffd63e",
-      "is_new_update": false,
-      "size": 739712,
-      "sha256": "ad3f50795ecf7feefccea4c43368fe96984409a85838044e7962998aba30eb44",
+      "is_new_update": true,
+      "size": 756800,
+      "sha256": "a38065805afe44edd06a2a11459bfffe6caae01b673699a3911693a134741c5f",
       "updated_at": "2026-12-12",
       "device_notes": [
+        "ISO 3D CITY + OUTFITS",
+        "HOLD PWR = POWER OFF",
         "OPEN CITY SANDBOX",
         "HEISTS & POLICE HEAT",
-        "2P ROAM & RACES",
-        "RETRO LIBRARY LINK"
+        "2P ROAM & RACES"
       ],
       "whats_new": [
+        "Classic top-down 3D urban overhaul! Added almost-isometric oblique skyscraper perspective with cast street shadows, ground-floor storefront awnings, rooftop helipads, zebra crosswalks, 3D raised-cabin vehicles with headlight cones & siren halos, dynamic X-ray transparency when walking or driving behind tall towers, plus a detailed 3/4 street character with randomized jackets, shirts, pants, hats & shades every time you start!",
+        "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
         "Unified Retro Cartridge Library integration (Settings -> LIBRARY or hold BOOT+PWR)",
-        "GTA-style open city with car jacking, courier/boost/takedown/getaway jobs, and police chases",
-        "Seamless 2-player BLE free-roam, street races, and crown tag"
+        "Top-down open city with car jacking, courier/boost/takedown/getaway jobs, and police chases"
       ],
       "history": [
+        {
+          "version": "1.5.0",
+          "date": "2026-12-12",
+          "title": "Update v1.5.0",
+          "changes": [
+            "Classic top-down 3D urban overhaul! Added almost-isometric oblique skyscraper perspective with cast street shadows, ground-floor storefront awnings, rooftop helipads, zebra crosswalks, 3D raised-cabin vehicles with headlight cones & siren halos, dynamic X-ray transparency when walking or driving behind tall towers, plus a detailed 3/4 street character with randomized jackets, shirts, pants, hats & shades every time you start!"
+          ]
+        },
+        {
+          "version": "1.4.1",
+          "date": "2026-12-12",
+          "title": "Update v1.4.1",
+          "changes": [
+            "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
+          ]
+        },
         {
           "version": "1.4.0",
           "date": "2026-12-12",
@@ -176,28 +234,46 @@
       "genre": "JRPG 1-2P BLE",
       "players": "1-2P BLE",
       "project_dir": "games/rpg/lamplight",
-      "version": "1.2.0",
+      "version": "2.0.0",
       "shell": 3,
       "icon": 3,
       "shell_hex": "#36b868",
       "shell_dark": "#1a6e3c",
       "accent_hex": "#ffd63e",
-      "is_new_update": false,
-      "size": 748800,
-      "sha256": "b0316acb5a98f0f250fb678b83e8c033c3a74d7d04c78655f6bcbb2350a7d5b3",
+      "is_new_update": true,
+      "size": 776048,
+      "sha256": "c71b789352a07c0b78a4f06895b304b2029947906c672a436d05d71c7b5d25c5",
       "updated_at": "2026-12-12",
       "device_notes": [
+        "2.5D HD-2D JRPG",
+        "HOLD PWR = POWER OFF",
         "3 GREAT LAMPS QUEST",
         "SMOOTH 2P BLE CO-OP",
-        "DUNGEONS & BOSSES",
-        "RETRO LIBRARY LINK"
+        "DUNGEONS & BOSSES"
       ],
       "whats_new": [
+        "Major 2.5D HD-2D Classic JRPG overhaul! Added real-time Mode-7 perspective overworld & extruded 3D dungeon hallways with flickering wall torches and dynamic Lamplight falloff, a 3-bank volumetric lighting LUT (sunbeams, translucent cast ground shadows & warm bloom), classic royal-blue gradient beveled JRPG windows with gloved cursors, a 3-hero trailing party (Paladin Bram, Black Mage Sable & White Mage Wren), a 3D perspective battle stage with parallax vistas & upgraded spell VFX, plus redesigned 2.5D title, town & dawn ending dioramas!",
+        "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
         "Unified Retro Cartridge Library support preserving Lamplight save partition at 0xFE0000",
-        "Smooth low-latency 2-Player BLE co-op adventure and synced boss battles",
-        "3 hero party, towns, shops, dungeons, and Hollow King finale"
+        "Smooth low-latency 2-Player BLE co-op adventure and synced boss battles"
       ],
       "history": [
+        {
+          "version": "2.0.0",
+          "date": "2026-12-12",
+          "title": "Update v2.0.0",
+          "changes": [
+            "Major 2.5D HD-2D Classic JRPG overhaul! Added real-time Mode-7 perspective overworld & extruded 3D dungeon hallways with flickering wall torches and dynamic Lamplight falloff, a 3-bank volumetric lighting LUT (sunbeams, translucent cast ground shadows & warm bloom), classic royal-blue gradient beveled JRPG windows with gloved cursors, a 3-hero trailing party (Paladin Bram, Black Mage Sable & White Mage Wren), a 3D perspective battle stage with parallax vistas & upgraded spell VFX, plus redesigned 2.5D title, town & dawn ending dioramas!"
+          ]
+        },
+        {
+          "version": "1.2.1",
+          "date": "2026-12-12",
+          "title": "Update v1.2.1",
+          "changes": [
+            "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
+          ]
+        },
         {
           "version": "1.2.0",
           "date": "2026-12-12",
@@ -223,28 +299,38 @@
       "genre": "PET 1P VOICE",
       "players": "1P Voice",
       "project_dir": "games/virtual-pet/chomp",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "shell": 4,
       "icon": 4,
       "shell_hex": "#f6862a",
       "shell_dark": "#a64810",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 754192,
-      "sha256": "0d3ae49646530f3f545836bd0430344bace6271b900a6de6f2d92ed1e6b76900",
+      "size": 762032,
+      "sha256": "4f110feeaed6ea9c2602c6e4817de62e81b0274957d4bf997a4c42a6d8188aa4",
       "updated_at": "2026-12-12",
       "device_notes": [
+        "HOLD PWR = POWER OFF",
         "20+ FUNNY ANTICS",
         "ALWAYS GIVES CLUES",
         "GREEN SOUP FIXED",
         "RETRO LIBRARY LINK"
       ],
       "whats_new": [
+        "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
         "Unified Retro Cartridge Library support preserving Chomp's MultiNet7 speech model & pet save",
         "Fixed green suspicious food stuck scenarios with clear spoken hints on what to do next",
         "20+ funny new visitors, magic tricks, cloud checks, and helpful contextual clues"
       ],
       "history": [
+        {
+          "version": "1.3.1",
+          "date": "2026-12-12",
+          "title": "Update v1.3.1",
+          "changes": [
+            "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
+          ]
+        },
         {
           "version": "1.3.0",
           "date": "2026-12-12",
@@ -264,8 +350,194 @@
           ]
         }
       ]
+    },
+    {
+      "id": "gigawatt",
+      "name": "GigaWatt",
+      "tagline": "Cyberpunk City & Underground AI 1-2P BLE Arcade Platformer: 4 heroes, robo-taxis, steel girders & rolling barrels",
+      "genre": "GRID ARCADE 1-2P",
+      "players": "1-2P BLE",
+      "project_dir": "games/platformer/gigawatt",
+      "version": "1.2.1",
+      "shell": 5,
+      "icon": 5,
+      "shell_hex": "#9a4ee8",
+      "shell_dark": "#582296",
+      "accent_hex": "#ffd63e",
+      "is_new_update": true,
+      "size": 703552,
+      "sha256": "4517e25c3777f50fb96800ce4c9d065301a5d9a23119534629fbc74b65eec74c",
+      "updated_at": "2026-12-12",
+      "device_notes": [
+        "HOLD PWR = POWER OFF",
+        "4 HEROES+TAXI+BOTS",
+        "GPU POWER-UPS+CRATES",
+        "STEEL GIRDERS+BARREL",
+        "RESCUE ALICE IN 1-4"
+      ],
+      "whats_new": [
+        "Hold PWR (1.5 s) saves progress and cleanly powers off the watch; pressing PWR wakes straight into the Retro Cartridge Library!",
+        "Cyberpunk City & Underground AI Edition: play as Trump, JD Vance, Elon or Jensen (3 outfits each), battle Chrome-Skull Terminators & LiDAR Robo-Taxis, grab GPU power-ups, and smash cardboard boxes & shipping containers.",
+        "Original retro arcade platforming with riveted steel girders, climbable ladders, rolling Oil-GPU Barrels (+200 Leap bonus), Giga-Hammer smashing, Booster Launch Cannons & 1-2P BLE Co-Op/VS!",
+        "Rescue Princess Alice in 1-4 AI Core Boss across 4 worlds with data-center heatwaves, oil-strait shocks & original chiptune tracks."
+      ],
+      "history": [
+        {
+          "version": "1.2.1",
+          "date": "2026-12-12",
+          "title": "Update v1.2.1",
+          "changes": [
+            "Hold PWR (1.5 s) saves progress and cleanly powers off the watch; pressing PWR wakes straight into the Retro Cartridge Library!"
+          ]
+        },
+        {
+          "version": "1.2.0",
+          "date": "2026-12-12",
+          "title": "Update v1.2.0",
+          "changes": [
+            "Cyberpunk City & Underground AI Edition: play as Trump, JD Vance, Elon or Jensen (3 outfits each), battle Chrome-Skull Terminators & LiDAR Robo-Taxis, grab GPU power-ups, and smash cardboard boxes & shipping containers."
+          ]
+        },
+        {
+          "version": "1.1.0",
+          "date": "2026-12-12",
+          "title": "Update v1.1.0",
+          "changes": [
+            "Robots & AI-Chip overhaul: 3 outfits per hero (including Cyber-Bot!), Princess Alice rescue in 1-4, corrugated cardboard boxes, steel shipping containers, gold-pinned AI chips & Giga-Hammer barrel smash!"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-12",
+          "title": "Initial Release \u2014 2P BLE AI-Grid Arcade Platformer",
+          "changes": [
+            "4 handcrafted worlds (Neon Cyber City, Sub-Grid Lab, Strait Port, AI Core Boss with Grid Titan Boss & Master Breaker Switch)",
+            "Classic arcade mechanics: riveted steel girders & ladders, rolling Oil-GPU Barrels (+200 Leap bonus), Booster Launch Cannons, G-P-U-S bonus letters, Overclock GPU, Cryo GPU, Micro-Reactor & Giga-Hammer",
+            "3 multiplayer modes over low-latency 2P BLE: Co-Op with Rescue Drone Pods, Race to Beacon, and VS Grid Clash (first to 5 Golden Gigawatt Cores)",
+            "8 original news-inspired 4-channel chiptune BGM tracks + 22 arcade SFX"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cryptrush",
+      "name": "Crypt Rush",
+      "tagline": "Fast-paced 1-2P BLE dungeon crawler with 4 hero roles, bosses & 32 unlockable class weapons and armors",
+      "genre": "DUNGEON 1-2P BLE",
+      "players": "1-2P BLE",
+      "project_dir": "games/dungeon/cryptrush",
+      "version": "1.1.0",
+      "shell": 6,
+      "icon": 6,
+      "shell_hex": "#22c2a6",
+      "shell_dark": "#126c5e",
+      "accent_hex": "#ffd438",
+      "is_new_update": true,
+      "size": 766624,
+      "sha256": "b0c5599c7ed541c94784f0403034653eeddf24c8a327b9d70799f64ca55106b4",
+      "updated_at": "2026-12-12",
+      "device_notes": [
+        "GYRO MOVE+TAP ATK+MAP",
+        "FIXED AMOLED COLORS",
+        "ARCADE ART + 4 HEROES",
+        "4 HERO ROLES 1-2P",
+        "32 WEAPONS & ARMORS"
+      ],
+      "whats_new": [
+        "Gyro/tilt movement enabled by default (QMI8658 IMU with auto-zero + Menu ZERO TILT/DRAG option), tap anywhere to attack, lower buttons upgraded to MAP (fog-of-war Explored Dungeon Map) & ACT! (Class Role Action), and removed bottom hero name text for a cleaner circular view!",
+        "Fixed RGB565 double byte-swap bug in Crypt Rush so vivid classic arcade cobalt, sandstone, crimson, turquoise & hero colors display accurately on the AMOLED hardware!",
+        "Overhauled to vivid classic arcade dungeon colors (cobalt stone, golden sandstone, crimson brick & turquoise citadel) plus handcrafted 16x16 Knight, Ranger, Mage & Cleric pixel-art sprites and 2x Hero Role portraits!",
+        "Brand-new fast-paced 1-2P BLE multiplayer dungeon crawler! Pick Knight (Tank/Shield Slam), Ranger (DPS/Volley Dash), Mage (AoE/Nova Blast) or Cleric (Heal/Sanctuary) with full Co-Op role synergy & tombstone revives."
+      ],
+      "history": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-12",
+          "title": "Update v1.1.0",
+          "changes": [
+            "Gyro/tilt movement enabled by default (QMI8658 IMU with auto-zero + Menu ZERO TILT/DRAG option), tap anywhere to attack, lower buttons upgraded to MAP (fog-of-war Explored Dungeon Map) & ACT! (Class Role Action), and removed bottom hero name text for a cleaner circular view!"
+          ]
+        },
+        {
+          "version": "1.0.2",
+          "date": "2026-12-12",
+          "title": "Update v1.0.2",
+          "changes": [
+            "Fixed RGB565 double byte-swap bug in Crypt Rush so vivid classic arcade cobalt, sandstone, crimson, turquoise & hero colors display accurately on the AMOLED hardware!"
+          ]
+        },
+        {
+          "version": "1.0.1",
+          "date": "2026-12-12",
+          "title": "Update v1.0.1",
+          "changes": [
+            "Overhauled to vivid classic arcade dungeon colors (cobalt stone, golden sandstone, crimson brick & turquoise citadel) plus handcrafted 16x16 Knight, Ranger, Mage & Cleric pixel-art sprites and 2x Hero Role portraits!"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-12",
+          "title": "Initial Release \u2014 1-2P BLE Dungeon Crawler",
+          "changes": [
+            "4 distinct hero roles (Knight, Ranger, Mage, Cleric) with unique skills, auto-aim combat & 2P BLE Co-Op synergy",
+            "32 permanent treasure unlocks (4 Weapons + 4 Armors per class) saved in dedicated crypt partition + NVS fallback",
+            "4 multi-room floors with Monster Spawners, Locked Treasure Vaults, Explosive Barrels, Boss Sanctums & Endless Deep Delve"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "warpdrift",
+      "name": "Warp Drift",
+      "tagline": "1-2P BLE deep-space roguelike: gravity-well dogfights, splitting mineral rocks, branching 5-sector jumps & live reactor shifting",
+      "genre": "SPACE 1-2P BLE",
+      "players": "1-2P BLE",
+      "project_dir": "games/space/warpdrift",
+      "version": "1.1.0",
+      "shell": 7,
+      "icon": 7,
+      "shell_hex": "#38d8f0",
+      "shell_dark": "#147696",
+      "accent_hex": "#ffd42a",
+      "is_new_update": true,
+      "size": 757104,
+      "sha256": "a670207a9195fb8d1bd221f85dcab2b5155083cd6abc1035d15f392afd0c4ed6",
+      "updated_at": "2026-12-12",
+      "device_notes": [
+        "RETRO PIXEL STARSHIPS",
+        "4 ASYMMETRIC SHIPS",
+        "GRAVITY WHIP + ROCKS",
+        "5-SECTOR WARP MAP",
+        "WEP/SHD/ENG REACTOR"
+      ],
+      "whats_new": [
+        "Upgraded Vanguard starter cruiser & all 4 starships to handcrafted 19x19 classic retro pixel-art hulls with metallic plating, twin forward cannon pylons, recessed cyan command bridges, tactical squadron stripes & multi-nozzle engine flames!",
+        "Initial release! 1-2P BLE space combat roguelike featuring 4 asymmetric starships (Vanguard, Pyroclast, Spectre, Aegis), central planetary gravity wells with Gravity Whip slingshots, and splitting mineral rocks.",
+        "Chart jumps across a 5-sector branching star map while outrunning the advancing Red Armada, spend Scrap at Orbital Outposts on Weapons/Shields/Engines/Reactor, and battle the 3-Phase Void Flagship!",
+        "Watch-first controls: default QMI8658 Gyro/Tilt flight, tap anywhere to fire, 1-tap lower-left WEP/SHD/ENG Reactor Shift, lower-right/BOOT Special, and 2P BLE Co-Op Campaign + 1v1 Gravity-Well Duel!"
+      ],
+      "history": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-12",
+          "title": "Update v1.1.0",
+          "changes": [
+            "Upgraded Vanguard starter cruiser & all 4 starships to handcrafted 19x19 classic retro pixel-art hulls with metallic plating, twin forward cannon pylons, recessed cyan command bridges, tactical squadron stripes & multi-nozzle engine flames!"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-12",
+          "title": "Initial Release \u2014 1-2P BLE Space Combat Roguelike",
+          "changes": [
+            "4 asymmetric starships (Vanguard Phase Blink, Pyroclast Solar Nova, Spectre Cloak & Gravity Mine, Aegis Drones & Co-Op Shield/Hull Pulse)",
+            "Planetary gravity wells with Gravity Whip slingshot boost, splitting mineral rocks, rechargeable shield bubbles vs shield-piercing missiles, and live 1-tap WEP/SHD/ENG reactor shifting",
+            "5-sector branching star map with pursuing Red Armada, Orbital Outpost scrap upgrades, 3-Phase Void Flagship boss, and 2P BLE Co-Op Campaign + 1v1 Duel Arena"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 987648,
-  "library_sha256": "5d9c3c6cff56fa69befbe8dfdda30f5d2589755086d0a12448a2497904020ab7"
+  "library_size": 998544,
+  "library_sha256": "d7bf63066704b4c339c6c153b3d23a7a2451055d0e24dcca433d2304e09a2924"
 }

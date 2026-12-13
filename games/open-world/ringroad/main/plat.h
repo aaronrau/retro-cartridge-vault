@@ -52,3 +52,4 @@ bool plat_mp_send(const void *data, size_t len);
 size_t plat_mp_recv(void *buf, size_t max_len);
 
 void plat_open_library(void);
+void plat_power_off(void);

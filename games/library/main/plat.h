@@ -37,3 +37,8 @@ bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n);
 /* Persistent per-game save partition inspection & erase */
 bool plat_has_save(const char *game_id);
 void plat_wipe_save(const char *game_id);
+
+/* Cleanly turn off the device (next PWR press turns on & boots straight into Library) */
+void plat_power_off(void);
+/* Running Library OS version string (from esp_app_desc_t) */
+const char *plat_os_version(void);

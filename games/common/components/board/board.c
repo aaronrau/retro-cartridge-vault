@@ -6,6 +6,7 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
+#include "driver/rtc_io.h"
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_codec_dev_defaults.h"
@@ -13,6 +14,7 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 
 static const char *TAG = "board";
 
@@ -24,6 +26,7 @@ static board_flush_done_cb_t s_flush_cb;
 static void *s_flush_ctx;
 static esp_codec_dev_handle_t s_spk, s_mic;
 static int s_volume = 70;
+static volatile bool s_powering_off = false;
 
 /* ---------------------------------------------------------------- PMU (AXP2101) */
 
@@ -68,9 +71,14 @@ static esp_err_t pmu_init(void)
         ESP_LOGW(TAG, "DCDC1 reported off; enabling");
         pmu_write(AXP2101_REG_DC_ONOFF, dc | 0x01);
     }
-    /* PWR held 10 s cuts the power (bits 3:2 = 11), so the game's 1.5 s hold can save first */
+    /* PWR key timing (reg 0x27):
+     *   bits 1:0 = 00 -> 128 ms short press powers the watch ON cleanly from off state
+     *   bits 3:2 = 11 -> 10 s emergency hardware force-off so our 1.5 s hold always saves first */
     uint8_t key = 0;
-    if (pmu_read(0x27, &key) == ESP_OK && (key & 0x0C) != 0x0C) pmu_write(0x27, key | 0x0C);
+    if (pmu_read(0x27, &key) == ESP_OK) {
+        uint8_t want = (uint8_t)((key & ~0x0Fu) | 0x0Cu);
+        if (key != want) pmu_write(0x27, want);
+    }
     return ESP_OK;
 }
 
@@ -105,6 +113,8 @@ esp_err_t board_init(void)
 
     ESP_RETURN_ON_ERROR(pmu_init(), TAG, "pmu");
 
+    /* Release RTC pad mux if waking from USB deep-sleep EXT0 wakeup on PIN_PWR_BTN */
+    rtc_gpio_deinit(PIN_PWR_BTN);
     gpio_config_t btn = {
         .pin_bit_mask = (1ULL << PIN_BOOT_BTN) | (1ULL << PIN_PWR_BTN),
         .mode = GPIO_MODE_INPUT,
@@ -180,11 +190,13 @@ esp_err_t board_display_init(size_t max_strip_bytes, board_flush_done_cb_t done_
 
 esp_err_t board_display_draw(int x0, int y0, int x1, int y1, const void *pixels)
 {
+    if (s_powering_off) return ESP_OK;
     return esp_lcd_panel_draw_bitmap(s_panel, x0, y0, x1, y1, pixels);
 }
 
 void board_display_brightness(uint8_t level)
 {
+    if (s_powering_off) return;
     if (s_lcd_io) {
         esp_lcd_panel_io_tx_param(s_lcd_io, (0x02 << 24) | (0x51 << 8), &level, 1);
     }
@@ -303,4 +315,55 @@ void board_power_log(void)
              st1 & 0x08 ? "PRESENT" : "not detected", ((bh & 0x3F) << 8) | bl, pct,
              (const char *[]){"idle", "charging", "discharging", "?"}[(st2 >> 5) & 3], st2 & 7,
              key, 4 + 2 * ((key >> 2) & 3), adc, det, gpio_get_level(PIN_PWR_BTN));
+}
+
+void board_power_off(void)
+{
+    ESP_LOGI(TAG, "board_power_off: shutting down AMOLED, audio & power rails...");
+    s_powering_off = true;
+    vTaskDelay(pdMS_TO_TICKS(45));   /* let any in-flight QSPI frame finish */
+
+    /* 1. Immediately turn AMOLED pitch black & sleep-in so user knows it turned off */
+    if (s_lcd_io) {
+        uint8_t z = 0;
+        esp_lcd_panel_io_tx_param(s_lcd_io, (0x02 << 24) | (0x51 << 8), &z, 1);
+    }
+    if (s_panel) esp_lcd_panel_disp_on_off(s_panel, false);
+    if (s_lcd_io) esp_lcd_panel_io_tx_param(s_lcd_io, (0x02 << 24) | (0x10 << 8), NULL, 0);
+
+    /* 2. Mute speaker amplifier & disable analog audio LDO rail */
+    if (s_spk) esp_codec_dev_set_out_vol(s_spk, 0);
+    gpio_set_level(PIN_PA_EN, 0);
+    if (s_pmu) {
+        uint8_t ldo = 0;
+        if (pmu_read(AXP2101_REG_LDO_ONOFF, &ldo) == ESP_OK) {
+            pmu_write(AXP2101_REG_LDO_ONOFF, (uint8_t)(ldo & ~0x01u));
+        }
+        /* Guarantee quick 128 ms PWR press turns the watch right back on */
+        uint8_t key = 0;
+        if (pmu_read(0x27, &key) == ESP_OK) {
+            pmu_write(0x27, (uint8_t)((key & ~0x0Fu) | 0x0Cu));
+        }
+    }
+
+    /* 3. Wait until user releases the PWR button (avoid immediate wake/re-boot) */
+    for (int i = 0; i < 300 && gpio_get_level(PIN_PWR_BTN) == 1; i++) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    vTaskDelay(pdMS_TO_TICKS(120));
+
+    /* 4. On battery: true zero-power AXP2101 hardware shutdown (reg 0x10 bit 0 = SOFT_PWROFF) */
+    if (s_pmu && !board_on_cable()) {
+        uint8_t cfg = 0;
+        pmu_read(0x10, &cfg);
+        pmu_write(0x10, (uint8_t)(cfg | 0x01u));
+        vTaskDelay(pdMS_TO_TICKS(350));
+    }
+
+    /* 5. On USB cable (or fallback): ESP32-S3 deep sleep waking cleanly on PWR press (GPIO 3 HIGH) */
+    ESP_LOGI(TAG, "entering deep sleep (press PWR to wake into Library)...");
+    rtc_gpio_pullup_dis(PIN_PWR_BTN);
+    rtc_gpio_pulldown_en(PIN_PWR_BTN);
+    esp_sleep_enable_ext0_wakeup(PIN_PWR_BTN, 1);
+    esp_deep_sleep_start();
 }

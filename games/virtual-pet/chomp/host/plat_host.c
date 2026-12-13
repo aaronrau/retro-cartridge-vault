@@ -99,3 +99,4 @@ bool plat_cold_boot(void) { return sim_cold; }
 void plat_lock(void) {}
 void plat_unlock(void) {}
 void plat_open_library(void) { plat_log("open Retro Cartridge Library"); }
+void plat_power_off(void) { plat_log("power off device (next PWR press boots Library)"); }

@@ -2,6 +2,7 @@
 // and low-RAM procedural 16x16 sprite synthesizer (4-slot LRU cache = 1 KB RAM).
 #include "mons.h"
 #include "gfx.h"
+#include "mon_art.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
@@ -146,15 +147,16 @@ const mon_rom_t MON_ROM[MON_SPECIES] = {
 _Static_assert(sizeof(MON_ROM) == MON_SPECIES * 13, "MON_ROM must remain tightly bit-packed!");
 
 uint8_t art_player[3][16 * 16];
+uint8_t art_player_walk[3][16 * 16];
 uint8_t art_p2[3][16 * 16];
 uint8_t art_npc[4][16 * 16];
 
-/* 4-slot LRU Sprite Cache (only 1 KB RAM total for all 64 unique creatures!) */
+/* 4-slot LRU Sprite Cache (4 KB RAM total for all 64 high-detail 32x32 creatures!) */
 #define SPR_CACHE_N 4
 static struct {
     int8_t sp;
     uint32_t age;
-    uint8_t px[16 * 16];
+    uint8_t px[MON_SPR_SZ * MON_SPR_SZ];
 } s_cache[SPR_CACHE_N];
 static uint32_t s_cache_tick;
 
@@ -285,10 +287,10 @@ void mon_unpack(uint32_t bits, mon_t *m)
     m->won_pvp = (uint8_t)((bits >> 30) & 1u);
 }
 
-/* --- Procedural 16x16 Sprite Synthesizer (16 Shapes x 16 Traits x 6 Elements + Mythic Glow!) --- */
+/* --- Handcrafted 32x32 HD-2D Monster Synthesizer (16 Archetypes x 16 Traits x 6 Elements + Mythic Aura!) --- */
 static void sp_dot(uint8_t *im, int x, int y, uint8_t c)
 {
-    if (x >= 0 && x < 16 && y >= 0 && y < 16) im[y * 16 + x] = c;
+    if (x >= 0 && x < MON_SPR_SZ && y >= 0 && y < MON_SPR_SZ) im[y * MON_SPR_SZ + x] = c;
 }
 static void sp_rect(uint8_t *im, int x, int y, int w, int h, uint8_t c)
 {
@@ -304,19 +306,14 @@ static void sp_oval(uint8_t *im, int cx, int cy, int rx, int ry, uint8_t c)
             if (dx * dx + dy * dy <= 1.05f) sp_dot(im, x, y, c);
         }
 }
-static void sp_outline(uint8_t *im, uint8_t ink)
+static void sp_dot_outline(uint8_t *im, int x, int y, uint8_t c)
 {
-    uint8_t tmp[16 * 16];
-    memcpy(tmp, im, sizeof(tmp));
-    for (int y = 0; y < 16; y++) {
-        for (int x = 0; x < 16; x++) {
-            if (tmp[y * 16 + x]) continue;
-            bool adj = (x > 0 && tmp[y * 16 + x - 1]) ||
-                       (x < 15 && tmp[y * 16 + x + 1]) ||
-                       (y > 0 && tmp[(y - 1) * 16 + x]) ||
-                       (y < 15 && tmp[(y + 1) * 16 + x]);
-            if (adj) im[y * 16 + x] = ink;
-        }
+    sp_dot(im, x, y, c);
+    static const int8_t dx[4] = {-1, 1, 0, 0}, dy[4] = {0, 0, -1, 1};
+    for (int k = 0; k < 4; k++) {
+        int nx = x + dx[k], ny = y + dy[k];
+        if (nx >= 0 && nx < MON_SPR_SZ && ny >= 0 && ny < MON_SPR_SZ && im[ny * MON_SPR_SZ + nx] == 0)
+            im[ny * MON_SPR_SZ + nx] = P_INK;
     }
 }
 
@@ -324,11 +321,11 @@ static void elem_pal(uint8_t el, uint8_t *c, uint8_t *hi, uint8_t *dk, uint8_t *
 {
     static const uint8_t P[EL_COUNT][4] = {
         { P_FIRE,  P_FIRE_HI,  P_FIRE_DK,  P_GOLD    },
-        { P_AQUA,  P_AQUA_HI,  P_AQUA_DK,  P_FIRE_HI },
-        { P_LEAF,  P_LEAF_HI,  P_LEAF_DK,  P_CREAM   },
-        { P_BOLT,  P_BOLT_HI,  P_BOLT_DK,  P_WHITE   },
+        { P_AQUA,  P_AQUA_HI,  P_AQUA_DK,  P_TEAL_HI },
+        { P_LEAF,  P_LEAF_HI,  P_LEAF_DK,  P_GOLD    },
+        { P_BOLT,  P_BOLT_HI,  P_BOLT_DK,  P_AQUA_HI },
         { P_STONE, P_STONE_HI, P_STONE_DK, P_GOLD    },
-        { P_SHAD,  P_SHAD_HI,  P_SHAD_DK,  P_BOLT_HI },
+        { P_SHAD,  P_SHAD_HI,  P_SHAD_DK,  P_CRYSTAL },
     };
     *c   = P[el % EL_COUNT][0];
     *hi  = P[el % EL_COUNT][1];
@@ -338,171 +335,134 @@ static void elem_pal(uint8_t el, uint8_t *c, uint8_t *hi, uint8_t *dk, uint8_t *
 
 static void synthesize_mon(uint8_t sp, uint8_t *im)
 {
-    memset(im, 0, 256);
-    uint8_t el = mon_sp_elem(sp);
+    memset(im, 0, MON_SPR_SZ * MON_SPR_SZ);
+    uint8_t el  = mon_sp_elem(sp);
     uint8_t rar = mon_sp_rarity(sp);
     uint8_t shp = mon_sp_shape(sp);
     uint8_t trt = mon_sp_trait(sp);
     uint8_t c, hi, dk, acc;
     elem_pal(el, &c, &hi, &dk, &acc);
-    /* Subtle species shade variation for higher species sharing a shape */
-    if ((sp & 1) && rar >= RAR_UNCOM) { uint8_t t = c; c = hi; hi = t; }
-    uint8_t belly = (rar == RAR_MYTHIC) ? P_GOLD : ((el == EL_WATER) ? P_AQUA_HI : P_CREAM);
 
-    /* 1. Draw Base Body Archetype (16 distinct silhouettes!) */
-    int ex1 = 6, ex2 = 10, ey = 6;
-    switch (shp) {
-    case 0: /* Fox */
-        sp_oval(im, 7, 10, 4, 3, c); sp_oval(im, 7, 6, 4, 3, c);
-        sp_rect(im, 5, 9, 4, 3, belly);
-        sp_rect(im, 4, 2, 2, 3, c); sp_rect(im, 9, 2, 2, 3, c);
-        sp_rect(im, 5, 13, 2, 2, dk); sp_rect(im, 9, 13, 2, 2, dk);
-        ex1 = 5; ex2 = 9; ey = 6;
-        break;
-    case 1: /* Axolotl / Swimmer */
-        sp_oval(im, 8, 9, 5, 4, c); sp_oval(im, 8, 10, 3, 2, belly);
-        sp_rect(im, 12, 11, 3, 2, dk);
-        sp_rect(im, 5, 13, 2, 2, dk); sp_rect(im, 9, 13, 2, 2, dk);
-        ex1 = 6; ex2 = 10; ey = 7;
-        break;
-    case 2: /* Dino / Sproutling */
-        sp_oval(im, 8, 10, 5, 4, c); sp_rect(im, 6, 11, 4, 2, belly);
-        sp_rect(im, 5, 13, 2, 2, dk); sp_rect(im, 9, 13, 2, 2, dk);
-        ex1 = 6; ex2 = 10; ey = 8;
-        break;
-    case 3: /* Bird */
-        sp_oval(im, 8, 9, 3, 4, c); sp_oval(im, 8, 5, 3, 2, hi);
-        sp_rect(im, 7, 6, 2, 2, P_FIRE);
-        sp_dot(im, 6, 13, dk); sp_dot(im, 9, 13, dk);
-        ex1 = 6; ex2 = 9; ey = 5;
-        break;
-    case 4: /* Golem */
-        sp_rect(im, 4, 5, 8, 7, c); sp_rect(im, 5, 4, 6, 2, hi);
-        sp_rect(im, 2, 7, 2, 5, dk); sp_rect(im, 12, 7, 2, 5, dk);
-        sp_rect(im, 5, 12, 2, 3, dk); sp_rect(im, 9, 12, 2, 3, dk);
-        ex1 = 6; ex2 = 9; ey = 6;
-        break;
-    case 5: /* Phantom / Imp */
-        sp_oval(im, 8, 7, 4, 4, c); sp_rect(im, 4, 8, 8, 4, dk);
-        sp_dot(im, 4, 12, c); sp_dot(im, 6, 13, dk); sp_dot(im, 8, 12, c);
-        sp_dot(im, 10, 13, dk); sp_dot(im, 11, 12, c);
-        ex1 = 5; ex2 = 9; ey = 6;
-        break;
-    case 6: /* Drake / Dragon */
-        sp_oval(im, 8, 10, 4, 4, c); sp_oval(im, 8, 5, 3, 3, c);
-        sp_rect(im, 6, 9, 4, 4, belly);
-        sp_rect(im, 1, 5, 4, 4, dk); sp_rect(im, 2, 6, 2, 2, hi);
-        sp_rect(im, 11, 5, 4, 4, dk); sp_rect(im, 12, 6, 2, 2, hi);
-        sp_rect(im, 5, 13, 2, 2, dk); sp_rect(im, 9, 13, 2, 2, dk);
-        ex1 = 6; ex2 = 10; ey = 5;
-        break;
-    case 7: /* Serpent */
-        sp_oval(im, 8, 11, 5, 3, c); sp_oval(im, 7, 7, 3, 3, hi);
-        sp_oval(im, 9, 5, 3, 2, c);
-        sp_dot(im, 5, 11, P_WHITE); sp_dot(im, 10, 12, hi);
-        ex1 = 8; ex2 = 10; ey = 5;
-        break;
-    case 8: /* Stag */
-        sp_oval(im, 8, 10, 5, 3, c); sp_rect(im, 6, 5, 4, 4, c);
-        sp_rect(im, 4, 12, 2, 3, dk); sp_rect(im, 10, 12, 2, 3, dk);
-        sp_rect(im, 7, 10, 2, 2, belly);
-        ex1 = 6; ex2 = 9; ey = 6;
-        break;
-    case 9: /* Wolf / Hound */
-        sp_oval(im, 8, 10, 4, 3, c); sp_oval(im, 7, 6, 4, 3, hi);
-        sp_rect(im, 4, 2, 2, 2, c); sp_rect(im, 9, 2, 2, 2, c);
-        sp_rect(im, 12, 6, 3, 3, hi);
-        sp_rect(im, 5, 12, 2, 3, dk); sp_rect(im, 9, 12, 2, 3, dk);
-        ex1 = 5; ex2 = 9; ey = 6;
-        break;
-    case 10: /* Rhino / Ox */
-        sp_rect(im, 3, 6, 10, 6, c); sp_rect(im, 4, 5, 8, 2, hi);
-        sp_rect(im, 6, 8, 4, 2, dk);
-        sp_rect(im, 4, 12, 3, 3, dk); sp_rect(im, 9, 12, 3, 3, dk);
-        ex1 = 5; ex2 = 10; ey = 7;
-        break;
-    case 11: /* Owl */
-        sp_oval(im, 8, 9, 4, 4, c); sp_oval(im, 8, 5, 4, 3, dk);
-        sp_rect(im, 1, 7, 4, 4, dk); sp_rect(im, 11, 7, 4, 4, dk);
-        sp_rect(im, 6, 13, 2, 2, hi); sp_rect(im, 9, 13, 2, 2, hi);
-        ex1 = 6; ex2 = 10; ey = 5;
-        break;
-    case 12: /* Slime / Blob */
-        sp_oval(im, 8, 10, 5, 4, c); sp_oval(im, 8, 11, 6, 3, dk);
-        sp_oval(im, 8, 9, 4, 3, hi); sp_dot(im, 5, 7, P_WHITE);
-        ex1 = 6; ex2 = 10; ey = 9;
-        break;
-    case 13: /* Crab / Beetle */
-        sp_oval(im, 8, 10, 5, 3, c); sp_oval(im, 8, 9, 4, 2, hi);
-        sp_dot(im, 3, 13, dk); sp_dot(im, 5, 14, dk); sp_dot(im, 10, 14, dk); sp_dot(im, 12, 13, dk);
-        ex1 = 6; ex2 = 10; ey = 8;
-        break;
-    case 14: /* Moth / Butterfly */
-        sp_oval(im, 8, 9, 2, 4, dk); sp_oval(im, 8, 5, 2, 2, c);
-        sp_oval(im, 3, 8, 3, 4, c); sp_oval(im, 13, 8, 3, 4, c);
-        sp_dot(im, 3, 7, acc); sp_dot(im, 13, 7, acc);
-        ex1 = 7; ex2 = 9; ey = 5;
-        break;
-    default: /* 15: Armored Knight */
-        sp_rect(im, 5, 3, 6, 4, hi); sp_rect(im, 4, 7, 8, 5, c);
-        sp_rect(im, 7, 7, 2, 5, acc);
-        sp_rect(im, 2, 8, 2, 4, dk); sp_rect(im, 12, 8, 2, 4, dk);
-        sp_rect(im, 5, 12, 2, 3, dk); sp_rect(im, 9, 12, 2, 3, dk);
-        ex1 = 6; ex2 = 9; ey = 5;
-        break;
+    /* Subtle species shade variation so every species sharing a shape feels visually distinct */
+    if ((sp & 1) && rar >= RAR_UNCOM) {
+        if (el == EL_FIRE)       { c = P_RED;    hi = P_FIRE_HI; }
+        else if (el == EL_WATER) { c = P_TEAL;   hi = P_TEAL_HI; }
+        else if (el == EL_LEAF)  { c = P_TREE;   hi = P_LEAF_HI; }
+        else if (el == EL_STONE) { c = P_ROCK;   hi = P_ROCK_HI; }
+        else if (el == EL_SHADOW){ c = P_SHAD_DK; hi = P_SHAD_HI; }
+    }
+    uint8_t belly    = (rar == RAR_MYTHIC) ? P_GOLD : ((el == EL_WATER) ? P_AQUA_HI : P_CREAM);
+    uint8_t belly_dk = (rar == RAR_MYTHIC) ? P_GOLD_DK : ((el == EL_WATER) ? P_AQUA : P_SAND_DK);
+    uint8_t eye_c    = (el == EL_SHADOW || shp == 4 || shp == 5 || shp == 15 || rar == RAR_MYTHIC)
+                       ? P_BOLT_HI : P_INK;
+
+    /* 1. Render Handcrafted 32x32 Pixel-Art Body Archetype */
+    const char *const *tpl = MON_SHAPES[shp & 15];
+    for (int y = 0; y < MON_SPR_SZ; y++) {
+        const char *row = tpl[y];
+        for (int x = 0; x < MON_SPR_SZ; x++) {
+            uint8_t col = 0;
+            switch (row[x]) {
+            case 'K': col = P_INK; break;
+            case 'M': col = c; break;
+            case 'H': col = hi; break;
+            case 'D': col = dk; break;
+            case 'B': col = belly; break;
+            case 'b': col = belly_dk; break;
+            case 'A': col = acc; break;
+            case 'W': col = P_WHITE; break;
+            case 'E': col = eye_c; break;
+            case 'G': col = P_GOLD; break;
+            case 'R': col = P_RED; break;
+            default:  col = 0; break;
+            }
+            if (col) im[y * MON_SPR_SZ + x] = col;
+        }
     }
 
-    /* 2. Add Visual Trait (16 distinctive accessories!) */
+    /* 2. High-Detail 32x32 Visual Trait Overlays (16 distinctive elemental accessories!) */
     switch (trt) {
-    case 0: /* Flame tail */
-        sp_oval(im, 13, 8, 2, 3, P_FIRE_HI); sp_dot(im, 13, 5, P_GOLD); break;
-    case 1: /* Gill frills */
-        sp_rect(im, 2, 6, 2, 2, acc); sp_rect(im, 12, 6, 2, 2, acc); sp_rect(im, 7, 3, 2, 2, hi); break;
-    case 2: /* Sprout leaves */
-        sp_rect(im, 7, 2, 2, 3, P_LEAF_DK); sp_rect(im, 4, 2, 3, 2, P_LEAF_HI); sp_rect(im, 9, 2, 3, 2, P_LEAF_HI); break;
-    case 3: /* Spark wings */
-        sp_rect(im, 1, 6, 4, 2, P_BOLT_HI); sp_rect(im, 11, 6, 4, 2, P_BOLT_HI); break;
-    case 4: /* Glowing core */
-        sp_rect(im, 7, 8, 2, 3, P_GOLD); sp_dot(im, 7, 8, P_WHITE); break;
-    case 5: /* Floating wisps */
-        sp_dot(im, 2, 4, hi); sp_dot(im, 13, 4, hi); sp_dot(im, 3, 12, acc); break;
-    case 6: /* Twin horns */
-        sp_rect(im, 4, 2, 2, 2, acc); sp_rect(im, 10, 2, 2, 2, acc); break;
-    case 7: /* Royal crown */
-        sp_rect(im, 6, 1, 4, 2, P_GOLD); sp_dot(im, 6, 1, P_WHITE); sp_dot(im, 9, 1, P_WHITE); break;
-    case 8: /* Branching antlers */
-        sp_rect(im, 3, 2, 3, 2, hi); sp_dot(im, 2, 1, hi); sp_rect(im, 10, 2, 3, 2, hi); sp_dot(im, 13, 1, hi); break;
-    case 9: /* Electric/fluffy mane */
-        sp_rect(im, 3, 4, 2, 4, P_WHITE); sp_rect(im, 10, 4, 2, 4, P_WHITE); break;
-    case 10: /* Crystal horns */
-        sp_rect(im, 4, 2, 2, 3, P_AQUA_HI); sp_rect(im, 10, 2, 2, 3, P_AQUA_HI); break;
-    case 11: /* Crescent Moon Halo */
-        sp_rect(im, 6, 1, 4, 2, P_GOLD); sp_dot(im, 5, 2, P_GOLD); sp_dot(im, 10, 2, P_GOLD); break;
-    case 12: /* Armored shell dome */
-        sp_oval(im, 8, 7, 4, 2, dk); sp_dot(im, 8, 6, acc); break;
-    case 13: /* Big pincer claws */
-        sp_rect(im, 1, 5, 3, 3, acc); sp_rect(im, 12, 5, 3, 3, acc); break;
-    case 14: /* Twin lightning/ribbon tails */
-        sp_rect(im, 12, 7, 3, 2, hi); sp_rect(im, 12, 10, 3, 2, acc); break;
-    default: /* 15: Starry cape & sparkles */
-        sp_dot(im, 2, 8, P_GOLD); sp_dot(im, 13, 8, P_GOLD); sp_dot(im, 7, 1, P_WHITE); break;
+    case 0: /* Blazing multi-layer flame plume on tail tip */
+        sp_oval(im, 27, 11, 3, 4, P_FIRE);
+        sp_oval(im, 27, 10, 2, 3, P_FIRE_HI);
+        sp_rect(im, 26, 7, 2, 3, P_GOLD);
+        sp_dot(im, 27, 6, P_WHITE);
+        break;
+    case 1: /* Luminous aquatic coral fin crest */
+        sp_rect(im, 14, 3, 4, 3, acc);
+        sp_rect(im, 15, 2, 2, 2, P_WHITE);
+        break;
+    case 2: /* Lush blooming double sprout leaves on head */
+        sp_rect(im, 15, 2, 2, 4, P_LEAF_DK);
+        sp_oval(im, 11, 3, 3, 2, P_LEAF);
+        sp_oval(im, 20, 3, 3, 2, P_LEAF);
+        sp_rect(im, 10, 2, 3, 1, P_LEAF_HI);
+        sp_rect(im, 19, 2, 3, 1, P_LEAF_HI);
+        break;
+    case 3: /* Crackling lightning wing arcs */
+        sp_dot_outline(im, 2, 6, P_BOLT_HI); sp_dot_outline(im, 4, 4, P_GOLD);
+        sp_dot_outline(im, 29, 6, P_BOLT_HI); sp_dot_outline(im, 27, 4, P_GOLD);
+        break;
+    case 4: /* Radiant golden runic chest core */
+        sp_oval(im, 16, 15, 2, 3, P_GOLD);
+        sp_rect(im, 15, 14, 2, 2, P_WHITE);
+        break;
+    case 5: /* Orbiting spectral spirit wisps */
+        sp_oval(im, 3, 7, 2, 2, acc); sp_dot(im, 3, 6, P_WHITE);
+        sp_oval(im, 28, 8, 2, 2, hi); sp_dot(im, 28, 7, P_WHITE);
+        sp_dot_outline(im, 5, 22, acc);
+        break;
+    case 6: /* Curved twin elemental horns */
+        sp_rect(im, 8, 2, 3, 3, P_INK);  sp_rect(im, 9, 2, 2, 2, acc); sp_dot(im, 8, 1, P_WHITE);
+        sp_rect(im, 21, 2, 3, 3, P_INK); sp_rect(im, 21, 2, 2, 2, acc); sp_dot(im, 23, 1, P_WHITE);
+        break;
+    case 7: /* Jeweled Royal Golden Crown! */
+        sp_rect(im, 11, 2, 10, 3, P_INK);
+        sp_rect(im, 12, 2, 8, 2, P_GOLD);
+        sp_dot(im, 12, 1, P_GOLD); sp_dot(im, 15, 1, P_WHITE); sp_dot(im, 16, 1, P_WHITE); sp_dot(im, 19, 1, P_GOLD);
+        sp_dot(im, 15, 3, P_RED);  sp_dot(im, 16, 3, P_RED);
+        break;
+    case 8: /* Majestic Branching Antlers */
+        sp_rect(im, 6, 1, 2, 4, P_GOLD_DK); sp_rect(im, 8, 2, 3, 2, P_GOLD); sp_dot(im, 5, 1, P_WHITE);
+        sp_rect(im, 24, 1, 2, 4, P_GOLD_DK); sp_rect(im, 21, 2, 3, 2, P_GOLD); sp_dot(im, 26, 1, P_WHITE);
+        break;
+    case 9: /* Electric/fluffy sunlit mane collar */
+        sp_oval(im, 8, 12, 2, 3, P_WHITE); sp_oval(im, 23, 12, 2, 3, P_WHITE);
+        sp_dot(im, 8, 11, acc); sp_dot(im, 23, 11, acc);
+        break;
+    case 10: /* Faceted Glacial Crystal Horns (anchored cleanly to brow!) */
+        sp_rect(im, 7, 4, 3, 4, P_INK);  sp_rect(im, 8, 4, 2, 3, P_AQUA); sp_dot(im, 8, 4, P_WHITE);
+        sp_rect(im, 21, 4, 3, 4, P_INK); sp_rect(im, 21, 4, 2, 3, P_AQUA); sp_dot(im, 22, 4, P_WHITE);
+        break;
+    case 11: /* Glowing Crescent Moon Halo */
+        sp_oval(im, 16, 3, 5, 2, P_GOLD);
+        sp_oval(im, 16, 2, 3, 1, P_WHITE);
+        sp_dot(im, 10, 4, P_GOLD); sp_dot(im, 22, 4, P_GOLD);
+        break;
+    case 12: /* Segmented Armored Shell Ridge */
+        sp_oval(im, 16, 11, 6, 2, dk);
+        sp_rect(im, 13, 10, 6, 1, acc);
+        sp_dot(im, 16, 9, P_WHITE);
+        break;
+    case 13: /* Gleaming Pincer Edge Highlights */
+        sp_dot_outline(im, 4, 5, P_WHITE); sp_dot_outline(im, 27, 5, P_WHITE);
+        break;
+    case 14: /* Twin Sparking Ribbon Tails */
+        sp_rect(im, 26, 13, 4, 2, hi);  sp_dot(im, 30, 12, P_WHITE);
+        sp_rect(im, 26, 18, 4, 2, acc); sp_dot(im, 30, 19, P_GOLD);
+        break;
+    default: /* 15: Starry Mantle & Cosmic Sparkles */
+        sp_dot_outline(im, 3, 10, P_GOLD); sp_dot_outline(im, 28, 10, P_GOLD);
+        sp_dot_outline(im, 16, 1, P_WHITE); sp_dot_outline(im, 5, 21, P_AQUA_HI);
+        break;
     }
 
-    /* Mythic aura sparkles */
+    /* Mythic Tier Radiant Golden Star Aura! */
     if (rar == RAR_MYTHIC) {
-        sp_dot(im, 1, 2, P_GOLD); sp_dot(im, 14, 2, P_GOLD);
+        sp_dot(im, 2, 3, P_GOLD);  sp_dot(im, 3, 3, P_WHITE); sp_dot(im, 2, 2, P_GOLD);
+        sp_dot(im, 29, 3, P_GOLD); sp_dot(im, 28, 3, P_WHITE); sp_dot(im, 29, 2, P_GOLD);
+        sp_dot(im, 3, 27, P_GOLD); sp_dot(im, 28, 27, P_GOLD);
     }
-
-    /* 3. Expressive Eyes */
-    uint8_t eye_c = (el == EL_SHADOW || shp == 4 || shp == 10 || rar == RAR_MYTHIC) ? P_BOLT_HI : P_INK;
-    sp_dot(im, ex1, ey, eye_c);
-    sp_dot(im, ex2, ey, eye_c);
-    if (eye_c == P_INK) {
-        sp_dot(im, ex1, ey - 1, P_WHITE);
-        sp_dot(im, ex2, ey - 1, P_WHITE);
-    }
-
-    sp_outline(im, P_INK);
 }
 
 const uint8_t *mons_sprite(uint8_t sp)
@@ -523,34 +483,302 @@ const uint8_t *mons_sprite(uint8_t sp)
     return s_cache[lru].px;
 }
 
-static void build_human_sprite(uint8_t *im, uint8_t hat, uint8_t coat, uint8_t trim, int pose)
+static uint8_t jrpg_char_col(char ch)
 {
-    memset(im, 0, 256);
-    sp_rect(im, 4, 2, 8, 3, hat);
-    sp_rect(im, 5, 1, 6, 1, trim);
-    sp_rect(im, 5, 5, 6, 4, P_SKIN);
-    if (pose == 0) { sp_dot(im, 6, 6, P_INK); sp_dot(im, 9, 6, P_INK); }
-    else if (pose == 1) { sp_rect(im, 5, 4, 6, 4, hat); }
-    else { sp_dot(im, 9, 6, P_INK); }
-    sp_rect(im, 4, 9, 8, 4, coat);
-    sp_rect(im, 7, 9, 2, 4, trim);
-    sp_rect(im, 5, 13, 2, 2, P_WOOD_DK);
-    sp_rect(im, 9, 13, 2, 2, P_WOOD_DK);
-    sp_outline(im, P_INK);
+    switch (ch) {
+    case 'K': return P_INK;
+    case 'W': return P_WHITE;
+    case 'C': return P_CREAM;
+    case 'S': return P_SKIN;
+    case 's': return P_SKIN_DK;
+    case 'H': return P_HAIR;
+    case 'h': return P_HAIR_HI;
+    case 'R': return P_RED;
+    case 'r': return P_RED_DK;
+    case 'B': return P_BLUE;
+    case 'b': return P_BLUE_DK;
+    case 'G': return P_GOLD;
+    case 'g': return P_GOLD_DK;
+    case 'T': return P_TEAL;
+    case 't': return P_TEAL_HI;
+    case 'L': return P_LEAF;
+    case 'l': return P_LEAF_DK;
+    case 'F': return P_FIRE;
+    case 'f': return P_FIRE_DK;
+    case 'A': return P_AQUA;
+    case 'a': return P_AQUA_DK;
+    case 'P': return P_SHAD;
+    case 'p': return P_SHAD_DK;
+    case 'D': return P_WOOD_DK;
+    case 'd': return P_WOOD;
+    default:  return 0;
+    }
 }
+
+static void compile_char_sprite(uint8_t *im, const char *const rows[16])
+{
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 16; x++) {
+            im[y * 16 + x] = jrpg_char_col(rows[y][x]);
+        }
+    }
+}
+
+/* Handcrafted 16x16 HD-2D JRPG Pixel-Art Characters */
+static const char *const SPR_HERO_DOWN[16] = {
+    ".....KKKKKK.....",
+    "...KKHhhHHHKK...",
+    "..KHHhhHHHHHHK..",
+    "..KHHKHHHHKHHK..",
+    "..KHKSSSSSSKHK..",
+    "..KKSKWSSWKSSK..",
+    "...KSSsSSsSSK...",
+    "..KKRRRRRRRRKK..",
+    ".KrrRBBBBBBBRrK.",
+    ".KrKBBGBBGBBKrK.",
+    "..KSKBBBBBBKSK..",
+    "...KBBDDDDDBK...",
+    "...KbbKbbKbbK...",
+    "...KDDK..KDDK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_HERO_DOWN_W[16] = {
+    ".....KKKKKK.....",
+    "...KKHhhHHHKK...",
+    "..KHHhhHHHHHHK..",
+    "..KHHKHHHHKHHK..",
+    "..KHKSSSSSSKHK..",
+    "..KKSKWSSWKSSK..",
+    "...KSSsSSsSSK...",
+    "..KKRRRRRRRRKK..",
+    ".KrrRBBBBBBBRRK.",
+    ".KKKBBGBBGBBKrK.",
+    "..KSKBBBBBBKKSK.",
+    "...KBBDDDDDBK...",
+    "..KbbK.KbbK.....",
+    "..KDDK..KDDK....",
+    "..KKKK..KKKK....",
+    "................",
+};
+static const char *const SPR_HERO_UP[16] = {
+    ".....KKKKKK.....",
+    "...KKHhhHHHKK...",
+    "..KHHhhHHHHHHK..",
+    "..KHHHHHHHHHHK..",
+    "..KHHHHHHHHHHK..",
+    "..KHHhHHHHhHHK..",
+    "...KKHHHHHHKK...",
+    "..KKRRRRRRRRKK..",
+    ".KrrRRRRRRRRrrK.",
+    ".KrrRrrRRrrRrrK.",
+    ".KrKRRRRRRRRKrK.",
+    "..KKrrrrrrrrKK..",
+    "...KbbK..KbbK...",
+    "...KDDK..KDDK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_HERO_UP_W[16] = {
+    ".....KKKKKK.....",
+    "...KKHhhHHHKK...",
+    "..KHHhhHHHHHHK..",
+    "..KHHHHHHHHHHK..",
+    "..KHHHHHHHHHHK..",
+    "..KHHhHHHHhHHK..",
+    "...KKHHHHHHKK...",
+    "..KKRRRRRRRRKK..",
+    ".KrrRRRRRRRRrrK.",
+    ".KrrRrrRRrrRrrK.",
+    "..KrRRRRRRRRrK..",
+    "..KKrrrrrrrrKK..",
+    "..KbbK....KbbK..",
+    "..KDDK....KDDK..",
+    "..KKKK....KKKK..",
+    "................",
+};
+static const char *const SPR_HERO_SIDE[16] = {
+    ".....KKKKKK.....",
+    "....KHhhHHHK....",
+    "...KHHhhHHHHK...",
+    "...KHHHHKKHHK...",
+    "...KHHHSSSSSK...",
+    "...KHHSSKWSSK...",
+    "....KHSSsSSK....",
+    "..KKKRRRRRRKK...",
+    ".KrrRRBBBBBBK...",
+    ".KKgKBBGGBBBK...",
+    "...KKBBBSKBBK...",
+    "....KBBDDDBK....",
+    "....KbbKKbbK....",
+    "....KDDKKDDK....",
+    "....KKKKKKKK....",
+    "................",
+};
+static const char *const SPR_HERO_SIDE_W[16] = {
+    ".....KKKKKK.....",
+    "....KHhhHHHK....",
+    "...KHHhhHHHHK...",
+    "...KHHHHKKHHK...",
+    "...KHHHSSSSSK...",
+    "...KHHSSKWSSK...",
+    "....KHSSsSSK....",
+    ".KKKKRRRRRRKK...",
+    "KrrrRRBBBBBBK...",
+    ".KKgKBBGGBBBK...",
+    "...KKBBBSKBBK...",
+    "....KBBDDDBK....",
+    "...KbbK..KbbK...",
+    "..KDDK....KDDK..",
+    "..KKKK....KKKK..",
+    "................",
+};
+
+/* Player 2 Companion Ranger: blonde hair, emerald-teal cape & golden trim */
+static const char *const SPR_P2_DOWN[16] = {
+    ".....KKKKKK.....",
+    "...KKGWWGGGKK...",
+    "..KGGWWGGGGGGK..",
+    "..KGGKGGGGKGGK..",
+    "..KGKSSSSSSKGK..",
+    "..KKSKWSSWKSSK..",
+    "...KSSsSSsSSK...",
+    "..KKTTTTTTTTKK..",
+    ".KttTCCCCCCCTtK.",
+    ".KtKTTgTTgTTKtK.",
+    "..KSKTTTTTTKSK..",
+    "...KTTDDDDDTK...",
+    "...KaaKaaKaaK...",
+    "...KDDK..KDDK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_P2_UP[16] = {
+    ".....KKKKKK.....",
+    "...KKGWWGGGKK...",
+    "..KGGWWGGGGGGK..",
+    "..KGGGGGGGGGGK..",
+    "..KGGGGGGGGGGK..",
+    "..KGGgGGGGgGGK..",
+    "...KKGGGGGGKK...",
+    "..KKTTTTTTTTKK..",
+    ".KttTTTTTTTTttK.",
+    ".KttTaaTTaaTttK.",
+    ".KtKTTTTTTTTKtK.",
+    "..KKaaaaaaaaKK..",
+    "...KaaK..KaaK...",
+    "...KDDK..KDDK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_P2_SIDE[16] = {
+    ".....KKKKKK.....",
+    "....KGWWGGGK....",
+    "...KGGWWGGGGK...",
+    "...KGGGGKKGGK...",
+    "...KGGGSSSSSK...",
+    "...KGGSSKWSSK...",
+    "....KGSSsSSK....",
+    "..KKKTTTTTTKK...",
+    ".KttTTCCCCCCK...",
+    ".KKgKTTGGTTTK...",
+    "...KKTTTSKTTK...",
+    "....KTTDDDTK....",
+    "....KaaKKaaK....",
+    "....KDDKKDDK....",
+    "....KKKKKKKK....",
+    "................",
+};
+
+/* 4 Distinct Named JRPG NPCs: PIP (Scout), KAI (Pyromancer), MIRA (Tide-Knight), VEX (Arch-Sage) */
+static const char *const SPR_NPC_PIP[16] = {
+    "....KKK..KWK....",
+    "...KLLlKKWWK....",
+    "..KLLLLLLlKK....",
+    "..KllGGGGGllK...",
+    "...KSSSSSSSK....",
+    "...KSKWSSWKSK...",
+    "....KSSsSSSK....",
+    "..KKlLLLLLLlKK..",
+    ".KllLddGGddLllK.",
+    ".KlKLLdGGdLLKlK.",
+    "..KSKLLLLLLKSK..",
+    "...KllDDDDllK...",
+    "...KDDK..KDDK...",
+    "...KDDK..KDDK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_NPC_KAI[16] = {
+    "...KK.KKKK.KK...",
+    "..KFFKFFFFKFFK..",
+    "..KFFGFFFFGFFK..",
+    "..KGGGGGGGGGGK..",
+    "...KSSSSSSSK....",
+    "...KSKWSSWKSK...",
+    "....KSSsSSSK....",
+    "..KKFFFFFFFFKK..",
+    ".KffFDDDDDDFffK.",
+    ".KfKDDGFFGDDKfK.",
+    "..KSKDDDDDDKSK..",
+    "...KffFFFFffK...",
+    "...KDDK..KDDK...",
+    "...KffK..KffK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_NPC_MIRA[16] = {
+    "....KKKKKKKK....",
+    "...KAAttAAAAK...",
+    "..KAAttAAAAAAK..",
+    "..KAAKAAAAKAAK..",
+    "..KAKSSSSSSKAK..",
+    "..KKSKWSSWKSSK..",
+    "..KAKSSsSSSKAK..",
+    "..KKWWWWWWWWKK..",
+    ".KaaWAAggAAWaaK.",
+    ".KaKWWAGGAAWKaK.",
+    "..KSKWWWWWWKSK..",
+    "...KAAaGGaAAK...",
+    "...KaaK..KaaK...",
+    "...KWWK..KWWK...",
+    "...KKKK..KKKK...",
+    "................",
+};
+static const char *const SPR_NPC_VEX[16] = {
+    "......KKKK......",
+    ".....KPPppK.....",
+    "....KPPPppPK....",
+    "...KPPGGGGPPK...",
+    ".KKpppPPPPpppKK.",
+    "..KKKSSSSSSKKK..",
+    "...KSKGSSGKSK...",
+    "..KKPPPPPPPPKK..",
+    ".KppPGGPPGGPppK.",
+    ".KpKPPPGGPPPKpK.",
+    ".KpKPPppppPPKpK.",
+    "..KKppppppppKK..",
+    "...KppK..KppK...",
+    "...KGGK..KGGK...",
+    "...KKKK..KKKK...",
+    "................",
+};
 
 void mons_init(void)
 {
     for (int i = 0; i < SPR_CACHE_N; i++) { s_cache[i].sp = -1; s_cache[i].age = 0; }
     s_cache_tick = 0;
-    build_human_sprite(art_player[0], P_TEAL, P_BLUE, P_RED, 0);
-    build_human_sprite(art_player[1], P_TEAL, P_BLUE, P_RED, 1);
-    build_human_sprite(art_player[2], P_TEAL, P_BLUE, P_RED, 2);
-    build_human_sprite(art_p2[0], P_GOLD, P_TEAL, P_GOLD_DK, 0);
-    build_human_sprite(art_p2[1], P_GOLD, P_TEAL, P_GOLD_DK, 1);
-    build_human_sprite(art_p2[2], P_GOLD, P_TEAL, P_GOLD_DK, 2);
-    build_human_sprite(art_npc[0], P_LEAF, P_LEAF_DK, P_GOLD, 0);
-    build_human_sprite(art_npc[1], P_FIRE, P_FIRE_DK, P_FIRE_HI, 0);
-    build_human_sprite(art_npc[2], P_AQUA, P_AQUA_DK, P_WHITE, 0);
-    build_human_sprite(art_npc[3], P_SHAD, P_SHAD_DK, P_GOLD, 0);
+    compile_char_sprite(art_player[0],      SPR_HERO_DOWN);
+    compile_char_sprite(art_player[1],      SPR_HERO_UP);
+    compile_char_sprite(art_player[2],      SPR_HERO_SIDE);
+    compile_char_sprite(art_player_walk[0], SPR_HERO_DOWN_W);
+    compile_char_sprite(art_player_walk[1], SPR_HERO_UP_W);
+    compile_char_sprite(art_player_walk[2], SPR_HERO_SIDE_W);
+    compile_char_sprite(art_p2[0],          SPR_P2_DOWN);
+    compile_char_sprite(art_p2[1],          SPR_P2_UP);
+    compile_char_sprite(art_p2[2],          SPR_P2_SIDE);
+    compile_char_sprite(art_npc[0],         SPR_NPC_PIP);
+    compile_char_sprite(art_npc[1],         SPR_NPC_KAI);
+    compile_char_sprite(art_npc[2],         SPR_NPC_MIRA);
+    compile_char_sprite(art_npc[3],         SPR_NPC_VEX);
 }

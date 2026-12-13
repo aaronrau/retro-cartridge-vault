@@ -3,6 +3,7 @@ tap 77 116
 expect mode == 1
 warp 12 13
 snap 01_meadow_npc_pip
+single preview_monvale.png
 hold 77 30 0.35
 expect mode == 2
 expect btype == 1

@@ -901,16 +901,51 @@ static void camera_update(float dt)
     if (W.in_car) {
         const car_t *c = &W.cars[W.car];
         float spd = car_speed(c);
-        camera_follow(c->x, c->y, c->vx, c->vy, 1.0f - 0.2f * clampf(spd / 140, 0, 1), dt);
+        camera_follow(c->x, c->y, c->vx, c->vy, 1.0f - 0.18f * clampf(spd / 140, 0, 1), dt);
     } else {
-        camera_follow(W.px, W.py, 0, 0, 1.15f, dt);
+        /* Slightly closer almost-isometric on-foot zoom so detailed player character & clothing pop! */
+        camera_follow(W.px, W.py, 0, 0, 1.32f, dt);
     }
+}
+
+/* Roll a fresh stylish randomized street outfit every time the player starts! */
+static void randomize_outfit(void)
+{
+    static const uint8_t JACKETS[8] = {
+        CC_RED, CC_TEAL, CC_YELLOW, CC_BLUE, CC_PURPLE, CC_ORANGE, CC_GREEN, CC_BLACK
+    };
+    static const uint8_t SHIRTS[6] = {
+        P_WHITE, P_GOLD, P_HOME, P_PAINT, P_LINE, P_SAND
+    };
+    static const uint8_t PANTS[5] = {
+        P_CAR + CC_BLUE * 2 + 1,   /* dark denim */
+        P_CAR + CC_BLACK * 2,      /* charcoal jeans */
+        P_SAND_DK,                 /* khaki cargos */
+        P_ROAD,                    /* slate chinos */
+        P_CAR + CC_GREEN * 2 + 1   /* olive cargos */
+    };
+    static const uint8_t SHOES[4] = { P_WHITE, P_GOLD, P_HEAT_R, P_HOME };
+    static const uint8_t HAIRS[6] = {
+        P_HAIR, P_HAIR2, P_CAR + CC_BLACK * 2, P_CAR + CC_RED * 2, P_CAR + CC_BLUE * 2, P_CAR + CC_PURPLE * 2
+    };
+    W.outfit.jacket = JACKETS[rndi(8)];
+    W.outfit.shirt  = SHIRTS[rndi(6)];
+    W.outfit.pants  = PANTS[rndi(5)];
+    W.outfit.shoes  = SHOES[rndi(4)];
+    W.outfit.skin   = (uint8_t)rndi(3);
+    W.outfit.hat    = (uint8_t)rndi(5);
+    W.outfit.style  = (uint8_t)rndi(4);
+    /* Caps/beanies/bandanas can pick bold vibrant colors; natural hair stays classic hair tones */
+    W.outfit.hair   = (W.outfit.hat == 0 || W.outfit.hat == 3)
+                    ? HAIRS[rndi(3)]
+                    : HAIRS[rndi(6)];
 }
 
 /* ------------------------------------------------------------------ modes */
 
 static void start_play(void)
 {
+    randomize_outfit();
     int g = city_place_of(PL_GARAGE, 0);
     float x = 64 * TS, y = 64 * TS;
     if (g >= 0) place_xy(g, &x, &y);
@@ -933,7 +968,7 @@ static void start_play(void)
             break;
         }
     }
-    W.cx = x, W.cy = y, W.z = 1.15f;
+    W.cx = x, W.cy = y, W.z = 1.32f;
     level_here();
     banner("RING ROAD", W.cash ? money(W.cash) : "FIND A GREEN BEACON", 3.5f);
     say(W.jobs_done ? "Back on the road." : "Welcome to Ring Road. Steal a car, find a green beacon, get paid.");
@@ -1166,9 +1201,9 @@ static void handle(const game_ev_t *e)
         mp_stop();
         if (W.mode != MODE_TITLE) save();
         plat_hush();
-        plat_open_library();
-        W.mode = W.mode == MODE_TITLE ? MODE_TITLE : MODE_DARK;
-        plat_log("saved; dark");
+        W.mode = MODE_DARK;
+        plat_log("saved; power off");
+        plat_power_off();
         break;
     case EV_SET:
         switch (e->a) {
@@ -1309,6 +1344,7 @@ void game_init(void)
     W.cx = b >= 0 ? city_place[b].tx * TS : 64 * TS, W.cy = b >= 0 ? city_place[b].ty * TS : 64 * TS;
     W.px = W.cx, W.py = W.cy;
     W.mode = MODE_TITLE;
+    randomize_outfit();
     for (int i = 0; i < 40; i++) cars_step(0.05f);   /* let some traffic appear */
     plat_log("city: %d buildings, %d places", city_nbld, city_nplace);
 }

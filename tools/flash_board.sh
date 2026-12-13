@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Flash the Retro Cartridge Library or any compatible game onto one board, picked by its MAC.
 #
-#   tools/flash_board.sh MAC [library|monvale|minigp|ringroad|lamplight|chomp]
+#   tools/flash_board.sh MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift]
 #
 # Uses the unified 16 MB Retro Cartridge partition table (games/common/partitions.csv):
 #   - 'library' flashes bootloader + unified partition table + Retro Cartridge Library into
@@ -15,7 +15,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MAC="$(echo "${1:-}" | tr 'a-f' 'A-F')"
 [[ "$MAC" =~ ^([0-9A-F]{2}:){5}[0-9A-F]{2}$ ]] || {
-    echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp]"; exit 1; }
+    echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift]"; exit 1; }
 
 TARGET="${2:-}"
 case "$TARGET" in
@@ -25,7 +25,10 @@ case "$TARGET" in
     lamplight) GAME="games/rpg/lamplight" ;;
     minigp)    GAME="games/racing/minigp" ;;
     monvale)   GAME="games/rpg/monvale" ;;
-    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp]"; exit 1 ;;
+    gigawatt)  GAME="games/platformer/gigawatt" ;;
+    cryptrush) GAME="games/dungeon/cryptrush" ;;
+    warpdrift) GAME="games/space/warpdrift" ;;
+    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift]"; exit 1 ;;
 esac
 
 PORT="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${MAC}-if00"

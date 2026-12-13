@@ -1005,13 +1005,31 @@ h1 {
   gap: 8px;
 }
 
+.hero-photo-link {
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid var(--panel-hi);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hero-photo-link:hover {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(255, 190, 59, 0.22), 0 12px 28px rgba(0, 0, 0, 0.72);
+}
+
+.hero-photo-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .hero-photo {
+  display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
   object-fit: cover;
-  border-radius: 10px;
-  border: 2px solid var(--panel-hi);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
 }
 
 .hero-photo-caption {
@@ -1019,6 +1037,30 @@ h1 {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.btn-amazon {
+  background: linear-gradient(180deg, #ffbe3b, #d98212);
+  color: #0c0f1d;
+  border: 2px solid #ffe484;
+  padding: 9px 14px;
+  font-family: var(--font-mono);
+  font-weight: bold;
+  font-size: 0.78rem;
+  letter-spacing: 0.9px;
+  border-radius: 6px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #704004;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.btn-amazon:hover { filter: brightness(1.1); }
+.btn-amazon:active { transform: translateY(2px); }
 
 .hero-chip {
   font-size: 0.68rem;
@@ -1215,6 +1257,10 @@ button, a, input, select, textarea {
   .cart-card:hover {
     transform: none;
     filter: none;
+  }
+
+  .hero-photo-link:hover {
+    transform: none;
   }
 }
 
@@ -1450,6 +1496,7 @@ button, a, input, select, textarea {
   }
 
   .btn-dl,
+  .btn-amazon,
   .btn-retro,
   .btn-danger,
   .mode-pill {

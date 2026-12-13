@@ -1,0 +1,15 @@
+# Warp Drift 4-Ship Showcase Scenario (inspect Vanguard, Pyroclast, Spectre & Aegis at 1.7x)
+tap 77 98
+expect mode=SHIP
+wait 0.10
+shot
+tap 128 62
+wait 0.10
+shot
+tap 128 62
+wait 0.10
+shot
+tap 128 62
+wait 0.10
+shot
+sheet out/03_ships.png

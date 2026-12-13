@@ -3,11 +3,13 @@ import { loadCatalog, removeBinary, saveCatalog } from "./store.mjs";
 
 const SHELL_PALETTE = [
   { hex: "#e83e44", dark: "#921a24", shell: 0 },
-  { hex: "#3a86f2", dark: "#164694", shell: 1 },
-  { hex: "#28c254", dark: "#127230", shell: 2 },
-  { hex: "#f0c82e", dark: "#9e720c", shell: 3 },
+  { hex: "#f2bf26", dark: "#a6750c", shell: 1 },
+  { hex: "#3a86f2", dark: "#1a4498", shell: 2 },
+  { hex: "#36b868", dark: "#1a6e3c", shell: 3 },
   { hex: "#f6862a", dark: "#a64810", shell: 4 },
   { hex: "#9a4ee8", dark: "#582296", shell: 5 },
+  { hex: "#22c2a6", dark: "#126c5e", shell: 6 },
+  { hex: "#38d8f0", dark: "#147696", shell: 7 },
 ];
 
 export async function commitGameUpload({
@@ -19,6 +21,8 @@ export async function commitGameUpload({
   version,
   deviceNote,
   webNote,
+  deviceNotes,
+  whatsNew,
   shell,
   icon,
   size,
@@ -41,7 +45,7 @@ export async function commitGameUpload({
       ? ((shell % SHELL_PALETTE.length) + SHELL_PALETTE.length) % SHELL_PALETTE.length
       : cat.games.length % SHELL_PALETTE.length;
     const pal = SHELL_PALETTE[shIdx];
-    const icIdx = Number.isInteger(icon) ? ((icon % 6) + 6) % 6 : 5;
+    const icIdx = Number.isInteger(icon) ? ((icon % 9) + 9) % 9 : 8;
     target = {
       id: cleanId,
       name: String(name || cleanId).trim().slice(0, 28) || cleanId,
@@ -66,6 +70,16 @@ export async function commitGameUpload({
     if (genre && String(genre).trim()) target.genre = String(genre).trim().slice(0, 22);
     if (players && String(players).trim()) target.players = String(players).trim().slice(0, 16);
     if (tagline && String(tagline).trim()) target.tagline = String(tagline).trim().slice(0, 120);
+    if (Number.isInteger(shell)) {
+      const shIdx = ((shell % SHELL_PALETTE.length) + SHELL_PALETTE.length) % SHELL_PALETTE.length;
+      const pal = SHELL_PALETTE[shIdx];
+      target.shell = pal.shell;
+      target.shell_hex = pal.hex;
+      target.shell_dark = pal.dark;
+    }
+    if (Number.isInteger(icon)) {
+      target.icon = ((icon % 9) + 9) % 9;
+    }
   }
 
   target.version = ver;
@@ -78,10 +92,14 @@ export async function commitGameUpload({
   target.pathname = pathname;
   target.filename = sanitizeFilename(filename, `${cleanId}-${ver}.bin`);
 
-  if (dNote) {
+  if (Array.isArray(deviceNotes) && deviceNotes.length > 0) {
+    target.device_notes = deviceNotes.map((n) => String(n).trim().toUpperCase().slice(0, 22)).filter(Boolean).slice(0, 5);
+  } else if (dNote) {
     target.device_notes = [dNote, ...(target.device_notes || []).filter((n) => n !== dNote)].slice(0, 5);
   }
-  if (wNote) {
+  if (Array.isArray(whatsNew) && whatsNew.length > 0) {
+    target.whats_new = whatsNew.map((n) => String(n).trim().slice(0, 240)).filter(Boolean).slice(0, 4);
+  } else if (wNote) {
     target.whats_new = [wNote, ...(target.whats_new || []).filter((n) => n !== wNote)].slice(0, 4);
   }
   const hist = Array.isArray(target.history) ? target.history : [];

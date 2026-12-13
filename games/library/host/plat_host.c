@@ -9,6 +9,8 @@
 extern double host_t;
 bool host_play_called = false;
 bool host_installing = false;
+int  host_sync_count = 0;
+int  host_poweroff_count = 0;
 lib_game_t host_inst_game;
 
 void plat_log(const char *fmt, ...)
@@ -26,7 +28,7 @@ void plat_set_volume_mode(int mode) { (void)mode; }
 void plat_lock(void) {}
 void plat_unlock(void) {}
 
-void plat_net_sync(void) { plat_log("sync requested"); }
+void plat_net_sync(void) { host_sync_count++; plat_log("sync requested (#%d)", host_sync_count); }
 
 void plat_net_install(const lib_game_t *game)
 {
@@ -87,7 +89,7 @@ bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n)
     return false;
 }
 
-static bool s_mock_save[5] = {true, false, true, false, true};
+static bool s_mock_save[6] = {true, false, true, false, true, false};
 static int mock_idx(const char *id)
 {
     if (!id) return -1;
@@ -96,6 +98,7 @@ static int mock_idx(const char *id)
     if (!strcmp(id, "ringroad")) return 2;
     if (!strcmp(id, "lamplight")) return 3;
     if (!strcmp(id, "chomp")) return 4;
+    if (!strcmp(id, "gigawatt")) return 5;
     return -1;
 }
 bool plat_has_save(const char *game_id)
@@ -109,3 +112,9 @@ void plat_wipe_save(const char *game_id)
     if (i >= 0) s_mock_save[i] = false;
     plat_log("wiped save partition for %s", game_id ? game_id : "?");
 }
+void plat_power_off(void)
+{
+    host_poweroff_count++;
+    plat_log("device powered off (#%d; next PWR press boots Library)", host_poweroff_count);
+}
+const char *plat_os_version(void) { return "1.2.4"; }

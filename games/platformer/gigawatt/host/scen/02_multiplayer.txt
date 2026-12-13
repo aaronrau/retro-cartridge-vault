@@ -1,0 +1,54 @@
+# GigaWatt Scenario 02: Live 2-Watch BLE Multiplayer — TRUMP (Host) & JD VANCE (Guest) Co-Op + VS Clash!
+
+dual
+[A] set hero 0
+[A] set outfit 0
+[B] set hero 1
+[B] set outfit 0
+ble link
+wait 0.4
+[A] assert linked 1
+[B] assert linked 1
+
+# Open 2P BLE Lobby on Host A
+[A] tap 106 90
+wait 0.2
+[A] shot out/11_2p_lobby.png
+
+# Launch 2P Co-Op on 1-1 CYBER CITY (TRUMP + JD VANCE side-by-side!)
+[A] mp mode 0
+[A] mp start
+wait 0.4
+[A] assert mode play
+[B] assert mode play
+[A] assert stage 1-1
+[B] assert stage 1-1
+
+# Sync Cryo-GPU orb & cardboard box hit across BLE!
+[A] set god 1
+[B] set god 1
+[A] set power 2
+[A] set posx 14
+[B] set posx 17
+wait 0.1
+[A] tap 77 38
+[A] boot 0.16
+wait 0.45
+[B] assert orbs_rx_ge 1
+[B] assert blocks_rx_ge 1
+[A] shot out/12_2p_trump_vance_coop.png
+
+# Launch 2P VS CYBER CLASH Arena (ELON vs JENSEN!)
+[A] set hero 2
+[B] set hero 3
+[A] mp mode 2
+[A] mp start
+wait 1.6
+[A] assert stage VS
+[B] assert stage VS
+[A] hold 128 115 0.5
+[B] hold 26 115 0.5
+wait 0.3
+[A] shot out/13_vs_elon_jensen.png
+[A] status
+[B] status

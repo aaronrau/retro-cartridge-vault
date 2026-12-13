@@ -156,9 +156,11 @@ int tile_danger(int t);                 /* encounter cost of a step */
 #define HERO_W 16
 #define FOE_W  24
 #define BOSS_W 32
-extern uint8_t art_tile[T_COUNT][2][TS * TS];   /* two animation frames */
-extern uint8_t art_walk[3][3][16 * 16];         /* the leader on the field: down, up, side; standing, two steps */
-extern uint8_t art_hero[NHERO][2][16 * 16];     /* in battle: standing, acting */
+extern uint8_t art_tile[T_COUNT][2][TS * TS];          /* two animation frames */
+extern uint8_t art_obj[T_COUNT][2][TS * TS];           /* upright 2.5D billboard overlay (0 = transparent) */
+extern uint8_t art_walk[3][3][16 * 16];                /* Bram on the field: down, up, side; standing, two steps */
+extern uint8_t art_party_walk[NHERO][3][3][16 * 16];   /* all 3 FF heroes on the field (Bram, Sable, Wren) */
+extern uint8_t art_hero[NHERO][2][16 * 16];            /* in battle: standing, acting */
 void art_init(void);
 /** Re-colour the dungeon tiles for dungeon d. */
 void art_dungeon(int d);

@@ -43,3 +43,5 @@ bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n)
 
 bool plat_has_save(const char *game_id) { return cartlib_has_save(game_id); }
 void plat_wipe_save(const char *game_id) { cartlib_wipe_save(game_id); }
+void plat_power_off(void) { cartlib_power_off(); }
+const char *plat_os_version(void) { return cartlib_running_version(); }

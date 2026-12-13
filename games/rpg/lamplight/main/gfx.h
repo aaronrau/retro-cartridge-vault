@@ -45,9 +45,35 @@ enum {
     /* the interface */
     P_PANEL, P_PANEL_HI, P_PANEL_EDGE, P_TEXT, P_TEXT_DIM, P_HP, P_HP_LOW, P_MP, P_ATB, P_ATB_FULL, P_SEL,
     P_HEAL, P_DMG, P_NIGHT, P_NIGHT_HI,
+    P_WIN_TOP, P_WIN_BOT,
     P_COUNT
 };
-extern const uint16_t gfx_palette[P_COUNT];   /* RGB565 */
+#define P_BANK_STRIDE 85
+#define P_SHADE_OFF   85
+#define P_WARM_OFF    170
+_Static_assert(P_COUNT <= P_BANK_STRIDE, "Lamplight base palette must fit in 85 colors for 3 HD-2D banks");
+extern uint16_t gfx_palette[256];             /* RGB565: Bank 0 base, Bank 1 cool shadow, Bank 2 warm glow */
+
+static inline uint8_t px_base(uint8_t c)
+{
+    if (c >= P_WARM_OFF) return (uint8_t)(c - P_WARM_OFF);
+    if (c >= P_SHADE_OFF) return (uint8_t)(c - P_SHADE_OFF);
+    return c;
+}
+static inline uint8_t px_shade(uint8_t c)
+{
+    if (c == P_BG) return P_BG;
+    if (c >= P_WARM_OFF) return (uint8_t)(c - P_WARM_OFF);
+    if (c >= P_SHADE_OFF) return c;
+    return (uint8_t)(c + P_SHADE_OFF);
+}
+static inline uint8_t px_warm(uint8_t c)
+{
+    if (c == P_BG) return P_BG;
+    if (c >= P_WARM_OFF) return c;
+    if (c >= P_SHADE_OFF) return (uint8_t)(c - P_SHADE_OFF);
+    return (uint8_t)(c + P_WARM_OFF);
+}
 
 static inline int gfx_maxi(int a, int b) { return a > b ? a : b; }
 static inline int gfx_mini(int a, int b) { return a < b ? a : b; }
@@ -66,6 +92,14 @@ void hspan(const band_t *B, int y, int xa, int xb, uint8_t c);
 void fill_rect(const band_t *B, int x, int y, int w, int h, uint8_t c);
 void fill_circle(const band_t *B, int cx, int cy, int r, uint8_t c);
 void ring_circle(const band_t *B, int cx, int cy, int r, uint8_t c);
+/** Real-time translucent 2.5D cast ground shadow (shifts existing terrain pixels to Bank 1). */
+void shade_ellipse(const band_t *B, int cx, int cy, int rx, int ry);
+/** Real-time HD-2D golden warm light bloom (shifts existing pixels toward Bank 2 with dithered falloff). */
+void warm_glow(const band_t *B, int cx, int cy, int r, bool soft);
+/** Classic Final Fantasy royal-blue gradient beveled window (accent = 0 for default silver, else highlight). */
+void draw_ff_window(const band_t *B, int x, int y, int w, int h, uint8_t accent);
+/** Iconic compact Final Fantasy white gloved pointer arrow pointing right at (x, y). */
+void draw_ff_cursor(const band_t *B, int x, int y);
 void blit8(const band_t *B, int x, int y, const uint8_t *rows, int w, int h, uint8_t c);
 /** An 8-bit image (0 = see-through) at x, y; scale 1..3; flip mirrors it left to right. */
 void blit_img(const band_t *B, const uint8_t *img, int w, int h, int x, int y, int scale, bool flip);

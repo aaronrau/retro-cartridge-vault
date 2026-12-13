@@ -55,7 +55,7 @@ static void shot_dump(void)
     vTaskDelay(pdMS_TO_TICKS(20));
     usb_serial_jtag_write_bytes("\n", 1, portMAX_DELAY);
     b64_lines("SHOT", buf, LW * LH);
-    b64_lines("PAL", (const uint8_t *)gfx_palette, P_COUNT * 2);
+    b64_lines("PAL", (const uint8_t *)gfx_palette, 256 * 2);
     printf("SHOT END %d %d\n", LW, LH);
     fflush(stdout);
     esp_log_level_set("*", ESP_LOG_INFO);

@@ -1,5 +1,6 @@
 // Shared Retro Cartridge Library runtime: NVS config, OTA slot switching, rollback confirmation.
 #include "cartlib.h"
+#include "board.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -97,6 +98,21 @@ void cartlib_return_to_library(void)
     }
     vTaskDelay(pdMS_TO_TICKS(80));
     esp_restart();
+}
+
+void cartlib_power_off(void)
+{
+    const esp_partition_t *fac = esp_partition_find_first(
+        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+    if (fac) {
+        esp_err_t err = esp_ota_set_boot_partition(fac);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "esp_ota_set_boot_partition(factory) failed: %s", esp_err_to_name(err));
+        }
+    }
+    ESP_LOGI(TAG, "powering off device (next PWR press boots Retro Cartridge Library)");
+    vTaskDelay(pdMS_TO_TICKS(60));
+    board_power_off();
 }
 
 esp_err_t cartlib_set_installed(const char *id, const char *ver, const char *sha, uint8_t slot)
@@ -370,6 +386,9 @@ static const save_map_t SAVE_MAP[] = {
     {"lamplight", "lamp", 0x31504D4Cu}, /* LMP1 */
     {"ringroad",  "city", 0x31595443u}, /* CTY1 */
     {"chomp",     "pet",  0x31544550u}, /* PET1 */
+    {"gigawatt",  "giga",  0x31474947u}, /* GIG1 */
+    {"cryptrush", "crypt", 0x31505243u}, /* CRP1 */
+    {"warpdrift", "warp",  0x31505257u}, /* WRP1 */
 };
 
 static const save_map_t *find_save_map(const char *game_id)
@@ -387,12 +406,25 @@ bool cartlib_has_save(const char *game_id)
     if (!m) return false;
     const esp_partition_t *p = esp_partition_find_first(
         ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
-    if (!p) return false;
-    /* Each store.c writes 512-byte slots starting with a 4-byte magic word. */
-    for (size_t off = 0; off < p->size; off += 512) {
-        uint32_t magic = 0;
-        if (esp_partition_read(p, off, &magic, sizeof(magic)) == ESP_OK && magic == m->magic) {
-            return true;
+    if (p) {
+        /* Each store.c writes 512-byte slots starting with a 4-byte magic word. */
+        for (size_t off = 0; off < p->size; off += 512) {
+            uint32_t magic = 0;
+            if (esp_partition_read(p, off, &magic, sizeof(magic)) == ESP_OK && magic == m->magic) {
+                return true;
+            }
+        }
+        return false;
+    }
+    /* NVS fallback for games installed via Wi-Fi OTA onto boards with older partition tables */
+    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") || !strcmp(game_id, "warpdrift")) &&
+        ensure_nvs() == ESP_OK) {
+        nvs_handle_t h;
+        if (nvs_open(m->part_name, NVS_READONLY, &h) == ESP_OK) {
+            size_t sz = 0;
+            bool ok = (nvs_get_blob(h, "save", NULL, &sz) == ESP_OK && sz > 0);
+            nvs_close(h);
+            return ok;
         }
     }
     return false;
@@ -404,8 +436,20 @@ esp_err_t cartlib_wipe_save(const char *game_id)
     if (!m) return ESP_ERR_NOT_FOUND;
     const esp_partition_t *p = esp_partition_find_first(
         ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
-    if (!p) return ESP_ERR_NOT_FOUND;
-    ESP_LOGI(TAG, "erasing save partition '%s' for %s (%lu KB)",
-             p->label, game_id, (unsigned long)(p->size / 1024));
-    return esp_partition_erase_range(p, 0, p->size);
+    if (p) {
+        ESP_LOGI(TAG, "erasing save partition '%s' for %s (%lu KB)",
+                 p->label, game_id, (unsigned long)(p->size / 1024));
+        return esp_partition_erase_range(p, 0, p->size);
+    }
+    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") || !strcmp(game_id, "warpdrift")) &&
+        ensure_nvs() == ESP_OK) {
+        nvs_handle_t h;
+        if (nvs_open(m->part_name, NVS_READWRITE, &h) == ESP_OK) {
+            nvs_erase_all(h);
+            esp_err_t err = nvs_commit(h);
+            nvs_close(h);
+            return err;
+        }
+    }
+    return ESP_ERR_NOT_FOUND;
 }

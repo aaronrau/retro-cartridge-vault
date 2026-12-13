@@ -56,3 +56,4 @@ void plat_lock(void);
 void plat_unlock(void);
 
 void plat_open_library(void);
+void plat_power_off(void);

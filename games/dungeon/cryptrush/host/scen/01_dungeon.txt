@@ -1,0 +1,86 @@
+# Crypt Rush 1P Dungeon Scenario: Title, Class Select, Chest Loot Unlocks, Armory, Skills & Bosses!
+
+# 1. Title screen showcasing all 4 Hero Classes
+wait 0.2
+expect mode=TITLE
+shot
+
+# 2. Tap PLAY DUNGEON -> Class/Role Selector (Knight 2x portrait!)
+tap 77 80
+expect mode=CLASS
+shot
+
+# 3. Cycle through Ranger, Mage, Cleric (2x portraits!)
+tap 125 56
+expect mode=CLASS
+shot
+tap 125 56
+expect mode=CLASS
+shot
+tap 125 56
+expect mode=CLASS
+shot
+
+# 4. Enter Floor 1 (Sunken Crypt — Cobalt Stone!) as Knight (class 0, default GYRO controls!)
+start 0 0
+expect mode=INTRO
+wait 1.8
+expect mode=PLAY
+expect cls=KNIGHT
+expect ctrl=GYRO
+
+# 5. Tilt watch right-up via GYRO to explore & grab starter Treasure Chest at (6, 21), then tap screen to attack!
+tilt 0.32 -0.32
+wait 0.85
+tilt 0.0 0.0
+tap 95 75
+wait 0.10
+status
+expect chests=1
+shot
+
+# 6. Tap lower-left MAP button -> Explored Dungeon Map overlay!
+tap 38 118
+expect mode=MAP
+shot
+# Tap map to close back to dungeon
+tap 77 77
+expect mode=PLAY
+
+# 7. Open a second chest + tap lower-right ACT! button (AEGIS SLAM!)
+chest 1
+wait 0.1
+tap 116 118
+wait 0.12
+expect chests=2
+shot
+
+# 8. Open Menu (PWR tap) -> GEAR (Armory showing unlocked Tier 2 gear!) -> back
+pwr
+expect mode=MENU
+shot
+tap 52 50
+expect mode=GEAR
+shot
+tap 77 124
+expect mode=MENU
+tap 102 84
+expect mode=HELP
+shot
+tap 102 124
+tap 77 32
+expect mode=PLAY
+
+# 9. Floor 4 Lich Citadel (Mage vs Arch-Lich + tap attack + ACT! Nova Blast!)
+start 2 3
+wait 1.8
+expect cls=MAGE
+warp_boss
+wait 2.5
+tap 95 77
+tap 116 118
+wait 0.25
+shot
+single out/preview_cryptrush.png
+
+sheet out/01_dungeon.png

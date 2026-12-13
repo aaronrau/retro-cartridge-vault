@@ -1,0 +1,70 @@
+# Warp Drift 1P Campaign Scenario: Title, Ship Select, FTL Sector Map, Space Combat, Upgrades, Boss!
+wait 0.3
+expect mode=TITLE
+shot
+
+# Tap PLAY CAMPAIGN -> Ship Select
+tap 77 98
+expect mode=SHIP
+shot
+
+# Cycle ships to Pyroclast then back to Vanguard & Launch Campaign
+tap 128 62
+wait 0.15
+shot
+tap 24 62
+wait 0.15
+tap 77 122
+expect mode=SECTOR
+shot
+
+# Open Upgrade Shop from Sector Map & upgrade Shields!
+give_scrap 40
+tap 52 124
+expect mode=SHOP
+shot
+tap 105 50
+wait 0.2
+expect shd=2/2
+tap 77 124
+expect mode=SECTOR
+
+# Warp into Beacon 1 -> Space Arena (Gravity Well + Splitting Asteroids + Raiders!)
+tap 100 124
+expect mode=PLAY
+wait 1.65
+# Tilt right toward central planet & fire primary weapon
+tilt 0.24 -0.06
+wait 0.35
+tap 77 65
+wait 0.12
+tap 77 65
+wait 0.10
+# Shift FTL Reactor to SHD (lower-left button)
+tap 50 123
+expect pwr=1
+# Trigger Phase Blink Special (lower-right button)
+tap 102 123
+wait 0.12
+shot
+single out/preview_warpdrift.png
+
+# Open Pause Menu via PWR tap
+pwr
+expect mode=MENU
+shot
+# Resume
+tap 44 42
+expect mode=PLAY
+
+# Test Sector 5 Void Flagship 3-Phase Boss encounter!
+set_sector_boss
+expect mode=PLAY
+expect sec=5
+tilt 0.22 0.05
+wait 0.4
+tap 77 60
+wait 0.15
+shot
+
+sheet out/01_campaign.png

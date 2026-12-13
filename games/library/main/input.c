@@ -55,8 +55,10 @@ static void post_touch(ev_type_t t, int sx, int sy)
 static void input_task(void *arg)
 {
     (void)arg;
-    bool boot = false, pwr = false, pwr_held = false;
-    int64_t pwr_t = 0, last_int = 0;
+    bool boot = gpio_get_level(PIN_BOOT_BTN) == 0;
+    bool pwr = gpio_get_level(PIN_PWR_BTN) == 1;
+    bool pwr_held = pwr;
+    int64_t pwr_t = esp_timer_get_time(), last_int = 0;
     int lx = 0, ly = 0;
     while (1) {
         bool busy = s_down || boot || pwr;

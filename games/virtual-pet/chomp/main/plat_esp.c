@@ -63,3 +63,4 @@ bool plat_cold_boot(void)
 void plat_lock(void) { portENTER_CRITICAL(&s_lock); }
 void plat_unlock(void) { portEXIT_CRITICAL(&s_lock); }
 void plat_open_library(void) { cartlib_return_to_library(); }
+void plat_power_off(void) { cartlib_power_off(); }

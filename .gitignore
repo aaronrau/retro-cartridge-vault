@@ -35,6 +35,15 @@ games/racing/minigp/host/save.bin
 games/rpg/monvale/host/mv-sim
 games/rpg/monvale/host/out/
 games/rpg/monvale/host/save.bin
+games/platformer/gigawatt/host/gw-sim
+games/platformer/gigawatt/host/out/
+games/platformer/gigawatt/host/save.bin
+games/dungeon/cryptrush/host/cr-sim
+games/dungeon/cryptrush/host/out/
+games/dungeon/cryptrush/host/save.bin
+games/space/warpdrift/host/wd-sim
+games/space/warpdrift/host/out/
+games/space/warpdrift/host/save.bin
 games/library/host/lib-sim
 games/library/host/out/
 
@@ -42,6 +51,8 @@ games/library/host/out/
 library/dist/
 
 # Vercel Vault local files & secrets
+.env
+.env.*
 vercel-vault/node_modules/
 vercel-vault/.vercel/
 vercel-vault/.env

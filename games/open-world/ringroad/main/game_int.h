@@ -99,6 +99,18 @@ static inline int menu_row(float x, float y)
 }
 enum { CR_JACK, CR_JACK_COP, CR_HIT_PED, CR_RAM_COP, CR_WRECK_COP };
 
+/* Randomized street outfit rolled fresh every time the player starts a run */
+typedef struct {
+    uint8_t jacket;     /* 0..CC_COUNT-1 -> P_CAR + jacket*2 (body + shade) */
+    uint8_t shirt;      /* inner shirt / stripe palette colour */
+    uint8_t pants;      /* jeans / trousers palette colour */
+    uint8_t shoes;      /* sneaker palette colour */
+    uint8_t skin;       /* 0..2 -> P_SKIN1..P_SKIN3 */
+    uint8_t hair;       /* hair / cap palette colour */
+    uint8_t hat;        /* 0=hair, 1=baseball cap, 2=beanie, 3=pompadour+shades, 4=bandana */
+    uint8_t style;      /* 0=open jacket, 1=track stripe, 2=hoodie, 3=street vest */
+} outfit_t;
+
 typedef struct {
     uint8_t mode;
     float t;                   /* game seconds */
@@ -107,6 +119,7 @@ typedef struct {
     bool in_car;
     int car;
     float px, py, pa, pspeed, php, pdown;
+    outfit_t outfit;           /* randomized each start */
     /* input */
     bool touch, touch_moved;
     float tx, ty, touch_t0, tx0, ty0;

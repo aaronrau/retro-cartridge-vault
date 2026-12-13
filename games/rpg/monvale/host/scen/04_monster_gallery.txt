@@ -1,0 +1,8 @@
+# Inspect all 16 handcrafted 32x32 HD-2D JRPG monster archetypes + 3 starter screens!
+snap 01_starter_pyrokit
+tap 122 54
+snap 02_starter_dewfin
+tap 122 54
+snap 03_starter_mosskin
+sheet 04_starters.png 3
+gallery 04_monster_gallery.png

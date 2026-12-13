@@ -29,9 +29,12 @@
 
 static const char *TAG = "net_esp";
 
-#define WIFI_CONNECTED_BIT BIT0
-#define WIFI_FAIL_BIT      BIT1
-#define AP_SSID            "RETROCART-SETUP"
+#define WIFI_CONNECTED_BIT     BIT0
+#define WIFI_FAIL_BIT          BIT1
+#define AP_SSID                "RETROCART-SETUP"
+#define AUTO_SYNC_INTERVAL_US  (15LL * 1000000LL)  /* Silent automatic catalog refresh every 15 s */
+#define AUTO_RETRY_INTERVAL_US (6LL  * 1000000LL)  /* Fast retry if initial sync failed */
+#define AUTO_WIFI_RETRY_US     (15LL * 1000000LL)  /* Auto-reconnect Wi-Fi if router returns */
 
 typedef enum {
     CMD_CONNECT_AND_SYNC = 1,
@@ -62,6 +65,9 @@ static int                s_scan_n;
 static cartlib_net_t      s_cfg;
 static lib_net_status_t   s_st;
 static char               s_mac[18];
+static int64_t            s_last_sync_us;
+static int64_t            s_last_wifi_try_us;
+static volatile bool      s_waiting_sta;
 
 static void push_status(void)
 {
@@ -112,6 +118,11 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
         ESP_LOGI(TAG, "Wi-Fi connected! IP=%s", s_st.ip);
         push_status();
         xEventGroupSetBits(s_ev, WIFI_CONNECTED_BIT);
+        /* If Wi-Fi reconnected asynchronously outside start_sta_and_sync, trigger immediate sync! */
+        if (!s_waiting_sta && s_cmd_q) {
+            net_cmd_t c = {.type = CMD_SYNC};
+            xQueueSend(s_cmd_q, &c, 0);
+        }
     }
 }
 
@@ -288,7 +299,10 @@ static bool fetch_catalog_from(const char *base_url)
         g->shell = cJSON_IsNumber(jsh) ? (uint8_t)jsh->valueint : (uint8_t)(count & 7);
 
         cJSON *jic = cJSON_GetObjectItem(it, "icon");
-        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 6);
+        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 9);
+        if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
+        else if (!strcmp(g->id, "cryptrush")) { g->shell = 6; g->icon = 6; }
+        else if (!strcmp(g->id, "warpdrift")) { g->shell = 7; g->icon = 7; }
 
         cJSON *jnotes = cJSON_GetObjectItem(it, "notes");
         g->note_n = 0;
@@ -337,11 +351,14 @@ static void post_device_checkin(const char *base_url)
     esp_http_client_cleanup(cl);
 }
 
-static void do_sync(void)
+static void do_sync(bool silent)
 {
     if (s_st.wifi != WIFI_CONNECTED) return;
-    s_st.syncing = true;
-    push_status();
+    s_last_sync_us = esp_timer_get_time();
+    if (!silent) {
+        s_st.syncing = true;
+        push_status();
+    }
 
     bool ok = false;
     if (s_cfg.server_url[0]) {
@@ -353,11 +370,12 @@ static void do_sync(void)
         ok = fetch_catalog_from(CARTLIB_DEFAULT_SERVER);
     }
     s_st.syncing = false;
-    s_st.synced = ok;
     if (ok) {
+        s_st.synced = true;
         s_st.err[0] = '\0';
         post_device_checkin(s_cfg.server_url);
-    } else {
+    } else if (!silent) {
+        s_st.synced = false;
         snprintf(s_st.err, sizeof(s_st.err), "HOST OFFLINE");
     }
     push_status();
@@ -886,10 +904,13 @@ static void start_sta_and_sync(void)
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
     ESP_ERROR_CHECK(esp_wifi_start());
 
+    s_last_wifi_try_us = esp_timer_get_time();
+    s_waiting_sta = true;
     EventBits_t bits = xEventGroupWaitBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
                                            pdFALSE, pdFALSE, pdMS_TO_TICKS(12000));
+    s_waiting_sta = false;
     if (bits & WIFI_CONNECTED_BIT) {
-        do_sync();
+        do_sync(false);
     } else {
         s_st.wifi = WIFI_ERROR;
         snprintf(s_st.err, sizeof(s_st.err), "WIFI TIMEOUT");
@@ -910,11 +931,25 @@ static void net_task(void *arg)
 
     net_cmd_t cmd;
     while (1) {
-        if (xQueueReceive(s_cmd_q, &cmd, portMAX_DELAY) != pdTRUE) continue;
+        if (xQueueReceive(s_cmd_q, &cmd, pdMS_TO_TICKS(4000)) != pdTRUE) {
+            /* Automatic background catalog sync & Wi-Fi reconnect — zero manual tapping required! */
+            if (!s_ap_active && lib_can_auto_sync()) {
+                int64_t now = esp_timer_get_time();
+                if (s_st.wifi == WIFI_CONNECTED) {
+                    int64_t interval = s_st.synced ? AUTO_SYNC_INTERVAL_US : AUTO_RETRY_INTERVAL_US;
+                    if (now - s_last_sync_us >= interval) {
+                        do_sync(s_st.synced);
+                    }
+                } else if (s_cfg.ssid[0] && (now - s_last_wifi_try_us >= AUTO_WIFI_RETRY_US)) {
+                    start_sta_and_sync();
+                }
+            }
+            continue;
+        }
         switch (cmd.type) {
         case CMD_CONNECT_AND_SYNC: start_sta_and_sync(); break;
         case CMD_SYNC:
-            if (s_st.wifi == WIFI_CONNECTED) do_sync();
+            if (s_st.wifi == WIFI_CONNECTED) do_sync(false);
             else start_sta_and_sync();
             break;
         case CMD_INSTALL:          do_install(&cmd.game); break;
@@ -934,7 +969,7 @@ static void net_task(void *arg)
                 snprintf(s_cfg.server_url, sizeof(s_cfg.server_url), "%s", found);
                 cartlib_set_net(&s_cfg);
                 push_status();
-                do_sync();
+                do_sync(false);
             } else {
                 snprintf(s_st.err, sizeof(s_st.err), "NO LAN HOST");
                 push_status();

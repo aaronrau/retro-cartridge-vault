@@ -1,0 +1,31 @@
+# Unified 16 MB Flash Partition Table for Retro Cartridge Game Library + All Games.
+# Every game and the permanent Retro Cartridge Library share this exact layout so games
+# can be downloaded, replaced, and swapped over Wi-Fi without ever losing saves or
+# Chomp's MultiNet7 speech model.
+#
+#   nvs       20 KB  (0x009000)  Wi-Fi creds, server URL, installed cartridge metadata
+#   otadata    8 KB  (0x00E000)  ESP-IDF OTA active slot selector (factory <-> ota_0/1)
+#   model    2.69 MB (0x110000)  Chomp MultiNet7 srmodels.bin (preserved at original offset)
+#   pet       64 KB  (0x3C0000)  Chomp save log (preserved)
+#   factory  1.5 MB  (0x3D0000)  Permanent Retro Cartridge Game Library OS (never overwritten)
+#   ota_0    1.5 MB  (0x550000)  Installable Game Cartridge Slot A
+#   ota_1    1.5 MB  (0x6D0000)  Installable Game Cartridge Slot B (atomic rollback-safe swap)
+#   giga      64 KB  (0xFB0000)  GigaWatt save log (with NVS OTA fallback on older boards)
+#   mon       64 KB  (0xFC0000)  Monster Vale save log (preserved)
+#   kart      64 KB  (0xFD0000)  Mini GP save log (preserved)
+#   lamp      64 KB  (0xFE0000)  Lamplight save log (preserved)
+#   city      64 KB  (0xFF0000)  Ring Road save log (preserved)
+#
+# Name,   Type, SubType, Offset,   Size,     Flags
+nvs,      data, nvs,     0x009000, 0x005000,
+otadata,  data, ota,     0x00E000, 0x002000,
+model,    data, spiffs,  0x110000, 0x2B0000,
+pet,      data, 0x41,    0x3C0000, 0x010000,
+factory,  app,  factory, 0x3D0000, 0x180000,
+ota_0,    app,  ota_0,   0x550000, 0x180000,
+ota_1,    app,  ota_1,   0x6D0000, 0x180000,
+giga,     data, 0x46,    0xFB0000, 0x010000,
+mon,      data, 0x45,    0xFC0000, 0x010000,
+kart,     data, 0x44,    0xFD0000, 0x010000,
+lamp,     data, 0x43,    0xFE0000, 0x010000,
+city,     data, 0x42,    0xFF0000, 0x010000,

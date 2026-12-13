@@ -522,9 +522,8 @@ static void drain_events(void)
             if (W.starter_picked) game_save_now();
             mp_stop();
             plat_hush();
-            plat_open_library();
-            if (W.mode == MODE_DARK) W.mode = W.starter_picked ? MODE_FIELD : MODE_STARTER;
-            else W.mode = MODE_DARK;
+            W.mode = MODE_DARK;
+            plat_power_off();
             break;
         case EV_WARP:
             if (e.a > 0 && e.a < MAP_W - 1 && e.b > 0 && e.b < MAP_H - 1 &&

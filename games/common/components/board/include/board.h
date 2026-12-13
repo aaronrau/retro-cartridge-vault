@@ -61,3 +61,5 @@ i2c_master_bus_handle_t board_i2c(void);
 void board_power_log(void);
 /** USB power present (AXP2101 VBUS good). */
 bool board_on_cable(void);
+/** Cleanly power off the watch (AXP2101 hardware shutdown on battery, deep sleep EXT0 wake on USB). Does not return. */
+void board_power_off(void);

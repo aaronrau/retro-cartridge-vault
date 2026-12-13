@@ -10,6 +10,9 @@
 #   factory  1.5 MB  (0x3D0000)  Permanent Retro Cartridge Game Library OS (never overwritten)
 #   ota_0    1.5 MB  (0x550000)  Installable Game Cartridge Slot A
 #   ota_1    1.5 MB  (0x6D0000)  Installable Game Cartridge Slot B (atomic rollback-safe swap)
+#   warp      64 KB  (0xF90000)  Warp Drift save log (with NVS OTA fallback on older boards)
+#   crypt     64 KB  (0xFA0000)  Crypt Rush save log (with NVS OTA fallback on older boards)
+#   giga      64 KB  (0xFB0000)  GigaWatt save log (with NVS OTA fallback on older boards)
 #   mon       64 KB  (0xFC0000)  Monster Vale save log (preserved)
 #   kart      64 KB  (0xFD0000)  Mini GP save log (preserved)
 #   lamp      64 KB  (0xFE0000)  Lamplight save log (preserved)
@@ -23,6 +26,9 @@ pet,      data, 0x41,    0x3C0000, 0x010000,
 factory,  app,  factory, 0x3D0000, 0x180000,
 ota_0,    app,  ota_0,   0x550000, 0x180000,
 ota_1,    app,  ota_1,   0x6D0000, 0x180000,
+warp,     data, 0x48,    0xF90000, 0x010000,
+crypt,    data, 0x47,    0xFA0000, 0x010000,
+giga,     data, 0x46,    0xFB0000, 0x010000,
 mon,      data, 0x45,    0xFC0000, 0x010000,
 kart,     data, 0x44,    0xFD0000, 0x010000,
 lamp,     data, 0x43,    0xFE0000, 0x010000,

@@ -91,9 +91,12 @@ static void seed_offline_slot_entry(void)
     else if (!strcmp(g->id, "ringroad")) { g->shell = 2; g->icon = 2; }
     else if (!strcmp(g->id, "lamplight")){ g->shell = 3; g->icon = 3; }
     else if (!strcmp(g->id, "chomp"))    { g->shell = 4; g->icon = 4; }
-    else                                 { g->shell = 5; g->icon = 5; }
+    else if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
+    else if (!strcmp(g->id, "cryptrush")){ g->shell = 6; g->icon = 6; }
+    else if (!strcmp(g->id, "warpdrift")){ g->shell = 7; g->icon = 7; }
+    else                                 { g->shell = 7; g->icon = 8; }
     snprintf(g->notes[0], sizeof(g->notes[0]), "OFFLINE CARTRIDGE");
-    snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD PWR FOR WIFI");
+    snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD TOUCH: WIFI");
     g->note_n = 2;
     L.ngames = 1;
     L.cur = 0;
@@ -157,6 +160,7 @@ static void handle_tap(float x, float y)
     if (L.mode == MODE_DARK) {
         L.mode = MODE_SHELF;
         L.mode_t = 0;
+        plat_net_sync();
         return;
     }
 
@@ -456,14 +460,55 @@ void lib_on_catalog(const lib_game_t *games, int count)
     plat_lock();
     if (count > LIB_MAX_GAMES) count = LIB_MAX_GAMES;
     if (count < 0) count = 0;
+
     char prev_id[24] = {0};
     if (L.ngames > 0 && L.cur < L.ngames) snprintf(prev_id, sizeof(prev_id), "%s", L.games[L.cur].id);
+
+    /* Snapshot previous IDs + versions so automatic background sync can announce new games/updates
+     * without yanking the carousel away from the cartridge the user is browsing. */
+    bool had_sync = L.initial_synced;
+    int old_n = L.ngames;
+    char old_ids[LIB_MAX_GAMES][24];
+    char old_vers[LIB_MAX_GAMES][16];
+    for (int i = 0; i < old_n && i < LIB_MAX_GAMES; i++) {
+        snprintf(old_ids[i], sizeof(old_ids[0]), "%s", L.games[i].id);
+        snprintf(old_vers[i], sizeof(old_vers[0]), "%s", L.games[i].ver);
+    }
+
     if (count > 0 && games) {
+        int new_idx = -1;
+        char new_name[24] = {0};
+        char upd_name[24] = {0};
+        if (had_sync) {
+            for (int i = 0; i < count; i++) {
+                int match = -1;
+                for (int j = 0; j < old_n; j++) {
+                    if (!strcmp(games[i].id, old_ids[j])) { match = j; break; }
+                }
+                if (match < 0 && new_idx < 0) {
+                    new_idx = i;
+                    snprintf(new_name, sizeof(new_name), "%.23s", games[i].name);
+                } else if (match >= 0 && lib_cmp_ver(games[i].ver, old_vers[match]) > 0 && !upd_name[0]) {
+                    snprintf(upd_name, sizeof(upd_name), "%.23s", games[i].name);
+                }
+            }
+        }
+
         memcpy(L.games, games, (size_t)count * sizeof(lib_game_t));
         L.ngames = count;
-        /* Always select the currently installed cartridge first! */
+        L.initial_synced = true;
+
         int found = -1;
-        if (L.slot.valid) {
+        if (had_sync && new_idx >= 0 && L.mode == MODE_SHELF && !L.touch && !L.dragging_shelf) {
+            /* Brand-new cartridge published while idle on shelf: glide straight to it! */
+            found = new_idx;
+        } else if (had_sync && prev_id[0]) {
+            /* Routine background sync: stay on the exact cartridge the user is viewing */
+            for (int i = 0; i < L.ngames; i++)
+                if (!strcmp(L.games[i].id, prev_id)) { found = i; break; }
+        }
+        if (found < 0 && L.slot.valid) {
+            /* Initial boot sync: focus the currently installed cartridge first */
             for (int i = 0; i < L.ngames; i++)
                 if (!strcmp(L.games[i].id, L.slot.id)) { found = i; break; }
         }
@@ -472,9 +517,26 @@ void lib_on_catalog(const lib_game_t *games, int count)
                 if (!strcmp(L.games[i].id, prev_id)) { found = i; break; }
         }
         L.cur = found >= 0 ? found : 0;
-        L.scroll = (float)L.cur;
-        L.scroll_vel = 0;
-    } else {
+        if (!had_sync && !L.dragging_shelf) {
+            L.scroll = (float)L.cur;
+            L.scroll_vel = 0;
+        }
+        if (L.mode == MODE_SHELF) {
+            if (new_name[0]) {
+                lib_banner("NEW GAME!", new_name, 2.2f);
+                sfx(SFX_OK);
+            } else if (upd_name[0]) {
+                lib_banner("UPDATE READY!", upd_name, 2.2f);
+                sfx(SFX_OK);
+            } else if (L.manual_sync_pending) {
+                char sub[24];
+                snprintf(sub, sizeof(sub), "%d CARTRIDGES", L.ngames);
+                lib_banner("SYNCED!", sub, 1.1f);
+                sfx(SFX_OK);
+            }
+        }
+        L.manual_sync_pending = false;
+    } else if (!had_sync) {
         L.ngames = 0;
         L.cur = 0;
         L.scroll = 0;
@@ -482,6 +544,11 @@ void lib_on_catalog(const lib_game_t *games, int count)
     }
     refresh_save_mask();
     plat_unlock();
+}
+
+bool lib_can_auto_sync(void)
+{
+    return L.mode == MODE_SHELF || L.mode == MODE_WIFI;
 }
 
 void lib_on_slot(const lib_slot_t *slot)
@@ -629,7 +696,7 @@ static void drain_events(void)
             break;
         }
         case EV_BOOT_UP:
-            if (L.mode == MODE_DARK) { L.mode = MODE_SHELF; L.mode_t = 0; }
+            if (L.mode == MODE_DARK) { L.mode = MODE_SHELF; L.mode_t = 0; plat_net_sync(); }
             else if (L.mode == MODE_SHELF && L.ngames > 1) {
                 L.cur = (L.cur + 1) % L.ngames;
                 L.note_page = 0;
@@ -646,35 +713,53 @@ static void drain_events(void)
             }
             break;
         case EV_PWR_TAP:
-            if (L.mode == MODE_DARK) { L.mode = MODE_SHELF; L.mode_t = 0; }
-            else if (L.mode == MODE_SHELF) { L.mode = MODE_WIFI; L.mode_t = 0; sfx(SFX_OK); }
-            else if (L.mode == MODE_AP_SETUP) { plat_net_ap_stop(); L.mode = MODE_WIFI; L.mode_t = 0; sfx(SFX_BACK); }
-            else if (L.mode == MODE_KEYB) { L.mode = MODE_WIFI_SCAN; L.mode_t = 0; sfx(SFX_BACK); }
-            else if (L.mode == MODE_WIFI_SCAN) { L.mode = MODE_WIFI; L.mode_t = 0; sfx(SFX_BACK); }
-            else if (L.mode != MODE_INSTALL) { L.mode = MODE_SHELF; L.mode_t = 0; sfx(SFX_BACK); }
+            if (L.mode == MODE_DARK) {
+                L.mode = MODE_SHELF;
+                L.mode_t = 0;
+                plat_net_sync();
+            } else if (L.mode == MODE_SHELF) {
+                if (L.net.wifi == WIFI_CONNECTED || L.net.wifi == WIFI_CONNECTING || L.net.ssid[0]) {
+                    /* Pressing PWR on the Library shelf immediately syncs the catalog! */
+                    L.manual_sync_pending = true;
+                    lib_banner("SYNCING...", "CHECKING VAULT", 1.6f);
+                    sfx(SFX_OK);
+                    plat_net_sync();
+                } else {
+                    L.mode = MODE_WIFI;
+                    L.mode_t = 0;
+                    sfx(SFX_OK);
+                }
+            } else if (L.mode == MODE_AP_SETUP) {
+                plat_net_ap_stop();
+                L.mode = MODE_WIFI;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+            } else if (L.mode == MODE_KEYB) {
+                L.mode = MODE_WIFI_SCAN;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+            } else if (L.mode == MODE_WIFI_SCAN) {
+                L.mode = MODE_WIFI;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+            } else if (L.mode != MODE_INSTALL) {
+                L.mode = MODE_SHELF;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+                plat_net_sync();
+            }
             break;
         case EV_PWR_HOLD:
             if (L.mode == MODE_DARK) {
                 L.mode = MODE_SHELF;
                 L.mode_t = 0;
-            } else if (L.mode == MODE_WIFI) {
-                /* Holding PWR inside Wi-Fi screen jumps straight to on-device Wi-Fi scan */
-                L.mode = MODE_WIFI_SCAN;
-                L.mode_t = 0;
-                L.scan_page = 0;
-                L.scanning = true;
-                sfx(SFX_OK);
-                plat_net_scan();
-            } else if (L.mode == MODE_AP_SETUP) {
-                plat_net_ap_stop();
-                L.mode = MODE_SHELF;
-                L.mode_t = 0;
-                sfx(SFX_BACK);
+                plat_net_sync();
             } else if (L.mode != MODE_INSTALL) {
-                /* Holding PWR anywhere in Library opens Wi-Fi & Server Setup! */
-                L.mode = MODE_WIFI;
+                /* Holding PWR (1.5 s) turns off the device; next PWR press boots straight into Library! */
+                if (L.mode == MODE_AP_SETUP) plat_net_ap_stop();
+                L.mode = MODE_DARK;
                 L.mode_t = 0;
-                sfx(SFX_OK);
+                plat_power_off();
             }
             break;
         case EV_NET_SYNC:

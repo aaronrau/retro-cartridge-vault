@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #define MON_SPECIES 64     /* 6-bit species IDs (0..63) */
+#define MON_SPR_SZ  32     /* Native 32x32 HD-2D pixel-art creature sprites! */
 #define MAX_OWNED   64     /* Own up to all 64 creatures (bit-packed to 256 bytes in flash!) */
 #define PARTY_MAX   3      /* Top 3 fight in active party */
 
@@ -62,8 +63,9 @@ typedef struct {
     uint8_t pad;
 } mon_t;
 
-/* Human sprites (small fixed count in RAM) */
+/* Handcrafted 16x16 HD-2D JRPG human sprites (idle + animated stride) */
 extern uint8_t art_player[3][16 * 16];
+extern uint8_t art_player_walk[3][16 * 16];
 extern uint8_t art_p2[3][16 * 16];
 extern uint8_t art_npc[4][16 * 16];
 

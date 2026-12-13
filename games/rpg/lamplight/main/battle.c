@@ -950,43 +950,111 @@ void battle_status(char *buf, int n)
         if (S.f[i].used) k += snprintf(buf + k, n - k, "%s%d/%d", i > NHERO ? "," : "", S.f[i].hp, S.f[i].hpmax);
 }
 
-/* ------------------------------------------------------------------ drawing */
+/* ------------------------------------------------------------------ 2.5D HD-2D Final Fantasy Battle Stage */
 
-typedef struct { uint8_t sky0, sky1, ground, ground2; bool cave; } scene_t;
+typedef struct { uint8_t sky0, sky1, horizon, ground, ground2, accent; bool cave; } scene_t;
 static const scene_t SCENES[Z_COUNT] = {
-    [Z_MEADOW] = {P_WATER_HI, P_ICE_HI, P_GRASS, P_GRASS_DK, false},
-    [Z_VALE] = {P_WATER_HI, P_ICE_HI, P_GRASS, P_LEAF, false},
-    [Z_MOSS] = {P_STONE_DEEP, P_LEAF_DK, P_STONE_DK, P_MOSS, true},
-    [Z_COAST] = {P_WATER_HI, P_WATER, P_SAND, P_SAND_DK, false},
-    [Z_TIDE] = {P_DEEP, P_TEAL_DK, P_BLUE_DK, P_TEAL_DK, true},
-    [Z_ASH] = {P_RED_DK, P_FIRE_DK, P_DGREY, P_STONE_DK, false},
-    [Z_CINDER] = {P_SHADOW, P_RED_DK, P_WOOD_DK, P_LAVA, true},
-    [Z_SPIRE] = {P_NIGHT, P_PURP_DK, P_FOG_DK, P_NIGHT_HI, true},
+    [Z_MEADOW] = {P_BLUE,       P_WATER_HI, P_LEAF,       P_GRASS,    P_GRASS_DK,   P_GOLD_HI,  false},
+    [Z_VALE]   = {P_BLUE,       P_ICE_HI,   P_LEAF_DK,    P_GRASS,    P_LEAF,       P_GOLD_HI,  false},
+    [Z_MOSS]   = {P_SHADOW,     P_STONE_DEEP,P_LEAF_DK,   P_STONE_DK, P_STONE_DEEP, P_GRASS_HI, true},
+    [Z_COAST]  = {P_BLUE,       P_WATER_HI, P_WATER,      P_SAND,     P_SAND_DK,    P_ICE_HI,   false},
+    [Z_TIDE]   = {P_NIGHT,      P_DEEP,     P_TEAL_DK,    P_BLUE_DK,  P_DEEP,       P_TEAL_HI,  true},
+    [Z_ASH]    = {P_NIGHT,      P_RED_DK,   P_FIRE_DK,    P_DGREY,    P_STONE_DEEP, P_FIRE_HI,  false},
+    [Z_CINDER] = {P_INK,        P_SHADOW,   P_RED_DK,     P_WOOD_DK,  P_STONE_DEEP, P_LAVA_HI,  true},
+    [Z_SPIRE]  = {P_NIGHT,      P_PURP_DK,  P_FOG_DK,     P_FOG_DK,   P_NIGHT_HI,   P_PURP_HI,  true},
 };
 
 static void draw_scene(const band_t *B)
 {
     const scene_t *s = &SCENES[S.zone % Z_COUNT];
-    const int hz = 62;
-    for (int y = B->y0; y < B->y1 && y < STRIP_Y; y++) {
+    const int hz = 52;
+    const int stage_bot = STRIP_Y + 19;   /* 3D perspective floor extends right beneath heroes' boots! */
+    int sun_shift = (int)(S.t * 8.0f);
+
+    for (int y = B->y0; y < B->y1 && y < stage_bot; y++) {
         uint8_t *row = gfx_row(B, y);
         int xa = gfx_xa[y], xb = gfx_xb[y];
-        for (int x = xa; x < xb; x++) {
-            uint8_t c;
-            if (y < hz) {
-                /* sky (or a cave wall): two colours dithered together toward the horizon */
-                int k = y * 4 / hz;
-                bool second = ((x + y) & 3) < k;
-                c = second ? s->sky1 : s->sky0;
-                if (s->cave && ((x * 7 + y * 3) % 23 == 0)) c = s->ground2;
-            } else {
-                c = s->ground;
-                int d = y - hz;
-                if (d == 0 || d == 4 || d == 10 || d == 18) c = s->ground2;
-                if (!s->cave && ((x * 13 + y * 7) % 41 == 0)) c = s->ground2;
+        if (y < hz) {
+            /* 1. Multi-layer 2.5D Parallax Horizon Vista (sky, mountains, pillars, stalactites, spire) */
+            int k = y * 4 / hz;
+            for (int x = xa; x < xb; x++) {
+                int d = ((x & 1) << 1) | ((x ^ y) & 1);
+                uint8_t c = d < k ? s->sky1 : s->sky0;
+                if (!s->cave) {
+                    /* Layered distant mountain peaks & tree line on horizon */
+                    int m1 = hz - 8 - (int)(sinf(x * 0.06f + S.zone * 1.4f) * 9.0f + cosf(x * 0.13f) * 4.0f);
+                    int m2 = hz - 3 - (int)(sinf(x * 0.11f + 2.0f) * 4.0f);
+                    if (y >= m2) c = px_shade(s->horizon);
+                    else if (y >= m1) c = (y - m1 < 2 && S.zone <= Z_VALE) ? P_ICE_HI : s->horizon;
+                    else if (S.zone == Z_COAST && y >= hz - 12) {
+                        /* Sparkling coastal ocean strip along horizon */
+                        c = (((x + sun_shift) & 7) == 0 && (y & 1)) ? P_ICE_HI : P_WATER;
+                    } else if (S.zone <= Z_VALE && (((x * 2 + y + sun_shift) & 63) < 9) && ((x ^ y) & 1)) {
+                        c = px_warm(c);   /* diagonal golden sunbeams */
+                    }
+                } else {
+                    /* Cavern stalactites / dungeon vaulted stone pillars / Final Boss Spire colonnade */
+                    int stal = 6 + (int)(sinf(x * 0.21f + S.zone) * 5.0f + cosf(x * 0.43f) * 3.0f);
+                    bool pillar = (x >= 18 && x <= 29) || (x >= LW - 30 && x <= LW - 19);
+                    if (pillar && y > 10) {
+                        int edge = (x <= 29) ? (x - 18) : (x - (LW - 30));
+                        c = (edge <= 2) ? s->ground : (edge >= 9 ? P_INK : s->ground2);
+                        if ((y & 7) == 0) c = P_INK;
+                        if (S.zone == Z_SPIRE && edge == 5 && (y & 7) == 3) c = P_PURP_HI;
+                    } else if (y < stal) {
+                        c = px_shade(s->ground2);
+                    } else if (S.zone == Z_SPIRE) {
+                        /* Swirling astral beams behind Hollow King */
+                        int dx = x - LC, dy = hz - y + 4;
+                        if ((((abs(dx) * 3 / (dy + 4)) + (int)(S.t * 2)) & 3) == 0 && ((x + y) & 1))
+                            c = P_PURP_DK;
+                        else if (((x * 17 + y * 31) & 63) == 0) c = P_PURP_HI;
+                    } else if (S.zone == Z_CINDER && y > hz - 12 && ((x + y) & 7) == 0) {
+                        c = P_LAVA;
+                    } else if (S.zone == Z_TIDE && ((x + y * 2 + sun_shift) & 31) < 3) {
+                        c = P_TEAL_HI;
+                    }
+                }
+                row[x] = c;
             }
-            row[x] = c;
+        } else {
+            /* 2. True 3D Mode-7 Perspective Foreshortened Battle Ground (horizon -> heroes' boots!) */
+            int dy = y - hz + 1;
+            int pz = 380 / (dy + 11);
+            int row_z = pz >> 3;
+            for (int x = xa; x < xb; x++) {
+                int px_w = ((x - LC) * pz) >> 5;
+                bool hline = (dy == 0) || ((pz & 7) == 0);
+                bool vline = ((px_w + (row_z & 1) * 4) & 7) == 0;
+                uint8_t c;
+                if (s->cave || S.zone == Z_ASH) {
+                    /* 3D Perspective Dungeon Flagstones / Volcanic Basalt / Spire Runic Marble */
+                    bool checker = ((px_w >> 3) ^ row_z) & 1;
+                    c = (hline || vline) ? s->ground2 : (checker ? s->ground : px_shade(s->ground));
+                    if (S.zone == Z_CINDER && hline && ((px_w + row_z) & 3) == 0) c = P_LAVA;
+                    if (S.zone == Z_SPIRE && (hline || vline) && (dy > 10 && dy < 38) && abs(x - LC) < 42)
+                        c = P_PURP;
+                } else {
+                    /* 3D Perspective Outdoor Terrain (sunlit grass tufts / sandy ripples / cobble path) */
+                    bool patch = (((px_w >> 2) ^ (row_z >> 1)) & 3) == 0;
+                    c = (dy == 0) ? s->ground2 : (patch ? s->ground2 : s->ground);
+                    if (S.zone <= Z_VALE && abs(px_w) < 7 && !hline) c = (dy & 2) ? P_DIRT : P_DIRT_HI;
+                    if (S.zone == Z_COAST && dy < 7 && ((px_w + sun_shift) & 5) == 0) c = P_WATER_HI;
+                    /* Sweeping sunlit golden highlight on outdoor battleground */
+                    if (S.zone <= Z_VALE && (((x * 2 + y + sun_shift) & 63) < 10) && ((x ^ y) & 1))
+                        c = px_warm(c);
+                }
+                /* Subtle perspective horizon depth fog */
+                if (dy < 6 && (dy < 3 || ((x + y) & 1))) c = px_shade(c);
+                row[x] = c;
+            }
         }
+    }
+    /* Ambient floating battle particles (golden motes, embers, spores, void wisps) */
+    for (int i = 0; i < 6; i++) {
+        int mx = 18 + (int)fmodf((float)(i * 29) + S.t * (7.0f + (i & 3) * 2.0f), 118.0f);
+        int my = 12 + (int)fmodf((float)(i * 19) - S.t * (5.0f + (i & 1) * 3.0f) + 600.0f, 82.0f);
+        if (my >= B->y0 && my < B->y1) pset(B, mx, my, (i & 1) ? s->accent : P_WHITE);
     }
 }
 
@@ -994,40 +1062,48 @@ static void draw_fx(const band_t *B, const fighter_t *f)
 {
     if (f->fx_t <= 0) return;
     float p = 1 - f->fx_t / 0.5f;   /* 0 -> 1 */
-    int cx = (int)f->x, cy = (int)f->y, r = f->foe ? f->size : 10;
+    int cx = (int)f->x, cy = (int)f->y, r = f->foe ? f->size : 11;
     switch (f->fx) {
     case FX_SLASH:
     case FX_BITE: {
-        int n = (int)(p * 2.5f * r);
+        /* Classic sweeping Final Fantasy diagonal sword crescent + impact burst */
+        int n = (int)(p * 2.6f * r);
         for (int k = 0; k < n; k++) {
             int x = cx - r + k, y = cy - r + k;
             pset(B, x, y, P_WHITE);
-            pset(B, x + 1, y, f->fx == FX_BITE ? P_RED_HI : P_LGREY);
+            pset(B, x + 1, y, f->fx == FX_BITE ? P_RED_HI : P_ICE_HI);
+            pset(B, x, y + 1, f->fx == FX_BITE ? P_RED : P_GOLD_HI);
             if (f->fx == FX_BITE) pset(B, x + 6, y - 6, P_WHITE);
         }
+        if (p > 0.35f) ring_circle(B, cx, cy, (int)((p - 0.35f) * r * 1.4f), P_WHITE);
         break;
     }
     case FX_FIRE:
-        for (int k = 0; k < 10; k++) {
-            int x = cx - r + (k * 37 % (2 * r + 1)), y = cy + r / 2 - (int)(p * r * 1.5f) - (k * 13 % 9);
-            fill_rect(B, x, y, 3, 3, k & 1 ? P_FIRE : P_FIRE_HI);
-            pset(B, x + 1, y - 2, P_LAVA_HI);
+        warm_glow(B, cx, cy + 4, (int)(r * 1.3f), true);
+        for (int k = 0; k < 12; k++) {
+            int x = cx - r + (k * 37 % (2 * r + 1)), y = cy + r / 2 - (int)(p * r * 1.6f) - (k * 13 % 11);
+            fill_rect(B, x - 1, y, 4, 4, k & 1 ? P_FIRE : P_FIRE_HI);
+            pset(B, x, y + 1, P_WHITE);
         }
+        ring_circle(B, cx, cy + 6, (int)(p * r * 1.1f), P_FIRE_HI);
         break;
     case FX_ICE:
-        for (int k = 0; k < 6; k++) {
-            float a = k * 1.047f + p * 2;
-            int x = cx + (int)(cosf(a) * r * (1.1f - p * 0.6f)), y = cy + (int)(sinf(a) * r * (1.1f - p * 0.6f));
+        for (int k = 0; k < 8; k++) {
+            float a = k * 0.785f + p * 2.2f;
+            int x = cx + (int)(cosf(a) * r * (1.2f - p * 0.7f)), y = cy + (int)(sinf(a) * r * (1.1f - p * 0.6f));
             fill_rect(B, x - 1, y - 3, 3, 7, P_ICE);
             fill_rect(B, x - 3, y - 1, 7, 3, P_ICE_HI);
+            pset(B, x, y, P_WHITE);
         }
         break;
     case FX_BOLT: {
-        int x = cx, y = cy - r - 30;
-        for (int k = 0; k < 8 && y < cy + r * p; k++) {
-            int nx = x + ((k & 1) ? 6 : -6), ny = y + 8;
-            for (int j = 0; j < 8; j++) {
-                int px = x + (nx - x) * j / 8, py = y + j;
+        warm_glow(B, cx, cy, r, true);
+        int x = cx, y = cy - r - 32;
+        for (int k = 0; k < 9 && y < cy + r * p + 4; k++) {
+            int nx = x + ((k & 1) ? 7 : -7), ny = y + 7;
+            for (int j = 0; j < 7; j++) {
+                int px = x + (nx - x) * j / 7, py = y + j;
+                fill_rect(B, px - 2, py, 5, 1, P_GOLD);
                 fill_rect(B, px - 1, py, 3, 1, P_GOLD_HI);
                 pset(B, px, py, P_WHITE);
             }
@@ -1036,32 +1112,40 @@ static void draw_fx(const band_t *B, const fighter_t *f)
         break;
     }
     case FX_HOLY:
+        /* Descending cathedral pillar of golden-white light + radiant shockwave */
+        warm_glow(B, cx, cy, (int)(r * 1.5f), true);
+        fill_rect(B, cx - 4, 6, 9, cy + r / 2, P_GOLD_HI);
+        fill_rect(B, cx - 2, 6, 5, cy + r / 2, P_WHITE);
         for (int k = 0; k < 8; k++) {
-            float a = k * 0.785f;
-            int len = (int)(p * r * 1.3f);
+            float a = k * 0.785f + p * 1.5f;
+            int len = (int)(p * r * 1.4f);
             for (int j = len / 3; j < len; j++) pset(B, cx + (int)(cosf(a) * j), cy + (int)(sinf(a) * j), P_WHITE);
         }
-        ring_circle(B, cx, cy, (int)(p * r), P_GOLD_HI);
+        ring_circle(B, cx, cy, (int)(p * r * 1.2f), P_GOLD_HI);
         break;
     case FX_HEAL:
-        for (int k = 0; k < 7; k++) {
-            int x = cx - 9 + k * 3, y = cy + 6 - (int)(p * 18) - (k * 5 % 7);
+        warm_glow(B, cx, cy, 13, true);
+        for (int k = 0; k < 8; k++) {
+            int x = cx - 10 + k * 3, y = cy + 8 - (int)(p * 20) - (k * 5 % 7);
             fill_rect(B, x, y - 1, 1, 3, P_HEAL);
             fill_rect(B, x - 1, y, 3, 1, P_HEAL);
+            pset(B, x, y, P_WHITE);
         }
         break;
     case FX_DARK:
-        ring_circle(B, cx, cy, (int)((1 - p) * r * 1.2f) + 2, P_PURP_HI);
-        ring_circle(B, cx, cy, (int)((1 - p) * r * 0.8f) + 1, P_PURP);
+        ring_circle(B, cx, cy, (int)((1 - p) * r * 1.3f) + 2, P_PURP_HI);
+        ring_circle(B, cx, cy, (int)((1 - p) * r * 0.85f) + 1, P_PURP);
+        ring_circle(B, cx, cy, (int)(p * r * 0.9f) + 1, P_RED_HI);
         break;
     case FX_POISON:
-        for (int k = 0; k < 5; k++) {
-            int x = cx - 8 + k * 4, y = cy + 4 - (int)(p * 14) - (k * 3 % 5);
+        for (int k = 0; k < 6; k++) {
+            int x = cx - 8 + k * 3, y = cy + 4 - (int)(p * 15) - (k * 3 % 5);
             fill_circle(B, x, y, 1 + (k & 1), P_PURP_HI);
         }
         break;
     case FX_BUFF:
-        ring_circle(B, cx, cy, (int)(p * r * 1.4f) + 3, P_GOLD);
+        warm_glow(B, cx, cy, 12, true);
+        ring_circle(B, cx, cy, (int)(p * r * 1.4f) + 3, P_GOLD_HI);
         break;
     }
 }
@@ -1086,13 +1170,22 @@ static void draw_foes(const band_t *B)
     for (int i = NHERO; i < NF; i++) {
         const fighter_t *f = &S.f[i];
         if (!f->used) continue;
-        int s = f->size, x0 = (int)f->x - s, y0 = (int)f->y - s;
-        if (y0 >= B->y1 || y0 + 2 * s <= B->y0) continue;
+        int s = f->size;
+        int bob = (f->hp > 0) ? (int)lroundf(sinf(S.t * 2.8f + i * 1.3f)) : 0;
+        int x0 = (int)f->x - s, y0 = (int)f->y - s + bob;
+        int foot_y = (int)f->y + s - 2;
+        if (y0 - 8 >= B->y1 || foot_y + 10 <= B->y0) continue;
         if (f->hp <= 0) {
             if (f->die_t > 0) blit_dissolve(B, f, x0, y0, f->die_t / 0.5f);
             continue;
         }
-        if (f->act_t > 0) y0 += 4;
+        /* Grounded 2.5D translucent cast shadow + dramatic boss aura on the 3D battle floor */
+        shade_ellipse(B, (int)f->x + 1, foot_y, s - 3, gfx_maxi(3, s / 5));
+        if (S.boss) {
+            if (S.zone == Z_SPIRE) ring_circle(B, (int)f->x, foot_y - 1, s - 2 + (int)(sinf(S.t * 4) * 2), P_PURP_HI);
+            else warm_glow(B, (int)f->x, foot_y - 2, s, true);
+        }
+        if (f->act_t > 0) y0 += 5;
         if (f->hit_t > 0) x0 += ((int)(f->hit_t * 40) & 1) ? 2 : -2;
         if (f->hit_t > 0.15f) blit_img_tint(B, f->img, s, s, x0, y0, 2, false, P_WHITE);
         else blit_img(B, f->img, s, s, x0, y0, 2, false);
@@ -1110,7 +1203,7 @@ static void draw_pops(const band_t *B)
         int rise = (int)((0.9f - f->pop_t) * 14);
         int w = text_width(t, 1), x = (int)f->x - w / 2;
         /* a hero's rises over their sprite, staying below the message line */
-        int y = f->foe ? (int)f->y - 6 - rise : STRIP_Y + 8 - rise * 2 / 3;
+        int y = f->foe ? (int)f->y - 6 - rise : STRIP_Y + 6 - rise * 2 / 3;
         for (int dy = -1; dy <= 1; dy++)
             for (int dx = -1; dx <= 1; dx++)
                 if (dx || dy) draw_text(B, t, x + dx, y + dy, P_INK, 1);
@@ -1120,34 +1213,67 @@ static void draw_pops(const band_t *B)
 
 static void draw_strip(const band_t *B)
 {
-    if (B->y1 <= STRIP_Y - 8) return;
-    for (int y = gfx_maxi(B->y0, STRIP_Y); y < B->y1; y++)
-        hspan(B, y, gfx_xa[y], gfx_xb[y], y == STRIP_Y ? P_PANEL_EDGE : P_PANEL);
+    const int win_y = STRIP_Y + 19;   /* Final Fantasy ATB status window sits neatly below heroes' boots! */
+    if (B->y1 <= STRIP_Y - 10) return;
+
+    /* 1. Classic Final Fantasy Royal-Blue Beveled Status Bar beneath the 3D battle stage */
+    if (B->y1 > win_y) {
+        static const uint8_t GRAD[4] = {P_WIN_TOP, P_PANEL_HI, P_PANEL, P_WIN_BOT};
+        for (int y = gfx_maxi(B->y0, win_y); y < B->y1; y++) {
+            if (y == win_y) { hspan(B, y, gfx_xa[y], gfx_xb[y], P_INK); continue; }
+            if (y == win_y + 1) { hspan(B, y, gfx_xa[y], gfx_xb[y], P_PANEL_EDGE); continue; }
+            int r = y - (win_y + 2);
+            int t = clampi(r * 12 / 42, 0, 11);
+            int band = t >> 2, frac = t & 3;
+            uint8_t c0 = GRAD[band], c1 = GRAD[band + 1];
+            uint8_t *row = gfx_row(B, y);
+            for (int x = gfx_xa[y]; x < gfx_xb[y]; x++) {
+                int d = ((x & 1) << 1) | ((x ^ y) & 1);
+                row[x] = d < frac ? c1 : c0;
+            }
+        }
+    }
+
+    /* 2. Grounded Heroes standing ON the 3D Mode-7 battle stage + FF ATB stats below */
     for (int h = 0; h < NHERO; h++) {
         const fighter_t *f = &S.f[h];
-        int x = hero_col_x(h), y = STRIP_Y + 3;
+        int x = hero_col_x(h), y = STRIP_Y + 2;
         bool down = f->hp <= 0, me = S.chooser == h;
-        if (f->act_t > 0 || me) y -= 3;
+        /* Step forward onto the 3D battle floor when ready or attacking! */
+        if (f->act_t > 0 || me) y -= 4;
         int frame = f->act_t > 0 ? 1 : 0;
         if (f->hit_t > 0) x += ((int)(f->hit_t * 40) & 1) ? 1 : -1;
-        if (down) blit_img_tint(B, art_hero[h][0], 16, 16, x - 8, y + 4, 1, false, P_DGREY);
+
+        /* Real translucent Bank-1 ground shadow on the 3D stage beneath each hero */
+        shade_ellipse(B, x + 1, y + 15, 7, 2);
+        if (me && !down) warm_glow(B, x, y + 10, 11, true);
+
+        if (down) blit_img_tint(B, art_hero[h][0], 16, 16, x - 8, y + 3, 1, false, P_DGREY);
         else if (f->hit_t > 0.15f) blit_img_tint(B, art_hero[h][frame], 16, 16, x - 8, y, 1, false, P_WHITE);
         else blit_img(B, art_hero[h][frame], 16, 16, x - 8, y, 1, false);
-        if (me) {   /* whose turn: a gold arrow above */
-            int ay = STRIP_Y - 8;
+
+        if (me) {   /* Active turn: pulsing golden indicator above hero */
+            int ay = y - 6 + (((int)(S.t * 6) & 1) ? 1 : 0);
             for (int k = 0; k < 4; k++) hspan(B, ay + k, x - 3 + k, x + 4 - k, P_SEL);
         }
-        if (f->guard && !down) fill_rect(B, x + 7, STRIP_Y + 4, 3, 4, P_BLUE_HI);
-        if (W.hero[h].poison && !down) fill_rect(B, x - 10, STRIP_Y + 4, 3, 3, P_PURP_HI);
+        if ((f->guard || f->aegis) && !down) ring_circle(B, x, y + 8, 9, P_BLUE_HI);
+        if (f->rally && !down) pset(B, x + ((int)(S.t * 16 + h) & 7) - 3, y + 2, P_GOLD_HI);
+        if (W.hero[h].poison && !down) fill_rect(B, x - 10, y + 2, 3, 3, P_PURP_HI);
+
+        /* Crisp shadowed HP / HP-bar / ATB-gauge / MP inside the FF blue window */
         char t[8];
         snprintf(t, sizeof(t), "%d", f->hp);
         float r = f->hpmax ? (float)f->hp / f->hpmax : 0;
         uint8_t col = down ? P_GREY : r < 0.25f ? P_HP_LOW : P_TEXT;
-        draw_text(B, t, x - text_width(t, 1) / 2, STRIP_Y + 21, col, 1);
-        draw_bar(B, x - 13, STRIP_Y + 30, 26, 2, r, r < 0.25f ? P_HP_LOW : P_HP, P_PANEL_HI);
-        draw_bar(B, x - 13, STRIP_Y + 33, 26, 2, f->gauge, f->gauge >= 1 ? P_ATB_FULL : P_ATB, P_PANEL_HI);
+        int tx = x - text_width(t, 1) / 2;
+        draw_text(B, t, tx + 1, STRIP_Y + 23, P_INK, 1);
+        draw_text(B, t, tx, STRIP_Y + 22, col, 1);
+        draw_bar(B, x - 13, STRIP_Y + 31, 26, 2, r, r < 0.25f ? P_HP_LOW : P_HP, P_WIN_BOT);
+        draw_bar(B, x - 13, STRIP_Y + 34, 26, 2, f->gauge, f->gauge >= 1 ? P_ATB_FULL : P_ATB, P_WIN_BOT);
         snprintf(t, sizeof(t), "%d", W.hero[h].mp);
-        draw_text(B, t, x - text_width(t, 1) / 2, STRIP_Y + 37, P_MP, 1);
+        tx = x - text_width(t, 1) / 2;
+        draw_text(B, t, tx + 1, STRIP_Y + 39, P_INK, 1);
+        draw_text(B, t, tx, STRIP_Y + 38, P_ICE_HI, 1);
     }
 }
 
@@ -1156,23 +1282,26 @@ static void draw_commands(const band_t *B)
     int h = S.f[S.chooser].id;
     char t[24];
     if (S.stage == CH_CMD) {
-        if (B->y1 <= CMD_Y0 - 12 || B->y0 >= CMD_Y0 + 2 * CMD_DY + 1) return;
-        /* tabs with whose turn it is and their MP, then the panel */
-        int nw = text_width(CLASSES[h].name, 1) + 8;
+        if (B->y1 <= CMD_Y0 - 12 || B->y0 >= CMD_Y0 + 2 * CMD_DY + 2) return;
+        /* Classic Final Fantasy beveled royal-blue tabs & command window */
+        int nw = text_width(CLASSES[h].name, 1) + 10;
         snprintf(t, sizeof(t), "MP %d", W.hero[h].mp);
-        int mw = text_width(t, 1) + 8, right = CMD_X0 + 3 * CMD_BW + 7;
-        draw_box(B, CMD_X0 + 4, CMD_Y0 - 12, nw, 12, P_PANEL, P_PANEL_EDGE);
-        draw_box(B, right - 4 - mw, CMD_Y0 - 12, mw, 12, P_PANEL, P_PANEL_EDGE);
-        draw_box(B, CMD_X0 - 3, CMD_Y0 - 3, 3 * CMD_BW + 10, 2 * CMD_DY + 4, P_PANEL, P_PANEL_EDGE);
-        draw_text(B, CLASSES[h].name, CMD_X0 + 8, CMD_Y0 - 9, P_GOLD, 1);
-        draw_text(B, t, right - mw, CMD_Y0 - 9, P_MP, 1);
+        int mw = text_width(t, 1) + 10, right = CMD_X0 + 3 * CMD_BW + 7;
+        draw_ff_window(B, CMD_X0 + 3, CMD_Y0 - 12, nw, 12, P_GOLD);
+        draw_ff_window(B, right - 3 - mw, CMD_Y0 - 12, mw, 12, 0);
+        draw_ff_window(B, CMD_X0 - 3, CMD_Y0 - 3, 3 * CMD_BW + 10, 2 * CMD_DY + 4, 0);
+        draw_text(B, CLASSES[h].name, CMD_X0 + 8, CMD_Y0 - 9, P_GOLD_HI, 1);
+        draw_text(B, t, right - mw + 2, CMD_Y0 - 9, P_ICE_HI, 1);
         static const char *const CMDS[6] = {"FIGHT", "MAGIC", "ITEM", "GUARD", "RUN", "AUTO"};
         for (int c = 0; c < 6; c++) {
             const char *name = c == C_MAGIC && h == HERO_BRAM ? "SKILL" : CMDS[c];
             bool off = (c == C_MAGIC && !has_spells(h)) || (c == C_ITEM && !any_items()) || (c == C_RUN && S.boss);
             int x = CMD_X0 + (c % 3) * (CMD_BW + 2), y = CMD_Y0 + (c / 3) * CMD_DY;
-            draw_box(B, x, y, CMD_BW, CMD_BH, P_PANEL_HI, c == C_FIGHT ? P_SEL : P_PANEL_HI);
-            draw_text(B, name, x + CMD_BW / 2 - text_width(name, 1) / 2, y + 4, off ? P_TEXT_DIM : P_TEXT, 1);
+            draw_ff_window(B, x, y, CMD_BW, CMD_BH, c == C_FIGHT ? P_SEL : 0);
+            int tx = x + CMD_BW / 2 - text_width(name, 1) / 2;
+            if (c == C_FIGHT) draw_ff_cursor(B, x - 3, y + 4);
+            draw_text(B, name, tx + 1, y + 5, P_INK, 1);
+            draw_text(B, name, tx, y + 4, off ? P_TEXT_DIM : P_TEXT, 1);
         }
         return;
     }
@@ -1180,10 +1309,10 @@ static void draw_commands(const band_t *B)
         uint8_t spx[8];
         int cells = S.stage == CH_SPELL ? gfx_mini(known_spells(h, spx) + 1, 8) : IT_COUNT + 1;
         int rows = (cells + 1) / 2;
-        if (B->y1 <= GRID_Y0 - 14 || B->y0 >= GRID_Y0 + rows * GRID_DY) return;
-        draw_box(B, GRID_X0 - 4, GRID_Y0 - 14, 2 * GRID_BW + 10, rows * GRID_DY + 13, P_PANEL, P_PANEL_EDGE);
+        if (B->y1 <= GRID_Y0 - 14 || B->y0 >= GRID_Y0 + rows * GRID_DY + 2) return;
+        draw_ff_window(B, GRID_X0 - 4, GRID_Y0 - 14, 2 * GRID_BW + 10, rows * GRID_DY + 13, 0);
         snprintf(t, sizeof(t), "%s  MP %d", CLASSES[h].name, W.hero[h].mp);
-        draw_text(B, t, LC - text_width(t, 1) / 2, GRID_Y0 - 11, P_GOLD, 1);
+        draw_text(B, t, LC - text_width(t, 1) / 2, GRID_Y0 - 11, P_GOLD_HI, 1);
         if (S.stage == CH_SPELL) {
             uint8_t sp[8];
             int n = known_spells(h, sp);
@@ -1192,7 +1321,8 @@ static void draw_commands(const band_t *B)
                 snprintf(t, sizeof(t), "%d MP", SPELLS[sp[i]].mp);
                 draw_grid(B, i, SPELLS[sp[i]].name, ok ? P_TEXT : P_TEXT_DIM, false);
                 int x = GRID_X0 + (i & 1) * (GRID_BW + 2), y = GRID_Y0 + (i / 2) * GRID_DY;
-                draw_text(B, t, x + GRID_BW / 2 - text_width(t, 1) / 2, y + 11, ok ? P_MP : P_TEXT_DIM, 1);
+                draw_text(B, t, x + GRID_BW / 2 - text_width(t, 1) / 2 + 1, y + 12, P_INK, 1);
+                draw_text(B, t, x + GRID_BW / 2 - text_width(t, 1) / 2, y + 11, ok ? P_ICE_HI : P_TEXT_DIM, 1);
             }
             if (n < 8) draw_grid(B, n, "BACK", P_SEL, false);
         } else {

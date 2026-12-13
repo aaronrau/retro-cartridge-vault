@@ -34,6 +34,10 @@ esp_err_t cartlib_init(const char *game_id);
 /* Return from any running game back to the permanent Retro Cartridge Library (factory partition). */
 void cartlib_return_to_library(void);
 
+/* Set next boot to Retro Cartridge Library (factory) and power off the watch.
+ * Pressing PWR while off turns the watch back on straight into the Library! */
+void cartlib_power_off(void);
+
 /* Launch the currently installed game cartridge (ota_0 / ota_1) and reboot into it. */
 esp_err_t cartlib_launch_installed(void);
 

@@ -48,26 +48,45 @@ async function uploadBin(binPath, meta) {
 }
 
 const cat = JSON.parse(await fs.readFile(path.join(REPO_ROOT, "library", "catalog.json"), "utf8"));
+const argv = process.argv.slice(2);
+const selected = new Set();
+let skipLib = false;
+let libraryOnly = false;
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === "--game" && argv[i + 1]) selected.add(argv[++i]);
+  else if (argv[i] === "--no-library") skipLib = true;
+  else if (argv[i] === "--library-only") libraryOnly = true;
+}
 
-for (const g of cat.games) {
-  const binPath = path.join(REPO_ROOT, "library", "dist", g.id, "latest.bin");
-  await uploadBin(binPath, {
-    kind: "game",
-    id: g.id,
-    name: g.name,
-    genre: g.genre,
-    players: g.players,
-    tagline: g.tagline,
-    version: g.version,
-    deviceNote: (g.device_notes && g.device_notes[0]) || "",
-    webNote: (g.whats_new && g.whats_new[0]) || "",
+if (!libraryOnly) {
+  for (const g of cat.games) {
+    if (selected.size > 0 && !selected.has(g.id)) continue;
+    const binPath = path.join(REPO_ROOT, "library", "dist", g.id, "latest.bin");
+    await uploadBin(binPath, {
+      kind: "game",
+      id: g.id,
+      name: g.name,
+      genre: g.genre,
+      players: g.players,
+      tagline: g.tagline,
+      shell: g.shell,
+      icon: g.icon,
+      version: g.version,
+      deviceNote: (g.device_notes && g.device_notes[0]) || "",
+      webNote: (g.whats_new && g.whats_new[0]) || "",
+      deviceNotes: g.device_notes,
+      whatsNew: g.whats_new,
+    });
+  }
+}
+
+if (!skipLib) {
+  const libBin = path.join(REPO_ROOT, "games", "library", "build", "library.bin");
+  await uploadBin(libBin, {
+    kind: "library",
+    version: cat.library_version || "1.0.0",
   });
 }
 
-const libBin = path.join(REPO_ROOT, "games", "library", "build", "library.bin");
-await uploadBin(libBin, {
-  kind: "library",
-  version: cat.library_version || "1.0.0",
-});
-
-console.log(`\nSeeded ${cat.games.length} cartridges + Library OS onto ${VAULT_URL}!`);
+const gCount = libraryOnly ? 0 : (selected.size ? selected.size : cat.games.length);
+console.log(`\nUploaded ${gCount} cartridge(s)${skipLib ? "" : " + Library OS"} to ${VAULT_URL} via Upload Studio API!`);

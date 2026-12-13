@@ -1119,8 +1119,8 @@ static void handle(const game_ev_t *e)
         if (W.mode != MODE_TITLE) game_save();
         mp_stop();
         plat_hush();
-        plat_open_library();
         go_dark();
+        plat_power_off();
         break;
     case EV_SET:
         switch (e->a) {

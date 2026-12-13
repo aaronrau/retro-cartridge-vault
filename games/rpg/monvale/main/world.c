@@ -44,11 +44,12 @@ void world_init(void)
             uint32_t h = mhash(x, y);
             uint8_t t = WT_GRASS;
             if (z == Z_CAMP) {
-                t = WT_PLAZA;
+                /* Lush sunny flowering forest glade around the cozy central Camp clearing! */
+                t = WT_GRASS;
             } else if (z == Z_MEADOW) {
                 t = WT_GRASS;
-                if ((h & 31) < 9) t = WT_TALL;
-                else if ((h & 63) == 15) t = WT_TREE;
+                if ((h & 31) < 10) t = WT_TALL;
+                else if ((h & 31) == 15) t = WT_TREE;
             } else if (z == Z_EMBER) {
                 t = WT_ASH;
                 if ((h & 31) < 9) t = WT_EMBERGRASS;
@@ -77,12 +78,15 @@ void world_init(void)
     for (int y = 12; y <= 24; y++) { world_tiles[y][12] = WT_ROAD; world_tiles[y][36] = WT_ROAD; }
     for (int y = 24; y <= 36; y++) { world_tiles[y][12] = WT_ROAD; world_tiles[y][36] = WT_ROAD; }
 
-    /* Sanctuary Camp plaza: Healing Shrine (24,22) + Explore Signpost (25,22) */
-    for (int y = 21; y <= 27; y++)
-        for (int x = 21; x <= 27; x++)
+    /* Cozy Sunny Forest Clearing Camp: compact stepping-stone patio surrounded by lush green lawn & flower lamps! */
+    for (int y = 22; y <= 26; y++)
+        for (int x = 22; x <= 26; x++)
             world_tiles[y][x] = WT_PLAZA;
-    world_tiles[21][21] = WT_TREE; world_tiles[21][27] = WT_TREE;
-    world_tiles[27][21] = WT_TREE; world_tiles[27][27] = WT_TREE;
+    /* Cozy corner shade trees framing the sunny glade (leaving all roads & paths completely open!) */
+    world_tiles[20][20] = WT_TREE; world_tiles[20][28] = WT_TREE;
+    world_tiles[28][20] = WT_TREE; world_tiles[28][28] = WT_TREE;
+    world_tiles[21][21] = WT_LANTERN; world_tiles[21][27] = WT_LANTERN;
+    world_tiles[27][21] = WT_LANTERN; world_tiles[27][27] = WT_LANTERN;
     world_tiles[22][24] = WT_SHRINE;
     world_tiles[22][26] = WT_SIGN;   /* Wooden sign: "GO EXPLORE! CATCH ALL 64!" */
 
@@ -93,19 +97,27 @@ void world_init(void)
                 world_tiles[ny + dy][nx + dx] = WT_PLAZA;
     }
 
-    /* Lush wild-grass habitats right outside all 4 exits of Sanctuary Camp! */
+    /* Lush wild-grass habitats right outside all 4 exits of Camp Glade (preserving trees & flower lamps!) */
     for (int y = 18; y <= 21; y++)
-        for (int x = 18; x <= 21; x++)
-            if (world_tiles[y][x] != WT_ROAD && world_tiles[y][x] != WT_PLAZA) world_tiles[y][x] = WT_TALL;
+        for (int x = 18; x <= 21; x++) {
+            uint8_t cur = world_tiles[y][x];
+            if (cur != WT_ROAD && cur != WT_PLAZA && cur != WT_TREE && cur != WT_LANTERN) world_tiles[y][x] = WT_TALL;
+        }
     for (int y = 18; y <= 21; y++)
-        for (int x = 27; x <= 30; x++)
-            if (world_tiles[y][x] != WT_ROAD && world_tiles[y][x] != WT_PLAZA) world_tiles[y][x] = WT_EMBERGRASS;
+        for (int x = 27; x <= 30; x++) {
+            uint8_t cur = world_tiles[y][x];
+            if (cur != WT_ROAD && cur != WT_PLAZA && cur != WT_TREE && cur != WT_LANTERN) world_tiles[y][x] = WT_EMBERGRASS;
+        }
     for (int y = 27; y <= 30; y++)
-        for (int x = 18; x <= 21; x++)
-            if (world_tiles[y][x] != WT_ROAD && world_tiles[y][x] != WT_PLAZA) world_tiles[y][x] = WT_TIDEGRASS;
+        for (int x = 18; x <= 21; x++) {
+            uint8_t cur = world_tiles[y][x];
+            if (cur != WT_ROAD && cur != WT_PLAZA && cur != WT_TREE && cur != WT_LANTERN) world_tiles[y][x] = WT_TIDEGRASS;
+        }
     for (int y = 27; y <= 30; y++)
-        for (int x = 27; x <= 30; x++)
-            if (world_tiles[y][x] != WT_ROAD && world_tiles[y][x] != WT_PLAZA) world_tiles[y][x] = WT_STARGRASS;
+        for (int x = 27; x <= 30; x++) {
+            uint8_t cur = world_tiles[y][x];
+            if (cur != WT_ROAD && cur != WT_PLAZA && cur != WT_TREE && cur != WT_LANTERN) world_tiles[y][x] = WT_STARGRASS;
+        }
     for (int i = 19; i <= 20; i++) {
         world_tiles[23][i] = WT_TALL;          world_tiles[25][i] = WT_TIDEGRASS;
         world_tiles[23][48 - i] = WT_EMBERGRASS; world_tiles[25][48 - i] = WT_STARGRASS;
@@ -124,7 +136,7 @@ bool world_walkable(int tx, int ty)
 {
     uint8_t t = world_tile(tx, ty);
     return t != WT_WATER && t != WT_LAVA && t != WT_TREE && t != WT_ROCK &&
-           t != WT_SHRINE && t != WT_SIGN;
+           t != WT_SHRINE && t != WT_SIGN && t != WT_LANTERN;
 }
 
 bool world_is_wild(uint8_t t)

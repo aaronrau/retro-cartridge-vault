@@ -76,6 +76,8 @@ export default async function handler(req, res) {
         version,
         deviceNote: meta.deviceNote || "",
         webNote: meta.webNote || "",
+        deviceNotes: Array.isArray(meta.deviceNotes) ? meta.deviceNotes : undefined,
+        whatsNew: Array.isArray(meta.whatsNew) ? meta.whatsNew : undefined,
         shell: meta.shell !== undefined ? Number(meta.shell) : undefined,
         icon: meta.icon !== undefined ? Number(meta.icon) : undefined,
         size: buf.length,

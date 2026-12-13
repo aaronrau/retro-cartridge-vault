@@ -1,6 +1,6 @@
 # AGENTS.md — ESP32-S3 Retro Cartridge Vault Repository Guidelines
 
-This repository holds the **Retro Cartridge Wi-Fi Game Library OS** (`games/library/`), the shared cartridge runtime (`games/common/components/cartlib/`), the local Wi-Fi server & Web UI (`library/`), the Vercel Cloud Vault (`vercel-vault/`), and all 5 ESP32-S3 games (**Monster Vale**, **Mini GP**, **Ring Road**, **Lamplight**, **Chomp**) targeting the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (`466×466` round AMOLED rendered at `155×155` 3× scaled).
+This repository holds the **Retro Cartridge Wi-Fi Game Library OS** (`games/library/`), the shared cartridge runtime (`games/common/components/cartlib/`), the local Wi-Fi server & Web UI (`library/`), the Vercel Cloud Vault (`vercel-vault/`), and all 6 ESP32-S3 games (**Monster Vale**, **Mini GP**, **Ring Road**, **Lamplight**, **Chomp**, **GigaWatt**) targeting the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (`466×466` round AMOLED rendered at `155×155` 3× scaled).
 
 ---
 
@@ -16,7 +16,7 @@ Stale checksums in `library/catalog.json` or mismatched files in `library/dist/<
   ```bash
   python3 library/build_library.py --game <id> --no-library
   ```
-  (Valid IDs: `monvale`, `minigp`, `ringroad`, `lamplight`, `chomp`.)
+  (Valid IDs: `monvale`, `minigp`, `ringroad`, `lamplight`, `chomp`, `gigawatt`.)
 
 - **After publishing a new user-facing game update:**
   ```bash
@@ -45,7 +45,7 @@ Stale checksums in `library/catalog.json` or mismatched files in `library/dist/<
 
 ## 2. Unified Partition Table & Shared `cartlib` Rules
 
-All 5 games and the Library OS MUST share the exact same **16 MB** partition layout (`games/common/partitions.csv`) and link against `games/common/components/cartlib/`:
+All 6 games and the Library OS MUST share the exact same **16 MB** partition layout (`games/common/partitions.csv`) and link against `games/common/components/cartlib/`:
 
 | Partition | Offset | Size | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -55,10 +55,10 @@ All 5 games and the Library OS MUST share the exact same **16 MB** partition lay
 | `pet` | `0x3C0000` | 64 KB | Chomp persistent save (`PET1`) |
 | `factory` | `0x3D0000` | 1.5 MB | Permanent Retro Cartridge Library OS |
 | `ota_0` / `ota_1` | `0x550000` / `0x6D0000` | 1.5 MB × 2 | Atomic rollback-safe game cartridge slots |
-| `mon` / `kart` / `lamp` / `city` | `0xFC0000`–`0xFF0000` | 64 KB × 4 | Persistent saves (`MON1`, `KRT1`, `LMP1`, `CTY1`) |
+| `giga` / `mon` / `kart` / `lamp` / `city` | `0xFB0000`–`0xFF0000` | 64 KB × 5 | Persistent saves (`GIG1` + NVS fallback, `MON1`, `KRT1`, `LMP1`, `CTY1`) |
 
 - **Never shrink or relocate** any save partition or `model`.
-- Every game must call `cartlib_init()` at startup and `cartlib_return_to_library()` on **Hold `PWR` (1.5 s)** (only saving when past the title/starter screen so empty saves are never created).
+- Every game must call `cartlib_init()` at startup, `cartlib_power_off()` on **Hold `PWR` (1.5 s)** (saving only when past the title/starter screen, setting next boot to `factory`, and powering off so the next `PWR` press turns on straight into the Library), and `cartlib_return_to_library()` on `MENU -> LIBRARY` / `BOOT+PWR`.
 
 ---
 
@@ -70,6 +70,7 @@ All 5 games and the Library OS MUST share the exact same **16 MB** partition lay
   ```bash
   make -C games/library/host test
   make -C games/rpg/monvale/host test
+  make -C games/platformer/gigawatt/host test
   (cd games/racing/minigp/host && make && ./mg-sim scen/01_courses_and_karts.txt)
   (cd games/open-world/ringroad/host && make && ./rr-sim scen/00_screens.txt)
   (cd games/rpg/lamplight/host && make && ./lamp-sim scen/00_screens.txt)

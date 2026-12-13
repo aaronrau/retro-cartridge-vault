@@ -47,3 +47,4 @@ int plat_mp_rssi(void) { return ble_mp_rssi(); }
 bool plat_mp_send(const void *data, size_t len) { return ble_mp_send(data, len); }
 size_t plat_mp_recv(void *buf, size_t max_len) { return ble_mp_recv(buf, max_len); }
 void plat_open_library(void) { cartlib_return_to_library(); }
+void plat_power_off(void) { cartlib_power_off(); }

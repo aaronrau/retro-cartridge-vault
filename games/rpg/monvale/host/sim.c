@@ -90,6 +90,67 @@ static void write_sheet(const char *file, int cols)
     putchar('\n');
 }
 
+static void write_single(const char *file)
+{
+    uint8_t idx[LW * LH];
+    render_to(idx);
+    int sc = 2, W_px = LW * sc, H_px = LH * sc;
+    uint8_t *rgb = calloc((size_t)W_px * H_px * 3, 1);
+    for (int y = 0; y < LH; y++) {
+        for (int x = 0; x < LW; x++) {
+            uint16_t c565 = gfx_palette[idx[y * LW + x]];
+            uint8_t r = (uint8_t)((c565 >> 11) * 255 / 31);
+            uint8_t g = (uint8_t)(((c565 >> 5) & 63) * 255 / 63);
+            uint8_t b = (uint8_t)((c565 & 31) * 255 / 31);
+            for (int dy = 0; dy < sc; dy++)
+                for (int dx = 0; dx < sc; dx++) {
+                    uint8_t *o = rgb + ((y * sc + dy) * W_px + (x * sc + dx)) * 3;
+                    o[0] = r; o[1] = g; o[2] = b;
+                }
+        }
+    }
+    char path[160];
+    snprintf(path, sizeof(path), "out/%s", file);
+    png_write(path, rgb, W_px, H_px);
+    free(rgb);
+    printf("single %s (%dx%d)\n", path, W_px, H_px);
+}
+
+static void write_gallery(const char *file)
+{
+    /* Showcase all 16 handcrafted 32x32 monster archetypes at 3x scale in a crisp 4x4 grid */
+    static const uint8_t SP[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 13, 34 };
+    int cols = 4, rows = 4, sc = 3, pad = 10;
+    int cell = MON_SPR_SZ * sc + pad;
+    int W_px = cols * cell + pad, H_px = rows * cell + pad;
+    uint8_t *rgb = calloc((size_t)W_px * H_px * 3, 1);
+    for (int i = 0; i < W_px * H_px; i++) { rgb[i*3]=20; rgb[i*3+1]=24; rgb[i*3+2]=42; }
+    for (int k = 0; k < 16; k++) {
+        const uint8_t *spr = mons_sprite(SP[k]);
+        int ox = pad + (k % cols) * cell, oy = pad + (k / cols) * cell;
+        for (int y = 0; y < MON_SPR_SZ; y++) {
+            for (int x = 0; x < MON_SPR_SZ; x++) {
+                uint8_t c = spr[y * MON_SPR_SZ + x];
+                if (!c) continue;
+                uint16_t c565 = gfx_palette[c];
+                uint8_t r = (uint8_t)((c565 >> 11) * 255 / 31);
+                uint8_t g = (uint8_t)(((c565 >> 5) & 63) * 255 / 63);
+                uint8_t b = (uint8_t)((c565 & 31) * 255 / 31);
+                for (int dy = 0; dy < sc; dy++)
+                    for (int dx = 0; dx < sc; dx++) {
+                        uint8_t *o = rgb + ((oy + y*sc + dy) * W_px + (ox + x*sc + dx)) * 3;
+                        o[0] = r; o[1] = g; o[2] = b;
+                    }
+            }
+        }
+    }
+    char path[160];
+    snprintf(path, sizeof(path), "out/%s", file);
+    png_write(path, rgb, W_px, H_px);
+    free(rgb);
+    printf("gallery %s (16 archetypes, %dx%d)\n", path, W_px, H_px);
+}
+
 static void tap_at(float x, float y)
 {
     game_ev_t e = {.type = EV_TOUCH_DOWN, .x = x, .y = y};
@@ -317,6 +378,12 @@ int main(int argc, char **argv)
             check_expect(a, b, d[0], lineno);
         } else if (!strcmp(cmd, "snap")) {
             sscanf(p, "%*s %63s", a); snap(a);
+        } else if (!strcmp(cmd, "gallery")) {
+            sscanf(p, "%*s %63s", a);
+            write_gallery(a);
+        } else if (!strcmp(cmd, "single")) {
+            sscanf(p, "%*s %63s", a);
+            write_single(a);
         } else if (!strcmp(cmd, "sheet")) {
             int cols = 4;
             sscanf(p, "%*s %63s %d", a, &cols);

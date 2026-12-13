@@ -1,0 +1,66 @@
+# Crypt Rush 2P BLE Co-Op Scenario: Knight (Tank) + Cleric (Healer) exploring & sharing Treasure Chests!
+
+dual
+
+# Board 0 opens 2P BLE Co-Op lobby & starts Auto-Pair as KNIGHT
+board 0
+tap 50 102
+expect mode=MP
+shot
+mp 3
+
+# Board 1 selects CLERIC (class 3) & starts Auto-Pair
+board 1
+tap 77 80
+tap 25 56
+mp 3
+wait 0.4
+
+# Verify both boards linked over BLE!
+board 0
+expect mp=1
+board 1
+expect mp=1
+
+# Host (Board 0) enters Floor 1 -> Client (Board 1) joins automatically!
+board 0
+start 0 0
+wait 1.8
+expect mode=PLAY
+expect cls=KNIGHT
+
+board 1
+expect mode=PLAY
+expect cls=CLERIC
+status
+
+# Board 0 moves toward chest + pops AEGIS SLAM (shields Board 1 too!)
+board 0
+dir 1 -1
+wait 0.65
+dir 0 0
+skill
+wait 0.25
+shot
+
+# Board 1 sees Knight partner + receives shared chest loot + casts SANCTUARY Heal!
+board 1
+dir 0 -1
+wait 0.4
+skill
+wait 0.2
+status
+expect chests=1
+shot
+
+# Both boards warp to Bone Warden Boss Sanctum for 2P Co-Op Boss Battle!
+board 0
+warp_boss
+wait 0.3
+shot
+board 1
+warp_boss
+wait 0.3
+shot
+
+sheet out/02_coop_mp.png

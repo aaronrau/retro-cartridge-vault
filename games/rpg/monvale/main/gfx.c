@@ -1,47 +1,106 @@
-// Monster Vale palette and 8-bit band drawing primitives (see gfx.h).
+// Monster Vale 3-bank HD-2D JRPG lighting palette and 8-bit band drawing primitives (see gfx.h).
 #include "gfx.h"
 
 #include <math.h>
 #include <string.h>
 #include "pixfont.h"
 
-#define RGB(r, g, b) (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
+#define RGB565(r, g, b) (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
 
-const uint16_t gfx_palette[P_COUNT] = {
-    [P_BG] = RGB(0, 0, 0),
-    /* biomes */
-    [P_GRASS] = RGB(66, 158, 68),     [P_GRASS_DK] = RGB(44, 122, 48),   [P_GRASS_HI] = RGB(114, 200, 92),
-    [P_TALL] = RGB(36, 108, 44),      [P_TALL_HI] = RGB(84, 178, 72),
-    [P_ROAD] = RGB(194, 162, 114),    [P_ROAD_DK] = RGB(156, 124, 82),
-    [P_PLAZA] = RGB(168, 170, 184),   [P_PLAZA_DK] = RGB(126, 130, 146),
-    [P_WATER] = RGB(34, 108, 206),    [P_WATER_HI] = RGB(104, 186, 250), [P_WATER_DK] = RGB(20, 66, 146),
-    [P_SAND] = RGB(234, 206, 134),    [P_SAND_DK] = RGB(198, 166, 98),
-    [P_ASH] = RGB(84, 72, 76),        [P_ASH_DK] = RGB(58, 48, 54),
-    [P_LAVA] = RGB(238, 92, 24),      [P_LAVA_HI] = RGB(255, 212, 68),
-    [P_STAR_G] = RGB(62, 46, 104),    [P_STAR_DK] = RGB(42, 30, 76),     [P_STAR_HI] = RGB(134, 96, 206),
-    [P_TREE] = RGB(34, 118, 52),      [P_TREE_DK] = RGB(20, 76, 36),     [P_TREE_HI] = RGB(86, 174, 84),
-    [P_ROCK] = RGB(118, 106, 102),    [P_ROCK_DK] = RGB(76, 66, 66),     [P_ROCK_HI] = RGB(164, 152, 144),
-    [P_WOOD] = RGB(136, 86, 48),      [P_WOOD_DK] = RGB(88, 52, 28),
-    [P_SHRINE] = RGB(248, 208, 74),   [P_SHRINE_HI] = RGB(255, 246, 184),
-    [P_SHADOW] = RGB(20, 22, 32),
-    /* 6 elements */
-    [P_FIRE] = RGB(244, 76, 36),      [P_FIRE_HI] = RGB(255, 198, 64),   [P_FIRE_DK] = RGB(154, 34, 18),
-    [P_AQUA] = RGB(48, 162, 246),     [P_AQUA_HI] = RGB(154, 232, 255),  [P_AQUA_DK] = RGB(24, 92, 172),
-    [P_LEAF] = RGB(68, 204, 88),      [P_LEAF_HI] = RGB(166, 246, 126),  [P_LEAF_DK] = RGB(30, 124, 48),
-    [P_BOLT] = RGB(252, 216, 40),     [P_BOLT_HI] = RGB(255, 250, 168),  [P_BOLT_DK] = RGB(176, 128, 14),
-    [P_STONE] = RGB(176, 134, 92),    [P_STONE_HI] = RGB(226, 192, 146), [P_STONE_DK] = RGB(112, 78, 48),
-    [P_SHAD] = RGB(162, 82, 236),     [P_SHAD_HI] = RGB(224, 158, 255),  [P_SHAD_DK] = RGB(88, 36, 146),
-    /* characters */
-    [P_INK] = RGB(14, 16, 24),        [P_WHITE] = RGB(255, 255, 255),    [P_CREAM] = RGB(248, 236, 208),
-    [P_SKIN] = RGB(246, 204, 166),    [P_RED] = RGB(238, 62, 62),        [P_BLUE] = RGB(58, 118, 242),
-    [P_TEAL] = RGB(40, 188, 192),     [P_TEAL_HI] = RGB(104, 246, 244),
-    /* UI */
-    [P_GREY] = RGB(154, 160, 176),    [P_DGREY] = RGB(74, 80, 98),       [P_NIGHT] = RGB(18, 22, 42),
-    [P_PANEL] = RGB(22, 28, 56),      [P_PANEL_HI] = RGB(48, 62, 122),   [P_PANEL_EDGE] = RGB(128, 150, 224),
-    [P_GOLD] = RGB(255, 210, 48),     [P_GOLD_DK] = RGB(154, 102, 14),
-    [P_HP] = RGB(72, 236, 112),       [P_HP_MID] = RGB(252, 206, 44),    [P_HP_LOW] = RGB(252, 68, 64),
-    [P_XP] = RGB(96, 196, 255),       [P_CRYSTAL] = RGB(244, 112, 246),
+typedef struct { uint8_t r, g, b; } rgb8_t;
+
+/* Vibrant, sunny, lively Pokemon-inspired forest wilderness adventure palette! */
+static const rgb8_t BASE_RGB[P_COUNT] = {
+    [P_BG]         = {  0,   0,   0},
+    /* biomes & sunny forest wilderness tiles */
+    [P_GRASS]      = {102, 208,  86},
+    [P_GRASS_DK]   = { 62, 162,  66},
+    [P_GRASS_HI]   = {164, 240, 112},
+    [P_TALL]       = { 48, 164,  60},
+    [P_TALL_HI]    = {138, 236,  96},
+    [P_ROAD]       = {234, 200, 134},
+    [P_ROAD_DK]    = {194, 152,  92},
+    [P_PLAZA]      = {228, 218, 182},
+    [P_PLAZA_DK]   = {178, 166, 132},
+    [P_WATER]      = { 54, 166, 246},
+    [P_WATER_HI]   = {168, 236, 255},
+    [P_WATER_DK]   = { 34, 118, 208},
+    [P_SAND]       = {248, 224, 148},
+    [P_SAND_DK]    = {212, 178, 102},
+    [P_ASH]        = {186, 122,  82},
+    [P_ASH_DK]     = {138,  82,  54},
+    [P_LAVA]       = {248, 102,  32},
+    [P_LAVA_HI]    = {255, 228,  84},
+    [P_STAR_G]     = {124, 104, 206},
+    [P_STAR_DK]    = { 86,  68, 162},
+    [P_STAR_HI]    = {188, 156, 252},
+    [P_TREE]       = { 50, 166,  72},
+    [P_TREE_DK]    = { 28, 108,  48},
+    [P_TREE_HI]    = {134, 228,  98},
+    [P_ROCK]       = {162, 146, 132},
+    [P_ROCK_DK]    = {106,  92,  84},
+    [P_ROCK_HI]    = {214, 202, 184},
+    [P_WOOD]       = {176, 114,  58},
+    [P_WOOD_DK]    = {118,  70,  34},
+    [P_SHRINE]     = {252, 214,  76},
+    [P_SHRINE_HI]  = {255, 252, 210},
+    [P_SHADOW]     = { 44,  92,  58},
+    /* 6 elements (bright & cheerful) */
+    [P_FIRE]       = {248,  84,  42},
+    [P_FIRE_HI]    = {255, 212,  76},
+    [P_FIRE_DK]    = {166,  42,  24},
+    [P_AQUA]       = { 52, 172, 252},
+    [P_AQUA_HI]    = {168, 240, 255},
+    [P_AQUA_DK]    = { 26, 104, 186},
+    [P_LEAF]       = { 72, 212,  92},
+    [P_LEAF_HI]    = {178, 252, 134},
+    [P_LEAF_DK]    = { 32, 134,  54},
+    [P_BOLT]       = {255, 222,  48},
+    [P_BOLT_HI]    = {255, 252, 182},
+    [P_BOLT_DK]    = {186, 136,  18},
+    [P_STONE]      = {194, 150, 102},
+    [P_STONE_HI]   = {240, 210, 162},
+    [P_STONE_DK]   = {128,  90,  54},
+    [P_SHAD]       = {174,  96, 244},
+    [P_SHAD_HI]    = {234, 178, 255},
+    [P_SHAD_DK]    = { 98,  46, 162},
+    /* characters & adventure pixel sprites */
+    [P_INK]        = { 22,  26,  34},
+    [P_WHITE]      = {255, 255, 255},
+    [P_CREAM]      = {254, 248, 224},
+    [P_SKIN]       = {252, 208, 168},
+    [P_SKIN_DK]    = {214, 154, 114},
+    [P_HAIR]       = {132,  74,  40},
+    [P_HAIR_HI]    = {196, 126,  72},
+    [P_RED]        = {242,  66,  68},
+    [P_RED_DK]     = {162,  32,  42},
+    [P_BLUE]       = { 58, 132, 242},
+    [P_BLUE_DK]    = { 32,  76, 164},
+    [P_TEAL]       = { 40, 198, 194},
+    [P_TEAL_HI]    = {122, 252, 246},
+    /* bright daytime adventure sky & cozy forest camp architecture */
+    [P_SKY_TOP]    = { 68, 172, 250},
+    [P_SKY_MID]    = {136, 214, 255},
+    [P_SKY_WARM]   = {254, 242, 194},
+    [P_ROOF]       = {224,  76,  64},
+    [P_ROOF_DK]    = {154,  44,  40},
+    /* lively forest-emerald adventure UI & HUD */
+    [P_GREY]       = {172, 182, 194},
+    [P_DGREY]      = { 88, 102, 114},
+    [P_NIGHT]      = { 24,  62,  56},
+    [P_PANEL]      = { 34,  92,  80},
+    [P_PANEL_HI]   = { 54, 138, 112},
+    [P_PANEL_EDGE] = {246, 232, 168},
+    [P_GOLD]       = {255, 218,  56},
+    [P_GOLD_DK]    = {176, 120,  22},
+    [P_HP]         = { 76, 240, 114},
+    [P_HP_MID]     = {255, 210,  46},
+    [P_HP_LOW]     = {252,  76,  68},
+    [P_XP]         = { 86, 202, 255},
+    [P_CRYSTAL]    = {250, 114, 216},
 };
+
+uint16_t gfx_palette[256];
 
 uint8_t gfx_xa[LH], gfx_xb[LH];
 static uint8_t s_ring_xa[LH], s_ring_xb[LH];
@@ -51,8 +110,33 @@ static bool s_clip = true;
 static uint8_t s_ring_x[RING_MAX], s_ring_seg[RING_MAX];
 static uint16_t s_ring_row[LH + 1];
 
+static uint8_t clamp_u8(int v) { return v < 0 ? 0 : (v > 255 ? 255 : (uint8_t)v); }
+
+static void build_hd2d_palettes(void)
+{
+    memset(gfx_palette, 0, sizeof(gfx_palette));
+    for (int i = 0; i < P_COUNT; i++) {
+        int r = BASE_RGB[i].r, g = BASE_RGB[i].g, b = BASE_RGB[i].b;
+        /* Bank 0: Base rich fantasy colors */
+        gfx_palette[i] = RGB565(r, g, b);
+
+        /* Bank 1: Gentle sunlit forest canopy shade (light & fresh, never dark/muddy!) */
+        int sr = clamp_u8((r * 76) / 100 + 8);
+        int sg = clamp_u8((g * 82) / 100 + 12);
+        int sb = clamp_u8((b * 84) / 100 + 12);
+        gfx_palette[i + P_SHADE_OFF] = (i == P_BG) ? 0 : RGB565(sr, sg, sb);
+
+        /* Bank 2: Bright Sun-Dappled Meadow Gold & Sparkling Daylight Highlights */
+        int wr = clamp_u8((r * 78 + 255 * 22) / 100 + 16);
+        int wg = clamp_u8((g * 80 + 244 * 20) / 100 + 14);
+        int wb = clamp_u8((b * 82 + 168 * 18) / 100 + 6);
+        gfx_palette[i + P_WARM_OFF] = (i == P_BG) ? 0 : RGB565(wr, wg, wb);
+    }
+}
+
 void gfx_init(void)
 {
+    build_hd2d_palettes();
     for (int y = 0; y < LH; y++) {
         int dy = y - LC, q = VIEW_R * VIEW_R + VIEW_R - dy * dy;
         int hw = q > 0 ? (int)sqrtf((float)q) : -1;
@@ -119,6 +203,20 @@ void fill_circle(const band_t *B, int cx, int cy, int r, uint8_t c)
     }
 }
 
+void fill_oval(const band_t *B, int cx, int cy, int rx, int ry, uint8_t c)
+{
+    if (rx <= 0 || ry <= 0) return;
+    int ya = gfx_maxi(B->y0, cy - ry), yb = gfx_mini(B->y1, cy + ry + 1);
+    float rx2 = (float)(rx * rx), ry2 = (float)(ry * ry);
+    for (int y = ya; y < yb; y++) {
+        float dy = (float)(y - cy);
+        float t = 1.0f - (dy * dy) / (ry2 + 0.5f);
+        if (t < 0.0f) continue;
+        int hw = (int)(sqrtf(t * rx2) + 0.5f);
+        hspan(B, y, cx - hw, cx + hw + 1, c);
+    }
+}
+
 void ring_circle(const band_t *B, int cx, int cy, int r, uint8_t c)
 {
     int ya = gfx_maxi(B->y0, cy - r), yb = gfx_mini(B->y1, cy + r + 1);
@@ -167,6 +265,28 @@ void blit_img(const band_t *B, const uint8_t *img, int w, int h, int x, int y, i
             int sx = x + ix * scale;
             if (scale == 1) pset(B, sx, sy, c);
             else hspan(B, sy, sx, sx + scale, c);
+        }
+    }
+}
+
+void blit_img_half(const band_t *B, const uint8_t *img, int w, int h, int x, int y, bool flip, uint8_t tint)
+{
+    int dw = w / 2, dh = h / 2;
+    if (y >= B->y1 || y + dh <= B->y0) return;
+    int ya = gfx_maxi(B->y0, y), yb = gfx_mini(B->y1, y + dh);
+    for (int sy = ya; sy < yb; sy++) {
+        int ry = (sy - y) * 2;
+        const uint8_t *r0 = img + ry * w;
+        const uint8_t *r1 = img + (ry + 1) * w;
+        for (int ix = 0; ix < dw; ix++) {
+            int sx0 = (flip ? (dw - 1 - ix) : ix) * 2;
+            uint8_t c = r0[sx0];
+            if (!c) c = r0[sx0 + 1];
+            if (!c) c = r1[sx0];
+            if (!c) c = r1[sx0 + 1];
+            if (!c) continue;
+            if (tint) c = tint;
+            pset(B, x + ix, sy, c);
         }
     }
 }

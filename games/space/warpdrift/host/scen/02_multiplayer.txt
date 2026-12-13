@@ -1,0 +1,59 @@
+# Warp Drift 2P BLE Multiplayer Scenario: Co-Op Campaign + 1v1 Gravity-Well Duel!
+dual
+
+# Board 0 opens 2P BLE Lobby and starts Auto pairing
+board 0
+tap 48 120
+expect mode=MP
+shot
+mp 3
+
+# Board 1 starts Auto pairing -> BLE links both watches!
+board 1
+mp 3
+wait 0.25
+expect mp=1
+board 0
+expect mp=1
+
+# Launch 2P 1v1 Gravity-Well Duel (Vanguard vs Pyroclast)
+board 0
+start 0 1
+board 1
+start 1 1
+wait 0.35
+
+board 0
+expect mode=PLAY
+expect duel=1
+tilt 0.26 0.0
+wait 0.45
+fire
+wait 0.15
+spec
+wait 0.15
+shot
+
+board 1
+expect mode=PLAY
+expect duel=1
+tilt -0.25 0.05
+wait 0.4
+fire
+wait 0.1
+spec
+wait 0.15
+shot
+
+# Also test 2P Co-Op Campaign (Aegis + Spectre)
+board 0
+start 3 0
+jump 1
+wait 0.3
+expect mode=PLAY
+expect duel=0
+spec
+wait 0.2
+shot
+
+sheet out/02_multiplayer.png

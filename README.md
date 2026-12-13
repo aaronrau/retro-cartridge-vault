@@ -1,8 +1,10 @@
-# Retro Cartridge Vault — ESP32-S3 Game OS & 5 Pixel Games
+# Retro Cartridge Vault — ESP32-S3 Game OS & 8 Pixel Games
 
-Open-source **Retro Cartridge Wi-Fi Game Library OS**, **5 pixel-art retro games**, local computer Wi-Fi server, and **Vercel Cloud Vault** targeting the round CNC aluminum **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (`466×466` round AMOLED rendered at `155×155` 3× scaled).
+Open-source **Retro Cartridge Wi-Fi Game Library OS**, **8 pixel-art retro games**, local computer Wi-Fi server, and **Vercel Cloud Vault** targeting the round CNC aluminum **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (`466×466` round AMOLED rendered at `155×155` 3× scaled).
 
-![Waveshare ESP32-S3-Touch-AMOLED-1.75C playing Retro Cartridge Vault](vercel-vault/public/waveshare-hand-hero.jpg)
+[![Waveshare ESP32-S3-Touch-AMOLED-1.75C playing Retro Cartridge Vault](vercel-vault/public/waveshare-hand-hero.jpg)](https://www.amazon.com/Waveshare-ESP32-S3-Development-Resolution-Microphones/dp/B0GGY19TF9)
+
+**[Buy Waveshare ESP32-S3-Touch-AMOLED-1.75C on Amazon ↗](https://www.amazon.com/Waveshare-ESP32-S3-Development-Resolution-Microphones/dp/B0GGY19TF9)** · [Official Waveshare Specs ↗](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm)
 
 ## Included Games & OS
 
@@ -14,12 +16,15 @@ Open-source **Retro Cartridge Wi-Fi Game Library OS**, **5 pixel-art retro games
 | **Ring Road** | `games/open-world/ringroad/` | Open-city heist & chase driving game with jobs, police heat, paint shops, and 2P Bluetooth roam/races |
 | **Lamplight** | `games/rpg/lamplight/` | Classic pixel JRPG adventure with 3 great lamps, dungeons, turn-based combat, and 2P Bluetooth co-op |
 | **Chomp** | `games/virtual-pet/chomp/` | Voice-interactive virtual pet with MultiNet7 speech recognition, synthesized speech, mini-games, and 20+ antics |
+| **GigaWatt** | `games/platformer/gigawatt/` | Cyberpunk City & Underground AI 1–2P BLE Arcade Platformer: 4 selectable heroes (Trump, JD Vance, Elon & Jensen — 3 outfits each), Princess Alice, steel girders & rolling barrels, Robot Terminators, Robo-Taxis, GPU power-ups, oil/datacenter slapstick, cardboard boxes & shipping containers |
+| **Crypt Rush** | `games/dungeon/cryptrush/` | Fast-paced 1–2P BLE multiplayer dungeon crawler with 4 hero roles (Knight, Ranger, Mage, Cleric), monster spawners, locked vaults, 4 multi-phase bosses, Co-Op revives & 32 treasure-unlocked class weapons and armors |
+| **Warp Drift** | `games/space/warpdrift/` | 1–2P BLE space combat roguelike combining 4 asymmetric starships, planetary gravity wells with Gravity Whip slingshots, splitting mineral rocks, 5-sector branching warp maps with Red Armada pursuit, live `WEP`/`SHD`/`ENG` reactor shifting, 3-phase Void Flagship boss, and 2P Co-Op + 1v1 Duel Arena |
 
 ## Repository Structure
 
 - `games/library/` — Permanent Retro Cartridge Library OS (`factory` partition)
 - `games/common/` — Unified 16 MB `partitions.csv` and shared components (`board`, `pix8`, `cartlib`, `sam`)
-- `games/rpg/`, `games/racing/`, `games/open-world/`, `games/virtual-pet/` — Source code & PC ASan/UBSan host simulators for all 5 games
+- `games/rpg/`, `games/racing/`, `games/open-world/`, `games/virtual-pet/`, `games/platformer/`, `games/dungeon/`, `games/space/` — Source code & PC ASan/UBSan host simulators for all 8 games
 - `library/` — Local Python Wi-Fi cartridge host server, Web UI, and versioned build/SHA-256 packager (`build_library.py`)
 - `vercel-vault/` — Serverless Vercel deployment (`@vercel/blob`) with public downloads & long-passcode-protected upload studio
 - `tools/` — Flash, backup, restore, and serial helper scripts
@@ -30,6 +35,7 @@ Open-source **Retro Cartridge Wi-Fi Game Library OS**, **5 pixel-art retro games
 ```bash
 make -C games/library/host test
 make -C games/rpg/monvale/host test
+make -C games/platformer/gigawatt/host test
 (cd games/racing/minigp/host && make && ./mg-sim scen/01_courses_and_karts.txt)
 ```
 

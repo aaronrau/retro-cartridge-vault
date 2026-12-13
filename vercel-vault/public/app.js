@@ -5,18 +5,50 @@ let UPLOAD_MODE = "file";
 let SELECTED_FILE = null;
 const DIRECT_MAX_BYTES = 4_000_000;
 
+const PX_PAL = {
+  K: "#0c0e18", W: "#fafaff", C: "#f2ecd6", S: "#98a0b6", D: "#444a60",
+  Y: "#ffd63e", y: "#b88412", G: "#44e076", g: "#1a7e40", c: "#40e0ec",
+  d: "#16748a", R: "#e83e44", r: "#921a24", B: "#3a86f2", b: "#1a4498",
+  O: "#f6862a", o: "#a64810",
+};
+
+function pxIconSvg(rows, bg = null) {
+  let out = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">`;
+  if (bg && PX_PAL[bg]) out += `<rect x="0" y="0" width="16" height="16" fill="${PX_PAL[bg]}"/>`;
+  for (let y = 0; y < rows.length; y++) {
+    const r = rows[y];
+    for (let x = 0; x < r.length; ) {
+      const ch = r[x];
+      if (ch === "." || ch === bg || !PX_PAL[ch]) { x++; continue; }
+      let x1 = x + 1;
+      while (x1 < r.length && r[x1] === ch) x1++;
+      out += `<rect x="${x}" y="${y}" width="${x1 - x}" height="1" fill="${PX_PAL[ch]}"/>`;
+      x = x1;
+    }
+  }
+  return out + `</svg>`;
+}
+
 const ICONS_SVG = [
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="3" y="4" width="10" height="9" fill="#e83e44"/>
-    <rect x="3" y="1" width="3" height="4" fill="#e83e44"/>
-    <rect x="10" y="1" width="3" height="4" fill="#e83e44"/>
-    <rect x="5" y="7" width="6" height="4" fill="#f2ecd8"/>
-    <rect x="5" y="5" width="2" height="2" fill="#0c0e18"/>
-    <rect x="9" y="5" width="2" height="2" fill="#0c0e18"/>
-    <rect x="4" y="13" width="3" height="2" fill="#921a24"/>
-    <rect x="9" y="13" width="3" height="2" fill="#921a24"/>
-    <rect x="13" y="4" width="3" height="5" fill="#ffd63e"/>
-  </svg>`,
+  // 0: Monster Vale (2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow)
+  pxIconSvg([
+    "..KK.....KK.....",
+    ".KRYK...KYRK....",
+    ".KOYOKKKOYOK..K.",
+    ".KOOOYOYOOOK.KYK",
+    ".KOOOOOOOOOKKWYK",
+    ".KOWKOOOWKOKKOYK",
+    ".KCKKOCOKKCKKOYK",
+    ".KoCCCKCCCoKROYK",
+    "..KKCWWWCKKROOYK",
+    "..KoCWWWCoKROOK.",
+    "..KOoCCCoOOROK..",
+    "..KOOoCoOOOKK...",
+    ".GKooKGKooKGG...",
+    "GGGKKGGGKKGGGg..",
+    ".gGGGgGGGGgGGg..",
+    "..gggggggggggg..",
+  ]),
   `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
     <rect x="2" y="3" width="3" height="4" fill="#0c0e18"/>
     <rect x="11" y="3" width="3" height="4" fill="#0c0e18"/>
@@ -55,6 +87,61 @@ const ICONS_SVG = [
     <rect x="4" y="13" width="3" height="2" fill="#a64810"/>
     <rect x="9" y="13" width="3" height="2" fill="#a64810"/>
   </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="4" y="1" width="2" height="2" fill="#ffd63e"/>
+    <rect x="7" y="1" width="2" height="2" fill="#ffd63e"/>
+    <rect x="10" y="1" width="2" height="2" fill="#ffd63e"/>
+    <rect x="4" y="13" width="2" height="2" fill="#ffd63e"/>
+    <rect x="7" y="13" width="2" height="2" fill="#ffd63e"/>
+    <rect x="10" y="13" width="2" height="2" fill="#ffd63e"/>
+    <rect x="1" y="4" width="2" height="2" fill="#ffd63e"/>
+    <rect x="1" y="7" width="2" height="2" fill="#ffd63e"/>
+    <rect x="1" y="10" width="2" height="2" fill="#ffd63e"/>
+    <rect x="13" y="4" width="2" height="2" fill="#ffd63e"/>
+    <rect x="13" y="7" width="2" height="2" fill="#ffd63e"/>
+    <rect x="13" y="10" width="2" height="2" fill="#ffd63e"/>
+    <rect x="3" y="3" width="10" height="10" fill="#1a843c"/>
+    <rect x="4" y="4" width="8" height="8" fill="#0c0e18"/>
+    <rect x="8" y="4" width="3" height="2" fill="#ffd63e"/>
+    <rect x="6" y="6" width="4" height="2" fill="#ffd63e"/>
+    <rect x="7" y="7" width="4" height="2" fill="#ffffff"/>
+    <rect x="6" y="9" width="3" height="2" fill="#ffd63e"/>
+    <rect x="5" y="11" width="2" height="1" fill="#40e0ec"/>
+  </svg>`,
+  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="1" y="1" width="3" height="3" fill="#ffd63e"/>
+    <rect x="3" y="3" width="2" height="2" fill="#ffffff"/>
+    <rect x="12" y="1" width="3" height="3" fill="#ffd63e"/>
+    <rect x="11" y="3" width="2" height="2" fill="#ffffff"/>
+    <rect x="2" y="12" width="2" height="3" fill="#ffffff"/>
+    <rect x="12" y="12" width="2" height="3" fill="#ffffff"/>
+    <rect x="3" y="3" width="10" height="7" fill="#22c2a6"/>
+    <rect x="4" y="10" width="8" height="3" fill="#22c2a6"/>
+    <rect x="6" y="13" width="4" height="2" fill="#126c5e"/>
+    <rect x="4" y="4" width="8" height="6" fill="#0c0e18"/>
+    <rect x="7" y="4" width="2" height="7" fill="#ffd63e"/>
+    <rect x="5" y="6" width="6" height="2" fill="#ffd63e"/>
+    <rect x="7" y="6" width="2" height="2" fill="#40e0ec"/>
+  </svg>`,
+  // 7: Warp Drift (Retro Vanguard Star Cruiser + Ringed Planet in Deep Space)
+  pxIconSvg([
+    "KKKKKKKKKKKKKKKK",
+    "KWKKKKKKKKKKcBYK",
+    "KKKKKKWKKKKBBYBK",
+    "KKKKKSWSKKKYBBbK",
+    "KKKcKSWSKcKYbbKK",
+    "KKKSKWcWKSKKKKKK",
+    "KKKDKScSKDKKKKWK",
+    "KKDRSWBWSRDKKKKK",
+    "KSRSWWSWWSRSKKYK",
+    "KYDDSWDWSDDYKKKK",
+    "KDKKDSKSDKKDKKKK",
+    "KKKKOWKWOKKKcKKK",
+    "KKKKRYKYRKKKKKKK",
+    "KKWKKOKOKKKKKKWK",
+    "KKKKKRKRKKKKKKKK",
+    "KKKKKKKKKKKKKKKK",
+  ], "K"),
   `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
     <rect x="6" y="2" width="4" height="12" fill="#ffd63e"/>
     <rect x="2" y="6" width="12" height="4" fill="#ffd63e"/>
@@ -620,6 +707,12 @@ await refreshAll();
 if (PASSCODE) {
   await verifyAndUnlock(PASSCODE, true);
 }
+// Silently auto-refresh the Web Vault shelf every 30s when idle
+setInterval(() => {
+  if (!document.hidden && !document.getElementById("modal").classList.contains("open")) {
+    refreshAll().catch(() => {});
+  }
+}, 30000);
 
 // === TOP HOMEPAGE INTERACTIVE WATCH SCREENSHOT SHOWCASE ===
 const HERO_SCREENS = [
@@ -633,8 +726,8 @@ const HERO_SCREENS = [
   },
   {
     id: "monvale",
-    title: "MONSTER VALE v2.0.0",
-    sub: "64 Bit-Packed Creatures, Encyclopedia & 2P Wager PvP",
+    title: "MONSTER VALE v2.2.0",
+    sub: "2D-HD JRPG Adventure: Handcrafted 32x32 Pixel-Art Monsters, 16x16 Heroes, Real-Time Sunbeams, 64 Creatures & 2P Wager PvP!",
     img: "/previews/monvale.png",
     dl: "/api/games/monvale.bin",
     dlLabel: "DOWNLOAD MONSTER VALE .BIN",
@@ -670,6 +763,30 @@ const HERO_SCREENS = [
     img: "/previews/chomp.png",
     dl: "/api/games/chomp.bin",
     dlLabel: "DOWNLOAD CHOMP .BIN",
+  },
+  {
+    id: "gigawatt",
+    title: "GIGAWATT v1.2.1",
+    sub: "Cyberpunk City & Underground AI: Trump, JD Vance, Elon & Jensen, Terminators, Robo-Taxis, GPUs & Princess Alice!",
+    img: "/previews/gigawatt.png",
+    dl: "/api/games/gigawatt.bin",
+    dlLabel: "DOWNLOAD GIGAWATT .BIN",
+  },
+  {
+    id: "cryptrush",
+    title: "CRYPT RUSH v1.1.0",
+    sub: "Fast-Paced 1-2P BLE Dungeon Crawler: Gyro Flight, Tap Attack, Fog-of-War Map, 4 Hero Roles & 32 Unlockable Gear!",
+    img: "/previews/cryptrush.png",
+    dl: "/api/games/cryptrush.bin",
+    dlLabel: "DOWNLOAD CRYPT RUSH .BIN",
+  },
+  {
+    id: "warpdrift",
+    title: "WARP DRIFT v1.1.0",
+    sub: "1-2P BLE Space Combat Roguelike: Detailed 19x19 Retro Pixel Starships, Gravity Whip, Splitting Rocks, 5-Sector Map & 1v1 Duel!",
+    img: "/previews/warpdrift.png",
+    dl: "/api/games/warpdrift.bin",
+    dlLabel: "DOWNLOAD WARP DRIFT .BIN",
   },
 ];
 

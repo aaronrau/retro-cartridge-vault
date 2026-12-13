@@ -1,34 +1,38 @@
-// Ring Road's renderer: the city seen from straight above through the round screen.
-//
-// Per frame (draw_prepare): the camera, the buildings and trees in view (sorted lowest first),
-// the rim radar. Per band of 8 rows (draw_band): ground tiles sampled per pixel (any zoom), pads
-// and markers, shadows, cars, people, effects, tree canopies, then the buildings: each one's roof
-// is its footprint scaled about the screen centre by H / (H - height), the walls fill the space
-// between footprint and roof, lit by face, with window rows per floor. Then the HUD.
+// Ring Road's Early-GTA Almost-Isometric 3D City Renderer:
+// Oblique-perspective extruded skyscrapers with storefront awnings, helipads, cast street shadows,
+// dynamic X-ray building transparency when the player goes behind tall towers, detailed 3/4 street
+// characters with randomized clothing each run, 3D raised-cabin vehicles, and round rim radar.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "game_int.h"
 #include "help.h"
 #include "plat.h"
 #include "pixfont.h"
 
-#define CAM_H 300.0f            /* camera height above the street, world pixels */
-#define MAX_VB 96
+#define CAM_H 255.0f            /* camera height above the street (punchy early-GTA skyscraper flair!) */
+#define ISO_X 0.16f             /* oblique almost-isometric horizontal extrusion (exposes east side walls) */
+#define ISO_Y 0.44f             /* oblique almost-isometric vertical extrusion (exposes tall south facades) */
+#define MAX_VB 112
 #define MAX_TREES 96
 
 typedef struct {
     float bx0, by0, bx1, by1;   /* footprint on screen */
-    float rx0, ry0, rx1, ry1;   /* roof on screen */
+    float rx0, ry0, rx1, ry1;   /* oblique-perspective extruded roof on screen */
     uint16_t id;
     uint8_t h;
-    float d;                    /* distance from the centre (sorting) */
+    bool occlude;               /* true when player/P2 is behind this tall building -> translucent cutaway! */
+    float d;                    /* NW->SE oblique depth sort key */
 } vb_t;
 
 static struct {
     float cx, cy, z, iz;
+    float psx, psy;             /* player's screen position (for tall-building transparency cutaway) */
+    bool has_p2;
+    float p2sx, p2sy;
     int nb, nt;
     vb_t vb[MAX_VB];
-    struct { int16_t x, y, r; uint8_t kind; } tr[MAX_TREES];
+    struct { int16_t gx, gy, x, y, r; uint8_t kind; } tr[MAX_TREES];
     uint8_t ring[NSEG];
     uint16_t stamp;
     int frame;
@@ -78,8 +82,9 @@ static void make_map(void)
 
 static int vb_cmp(const vb_t *a, const vb_t *b)
 {
-    if (a->h != b->h) return a->h < b->h ? -1 : 1;
-    return a->d > b->d ? -1 : a->d < b->d ? 1 : 0;
+    /* Back-to-front NW -> SE oblique almost-isometric sorting (north/west behind south/east) */
+    if (a->d != b->d) return a->d < b->d ? -1 : 1;
+    return a->h < b->h ? -1 : a->h > b->h ? 1 : 0;
 }
 
 static void sort_vb(void)
@@ -90,6 +95,29 @@ static void sort_vb(void)
         while (j >= 0 && vb_cmp(&D.vb[j], &v) > 0) { D.vb[j + 1] = D.vb[j]; j--; }
         D.vb[j + 1] = v;
     }
+}
+
+static bool point_occluded_by(const vb_t *v, float px, float py, float pad)
+{
+    if (v->h < 12) return false;
+    /* Only buildings whose base extends at or south of the player can stand in front of us */
+    if (py > v->by1 + 1.0f) return false;
+    float top_y = fminf(v->by0, v->ry0);
+    if (py < top_y - pad) return false;
+    /* Compute the exact sloped screen-space horizontal span of the extruded building at py */
+    float hy = py - 4.0f;   /* check upper torso/head midpoint too */
+    float x_lo = fminf(v->bx0, v->rx0);
+    float x_hi = v->bx1;
+    if (hy < v->by0) {
+        float denom = v->by0 - v->ry0;
+        float t = denom > 1.0f ? clampf((v->by0 - hy) / denom, 0.0f, 1.0f) : 1.0f;
+        x_lo = v->bx0 + t * (v->rx0 - v->bx0);
+        x_hi = v->bx1 + t * (v->rx1 - v->bx1);
+    } else if (px > v->bx1 + 2.0f) {
+        /* Strictly east of footprint (roof leans west), so building never covers us */
+        return false;
+    }
+    return px >= x_lo - pad && px <= x_hi + pad;
 }
 
 static void ring_mark(float wx, float wy, uint8_t col, int width)
@@ -107,13 +135,23 @@ void draw_prepare(void)
     D.flash = ((int)(W.t * 6)) & 1;
     float jx = W.shake > 0 ? (rndf() - 0.5f) * W.shake : 0, jy = W.shake > 0 ? (rndf() - 0.5f) * W.shake : 0;
     D.cx = W.cx + jx, D.cy = W.cy + jy, D.z = W.z, D.iz = 1 / W.z;
+    D.psx = sx_of(player_x());
+    D.psy = sy_of(player_y());
+    D.has_p2 = (W.mp.linked && W.mp.peer_valid);
+    if (D.has_p2) {
+        D.p2sx = sx_of(W.mp.px);
+        D.p2sy = sy_of(W.mp.py);
+    }
 
-    /* buildings and trees in view */
+    /* buildings and trees in view (extended south/east margin so tall oblique roofs never pop in) */
     D.nb = D.nt = 0;
     if (++D.stamp == 0) { memset(s_seen, 0, sizeof(s_seen)); D.stamp = 1; }
-    float R = (VIEW_R + 2) * D.iz;
-    int tx0 = (int)floorf((D.cx - R) / TS), tx1 = (int)floorf((D.cx + R) / TS);
-    int ty0 = (int)floorf((D.cy - R) / TS), ty1 = (int)floorf((D.cy + R) / TS);
+    float R = (VIEW_R + 6) * D.iz;
+    int tx0 = (int)floorf((D.cx - R) / TS);
+    int tx1 = (int)floorf((D.cx + R) / TS) + 2;
+    int ty0 = (int)floorf((D.cy - R) / TS);
+    int ty1 = (int)floorf((D.cy + R) / TS) + 3;
+    float pad = W.in_car ? 14.0f : 12.0f;
     for (int ty = ty0; ty <= ty1; ty++)
         for (int tx = tx0; tx <= tx1; tx++) {
             if ((unsigned)tx >= MAP_N || (unsigned)ty >= MAP_N) continue;
@@ -121,8 +159,10 @@ void draw_prepare(void)
             if (t == T_TREE && D.nt < MAX_TREES) {
                 float s = CAM_H / (CAM_H - 14);
                 float wx = tx * TS + 8 + (int)(hash2(tx, ty) % 5) - 2, wy = ty * TS + 8 + (int)(hash2(ty, tx) % 5) - 2;
-                D.tr[D.nt].x = (int16_t)(LC + (wx - D.cx) * D.z * s);
-                D.tr[D.nt].y = (int16_t)(LC + (wy - D.cy) * D.z * s);
+                D.tr[D.nt].gx = (int16_t)sx_of(wx);
+                D.tr[D.nt].gy = (int16_t)sy_of(wy);
+                D.tr[D.nt].x = (int16_t)(LC + (wx - D.cx) * D.z * s - 14.0f * ISO_X * D.z);
+                D.tr[D.nt].y = (int16_t)(LC + (wy - D.cy) * D.z * s - 14.0f * ISO_Y * D.z);
                 D.tr[D.nt].r = (int16_t)(7 * D.z + 0.5f);
                 D.tr[D.nt].kind = (uint8_t)(hash2(tx, ty) & 3);
                 D.nt++;
@@ -132,16 +172,21 @@ void draw_prepare(void)
             if (!id || s_seen[id - 1] == D.stamp || D.nb >= MAX_VB) continue;
             s_seen[id - 1] = D.stamp;
             const bld_t *b = &city_bld[id - 1];
-            float s = CAM_H / (CAM_H - b->height);
+            float h_clamped = b->height > 150 ? 150.0f : (float)b->height;
+            float s = CAM_H / (CAM_H - h_clamped);
+            float ox = h_clamped * ISO_X * D.z;
+            float oy = h_clamped * ISO_Y * D.z;
             float X0 = b->x * TS, Y0 = b->y * TS, X1 = (b->x + b->w) * TS, Y1 = (b->y + b->h) * TS;
             vb_t *v = &D.vb[D.nb];
             v->bx0 = sx_of(X0), v->bx1 = sx_of(X1), v->by0 = sy_of(Y0), v->by1 = sy_of(Y1);
-            v->rx0 = LC + (X0 - D.cx) * D.z * s, v->rx1 = LC + (X1 - D.cx) * D.z * s;
-            v->ry0 = LC + (Y0 - D.cy) * D.z * s, v->ry1 = LC + (Y1 - D.cy) * D.z * s;
+            v->rx0 = LC + (X0 - D.cx) * D.z * s - ox, v->rx1 = LC + (X1 - D.cx) * D.z * s - ox;
+            v->ry0 = LC + (Y0 - D.cy) * D.z * s - oy, v->ry1 = LC + (Y1 - D.cy) * D.z * s - oy;
             v->id = (uint16_t)(id - 1);
             v->h = b->height;
-            float mx = (v->bx0 + v->bx1) / 2 - LC, my = (v->by0 + v->by1) / 2 - LC;
-            v->d = mx * mx + my * my;
+            v->d = (v->by0 + v->by1) * 2.0f + (v->bx0 + v->bx1) * 0.70f;
+            v->occlude = (W.mode != MODE_TITLE) &&
+                         (point_occluded_by(v, D.psx, D.psy, pad) ||
+                          (D.has_p2 && point_occluded_by(v, D.p2sx, D.p2sy, 11.0f)));
             D.nb++;
         }
     sort_vb();
@@ -232,8 +277,14 @@ static void draw_ground(const band_t *B)
                     int d = f & RI_DIR;
                     bool line = (d == DIR_N && u == 0) || (d == DIR_S && u == 15) || (d == DIR_E && v == 0) || (d == DIR_W && v == 15);
                     if (line && (((d & 1) ? wx : wy) >> 3 & 1)) c = P_LINE;
-                    if ((f & RI_STOP) && u > 1 && u < 14 && ((d == DIR_N && v == 1) || (d == DIR_S && v == 14))) c = P_LINE_W;
-                    if ((f & RI_STOP) && v > 1 && v < 14 && ((d == DIR_E && u == 14) || (d == DIR_W && u == 1))) c = P_LINE_W;
+                    if (f & RI_STOP) {
+                        /* Classic early-GTA zebra crosswalk bars right before intersections */
+                        if ((d == DIR_N && v >= 1 && v <= 4 && (u & 3) >= 1 && (u & 3) <= 2) ||
+                            (d == DIR_S && v >= 11 && v <= 14 && (u & 3) >= 1 && (u & 3) <= 2) ||
+                            (d == DIR_E && u >= 11 && u <= 14 && (v & 3) >= 1 && (v & 3) <= 2) ||
+                            (d == DIR_W && u >= 1 && u <= 4 && (v & 3) >= 1 && (v & 3) <= 2))
+                            c = P_LINE_W;
+                    }
                 } else if (hash2(wx >> 2, wy >> 2) % 23 == 0) {
                     c = P_ROAD_DK;
                 }
@@ -359,44 +410,223 @@ static void car_shape(const band_t *B, const car_t *c, int ox, int oy, bool shad
     }
 }
 
-static void draw_person(const band_t *B, float wx, float wy, float a, uint8_t shirt, uint8_t skin, int state, float step, bool me)
+/* Soft dithered 3D diagonal street shadows cast by buildings onto adjacent sidewalks & asphalt */
+static void draw_bld_shadows(const band_t *B)
 {
-    int sx = (int)floorf(sx_of(wx)), sy = (int)floorf(sy_of(wy));
-    if (sy < B->y0 - 6 || sy > B->y1 + 6) return;
-    float k = D.z;
+    for (int i = 0; i < D.nb; i++) {
+        const vb_t *v = &D.vb[i];
+        int sx = (int)clampf(v->h * 0.22f * D.z, 2, 13);
+        int sy = (int)clampf(v->h * 0.14f * D.z, 2, 9);
+        int ya = gfx_maxi(B->y0, (int)floorf(v->by0) + sy);
+        int yb = gfx_mini(B->y1, (int)ceilf(v->by1) + sy);
+        if (ya >= yb) continue;
+        int rx0 = (int)floorf(v->bx0) + sx, rx1 = (int)ceilf(v->bx1) + sx;
+        for (int y = ya; y < yb; y++) {
+            int xa = gfx_maxi(rx0, gfx_xa[y]), xb = gfx_mini(rx1, gfx_xb[y]);
+            uint8_t *row = gfx_row(B, y);
+            for (int x = xa; x < xb; x++) {
+                if (((x + y) & 1) == 0) row[x] = P_SHADOW;
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ detailed almost-isometric character */
+
+static void draw_person_outfit(const band_t *B, int sx, int sy, float k, float a, const outfit_t *o,
+                               int state, float step, bool me)
+{
+    if (sy + (int)(6 * k) < B->y0 || sy - (int)(14 * k) >= B->y1) return;
+    static const uint8_t SKINS[3] = {P_SKIN1, P_SKIN2, P_SKIN3};
+    uint8_t skin = SKINS[o->skin % 3];
+    uint8_t j_hi = (uint8_t)(P_CAR + (o->jacket % CC_COUNT) * 2);
+    uint8_t j_dk = (uint8_t)(j_hi + 1);
+    float fx = cosf(a), fy = sinf(a);
+
     if (state == PS_DOWN) {
-        /* lying flat: body and head along the way they fell */
-        int hx = (int)floorf(sx + cosf(a) * 3 * k), hy = (int)floorf(sy + sinf(a) * 3 * k);
-        fill_circle(B, sx, sy, (int)(1.6f * k), shirt);
-        fill_circle(B, hx, hy, (int)(1.0f * k), skin);
+        /* Sprawled flat on pavement */
+        int hx = sx + (int)lroundf(fx * 4.0f * k), hy = sy + (int)lroundf(fy * 4.0f * k);
+        int lx = sx - (int)lroundf(fx * 3.5f * k), ly = sy - (int)lroundf(fy * 3.5f * k);
+        fill_circle(B, lx, ly, gfx_maxi(1, (int)(1.7f * k)), o->pants);
+        fill_circle(B, sx, sy, gfx_maxi(2, (int)(2.2f * k)), j_hi);
+        fill_circle(B, hx, hy, gfx_maxi(1, (int)(1.6f * k)), skin);
+        pset(B, hx, hy - 1, o->hair);
         return;
     }
-    if (me) ring_circle(B, sx, sy, (int)(5 * k), D.blink ? P_WHITE : P_HOME);
-    int r = (int)(2.0f * k + 0.3f);
-    /* legs swing while walking */
-    float sw = sinf(step * 0.5f) * 2 * k;
-    float px = -sinf(a), py = cosf(a), fx = cosf(a), fy = sinf(a);
-    if (state != PS_DIVE) {
-        pset(B, (int)(sx + px * 1.2f * k + fx * sw), (int)(sy + py * 1.2f * k + fy * sw), P_DARK);
-        pset(B, (int)(sx - px * 1.2f * k - fx * sw), (int)(sy - py * 1.2f * k - fy * sw), P_DARK);
+
+    /* Ground shadow + subtle pulsing player ring beneath sneakers */
+    int sr = gfx_maxi(2, (int)(3.0f * k));
+    fill_rect(B, sx - sr, sy, sr * 2 + 1, gfx_maxi(1, (int)(1.6f * k)), P_SHADOW);
+    if (me) ring_circle(B, sx, sy + 1, gfx_maxi(4, (int)(5.5f * k)), D.blink ? P_WHITE : P_HOME);
+
+    /* Almost-isometric 3/4 character dimensions */
+    int sc = k >= 1.15f ? 1 : 0;   /* extra crisp pixel detail when zoomed in on foot */
+    float sw = (state == PS_DIVE) ? 0.0f : sinf(step * 0.55f);
+    int leg_dy = (int)lroundf(sw * 1.8f * k);
+    int arm_dy = -leg_dy;
+    int lean = (state == PS_DIVE) ? (int)lroundf(fx * 2.0f * k) : 0;
+
+    /* 1. Animated striding legs & sneakers */
+    int lx = sx - 1 - sc + lean, rx = sx + 1 + sc + lean;
+    int ly = sy - 1 + (leg_dy > 0 ? 1 : leg_dy < 0 ? -1 : 0);
+    int ry = sy - 1 + (leg_dy < 0 ? 1 : leg_dy > 0 ? -1 : 0);
+    fill_rect(B, lx, ly - 1 - sc, 2, 2 + sc, o->pants);
+    fill_rect(B, rx, ry - 1 - sc, 2, 2 + sc, o->pants);
+    fill_rect(B, lx, ly + 1, 2, 1, o->shoes);
+    fill_rect(B, rx, ry + 1, 2, 1, o->shoes);
+
+    /* 2. Sculpted 3/4 Torso (Jacket / Hoodie / Track Jacket / Vest + inner shirt!) */
+    int tw = 5 + sc * 2;
+    int th = 4 + sc * 2;
+    int tx0 = sx - tw / 2 + lean;
+    int ty0 = sy - 2 - sc - th;
+    /* Crisp 1px dark jacket outline + 3D shaded right edge */
+    fill_rect(B, tx0 - 1, ty0, tw + 2, th, P_DARK);
+    fill_rect(B, tx0, ty0, tw, th, j_hi);
+    fill_rect(B, tx0 + tw - 1 - sc, ty0, 1 + sc, th, j_dk);
+    if (o->style == 0) {
+        /* Open street jacket showing inner tee down the chest */
+        fill_rect(B, sx - (sc ? 0 : 0) + lean, ty0, 1 + sc, th, o->shirt);
+    } else if (o->style == 1) {
+        /* Classic retro track jacket with horizontal chest stripe */
+        hspan(B, ty0 + 1 + sc, tx0, tx0 + tw, o->shirt);
+    } else if (o->style == 2) {
+        /* Street hoodie with contrasting hood rim & front pouch */
+        hspan(B, ty0, tx0, tx0 + tw, o->shirt);
+        fill_rect(B, tx0 + 1, ty0 + th - 2, tw - 2, 1, j_dk);
+    } else {
+        /* Street vest over inner shirt collar & sleeves */
+        hspan(B, ty0, tx0 + 1, tx0 + tw - 1, o->shirt);
+        pset(B, tx0, ty0 + 1, o->shirt);
+        pset(B, tx0 + tw - 1, ty0 + 1, o->shirt);
     }
-    fill_circle(B, sx, sy, r, shirt);
-    fill_circle(B, sx, sy, r > 2 ? 1 : 0, skin == P_SKIN3 ? P_HAIR : skin == P_SKIN1 ? P_HAIR2 : P_HAIR);
+
+    /* 3. Swinging arms + skin hands */
+    uint8_t arm_c = (o->style == 3) ? skin : j_hi;
+    int la_y = ty0 + 1 + (arm_dy > 0 ? 1 : 0);
+    int ra_y = ty0 + 1 + (arm_dy < 0 ? 1 : 0);
+    fill_rect(B, tx0 - 1 - sc, la_y, 1 + sc, 2 + sc, arm_c);
+    pset(B, tx0 - 1 - sc, la_y + 2 + sc, skin);
+    fill_rect(B, tx0 + tw, ra_y, 1 + sc, 2 + sc, o->style == 3 ? skin : j_dk);
+    pset(B, tx0 + tw + sc, ra_y + 2 + sc, skin);
+
+    /* 4. Detailed Head, Directional Shades/Eyes & Randomized Hat / Hair Style! */
+    int hr = 2 + sc;
+    int hx = sx + lean + (int)lroundf(fx * 0.8f);
+    int hy = ty0 - hr;
+    /* Head outline + skin face */
+    fill_rect(B, hx - hr, hy - hr, hr * 2 + 1, hr * 2 + 1, P_DARK);
+    fill_rect(B, hx - hr + 1, hy - hr + 1, hr * 2 - 1, hr * 2 - 1, skin);
+
+    bool facing_back = (fy < -0.45f);
+    if (facing_back) {
+        /* Back of head covered in hair/cap */
+        fill_rect(B, hx - hr + 1, hy - hr + 1, hr * 2 - 1, hr + 1, o->hair);
+    } else {
+        /* Face eyes or cool retro sunglasses facing walking direction */
+        int ex = hx + (fx > 0.35f ? 1 : fx < -0.35f ? -1 : 0);
+        if (o->hat == 3) {
+            /* Cool dark aviator shades across face! */
+            hspan(B, hy, ex - 1 - sc, ex + 2 + sc, P_DARK);
+            pset(B, ex - sc, hy, P_GLASS_HI);
+        } else {
+            pset(B, ex - 1, hy, P_DARK);
+            pset(B, ex + 1, hy, P_DARK);
+        }
+    }
+
+    /* Hair / Hat silhouette on top of head */
+    int top_y = hy - hr;
+    if (o->hat == 0) {
+        /* Classic layered street hair */
+        hspan(B, top_y, hx - hr + 1, hx + hr, o->hair);
+        hspan(B, top_y + 1, hx - hr + 1, hx + hr, o->hair);
+    } else if (o->hat == 1) {
+        /* Street Baseball Cap with protruding brim toward facing direction! */
+        fill_rect(B, hx - hr, top_y - 1, hr * 2 + 1, 2, o->hair);
+        int brim_x = hx + (int)lroundf(fx * (hr + 1));
+        int brim_y = top_y + 1 + (fy > 0.35f ? 1 : 0);
+        hspan(B, brim_y, gfx_mini(hx - hr, brim_x - 1), gfx_maxi(hx + hr + 1, brim_x + 2), o->shirt);
+    } else if (o->hat == 2) {
+        /* Cozy Knit Street Beanie */
+        hspan(B, top_y - 1, hx - hr + 1, hx + hr, o->hair);
+        fill_rect(B, hx - hr, top_y, hr * 2 + 1, 2, o->hair);
+        hspan(B, top_y + 1, hx - hr, hx + hr + 1, o->shirt);
+    } else if (o->hat == 3) {
+        /* Tall Retro Pompadour / Spiky Hair */
+        hspan(B, top_y - 1, hx - hr + 1, hx + hr + 1, o->hair);
+        fill_rect(B, hx - hr, top_y, hr * 2 + 1, 2, o->hair);
+    } else {
+        /* Street Bandana / Headband + hair */
+        hspan(B, top_y, hx - hr + 1, hx + hr, P_HAIR);
+        hspan(B, top_y + 1, hx - hr, hx + hr + 1, o->hair);
+        pset(B, hx - hr - 1, top_y + 2, o->hair);
+    }
+}
+
+static void draw_player_sprite(const band_t *B)
+{
+    if (!W.in_car && (W.mode == MODE_PLAY || W.mode == MODE_DOWN || W.mode == MODE_PAUSE)) {
+        draw_person_outfit(B, (int)floorf(sx_of(W.px)), (int)floorf(sy_of(W.py)), D.z, W.pa, &W.outfit,
+                           W.pdown > 0 ? PS_DOWN : PS_WALK, W.t * W.pspeed * 0.45f, true);
+    }
+    if (W.mp.linked && W.mp.peer_valid && !W.mp.in_car) {
+        float spd = sqrtf(W.mp.pvx * W.mp.pvx + W.mp.pvy * W.mp.pvy);
+        outfit_t p2o = { .jacket = CC_YELLOW, .shirt = P_WHITE, .pants = P_DARK, .shoes = P_WHITE,
+                         .skin = 0, .hair = P_GOLD, .hat = 1, .style = 1 };
+        draw_person_outfit(B, (int)floorf(sx_of(W.mp.px)), (int)floorf(sy_of(W.mp.py)), D.z, W.mp.pa, &p2o,
+                           PS_WALK, W.t * spd * 0.45f, true);
+    }
 }
 
 static void draw_people(const band_t *B)
 {
-    static const uint8_t SKIN[3] = {P_SKIN1, P_SKIN2, P_SKIN3};
+    static const uint8_t NP_PANTS[4] = {P_CAR + CC_BLUE * 2 + 1, P_DARK, P_SAND_DK, P_ROAD};
     for (int i = 0; i < MAX_PEDS; i++) {
         const ped_t *p = &W.peds[i];
         if (!p->used) continue;
-        draw_person(B, p->x, p->y, p->a, (uint8_t)(P_CAR + p->shirt * 2), SKIN[p->skin], p->state, p->step, false);
+        outfit_t po = {
+            .jacket = p->shirt,
+            .shirt  = (i & 1) ? P_WHITE : P_SAND,
+            .pants  = NP_PANTS[i & 3],
+            .shoes  = P_WHITE,
+            .skin   = p->skin,
+            .hair   = (p->skin == 0 && (i & 1)) ? P_HAIR2 : P_HAIR,
+            .hat    = (uint8_t)((i % 5 == 0) ? 1 : (i % 7 == 0) ? 2 : 0),
+            .style  = (uint8_t)(i & 3),
+        };
+        draw_person_outfit(B, (int)floorf(sx_of(p->x)), (int)floorf(sy_of(p->y)), D.z, p->a, &po, p->state, p->step, false);
     }
-    if (!W.in_car && (W.mode == MODE_PLAY || W.mode == MODE_DOWN || W.mode == MODE_PAUSE))
-        draw_person(B, W.px, W.py, W.pa, P_HOME, P_SKIN2, W.pdown > 0 ? PS_DOWN : PS_WALK, W.t * W.pspeed * 0.4f, true);
-    if (W.mp.linked && W.mp.peer_valid && !W.mp.in_car) {
-        float spd = sqrtf(W.mp.pvx * W.mp.pvx + W.mp.pvy * W.mp.pvy);
-        draw_person(B, W.mp.px, W.mp.py, W.mp.pa, P_TARGET, P_SKIN1, PS_WALK, W.t * spd * 0.4f, true);
+    draw_player_sprite(B);
+}
+
+static void draw_car_lights(const band_t *B, const car_t *c)
+{
+    if (c->hp <= 0 || c->fire > 0) return;
+    /* Subtle glowing early-GTA headlight beam cone on the dark asphalt ahead of driving cars */
+    float ca = cosf(c->a), sa = sinf(c->a);
+    float hl = MODELS[c->model].len * 0.5f;
+    bool player_car = (W.in_car && W.car == (int)(c - W.cars) && W.mode == MODE_PLAY);
+    if (player_car || c->role == R_POLICE) {
+        int steps = player_car ? 11 : 7;
+        for (int s = 2; s <= steps; s += 2) {
+            float dist = hl + (float)s * 1.4f;
+            float spread = 1.5f + (float)s * 0.35f;
+            int hx = (int)sx_of(c->x + ca * dist), hy = (int)sy_of(c->y + sa * dist);
+            if (hy < B->y0 - 3 || hy >= B->y1 + 3) continue;
+            int lx = (int)sx_of(c->x + ca * dist - sa * spread), ly = (int)sy_of(c->y + sa * dist + ca * spread);
+            int rx = (int)sx_of(c->x + ca * dist + sa * spread), ry = (int)sy_of(c->y + sa * dist - ca * spread);
+            if (((hx + hy) & 1) == 0) pset(B, hx, hy, P_HEADL);
+            if (((lx + ly) & 1) == 0) pset(B, lx, ly, P_HEADL);
+            if (((rx + ry) & 1) == 0) pset(B, rx, ry, P_HEADL);
+        }
+    }
+    /* Flashing red/blue siren street glow beneath active police cruisers */
+    if ((c->model == M_POLICE || c->model == M_RIOT) && (c->ai == AI_CHASE || c->ai == AI_BLOCK || player_car)) {
+        int sx = (int)sx_of(c->x), sy = (int)sy_of(c->y);
+        int sr = (int)(11 * D.z);
+        if (sy + sr >= B->y0 && sy - sr < B->y1)
+            ring_circle(B, sx, sy, sr, D.flash ? P_SIREN_R : P_SIREN_B);
     }
 }
 
@@ -407,19 +637,20 @@ static void draw_cars(const band_t *B)
             const car_t *c = &W.cars[i];
             if (!c->used) continue;
             float sy = sy_of(c->y);
-            if (sy < B->y0 - 16 || sy > B->y1 + 16) continue;
-            car_shape(B, c, 1, 1, pass == 0);
-            if (pass == 1 && W.in_car && W.car == i && W.mode == MODE_PLAY && c->hp > 0 && c->fire <= 0) {
-                /* headlight glow ahead of the player's car */
-                float hx = c->x + cosf(c->a) * (MODELS[c->model].len * 0.5f + 4), hy = c->y + sinf(c->a) * (MODELS[c->model].len * 0.5f + 4);
-                pset(B, (int)sx_of(hx + sinf(c->a) * 2), (int)sy_of(hy - cosf(c->a) * 2), P_HEADL);
-                pset(B, (int)sx_of(hx - sinf(c->a) * 2), (int)sy_of(hy + cosf(c->a) * 2), P_HEADL);
+            if (sy < B->y0 - 18 || sy > B->y1 + 18) continue;
+            if (pass == 0) {
+                car_shape(B, c, 2, 2, true);
+                draw_car_lights(B, c);
+            } else {
+                /* Lower chassis + subtle 3D oblique raised cabin silhouette! */
+                car_shape(B, c, 0, 0, false);
+                car_shape(B, c, 0, -1, false);
             }
         }
         /* Remote Bluetooth player (P2) car */
         if (W.mp.linked && W.mp.peer_valid && W.mp.in_car) {
             float sy = sy_of(W.mp.py);
-            if (sy >= B->y0 - 16 && sy <= B->y1 + 16) {
+            if (sy >= B->y0 - 18 && sy <= B->y1 + 18) {
                 car_t pc;
                 memset(&pc, 0, sizeof(pc));
                 pc.used = 1;
@@ -430,12 +661,10 @@ static void draw_cars(const band_t *B)
                 pc.y = W.mp.py;
                 pc.a = W.mp.pa;
                 pc.hp = W.mp.hp;
-                car_shape(B, &pc, 1, 1, pass == 0);
-                if (pass == 1 && pc.hp > 0 && !W.mp.fire) {
-                    float hx = pc.x + cosf(pc.a) * (MODELS[pc.model].len * 0.5f + 4);
-                    float hy = pc.y + sinf(pc.a) * (MODELS[pc.model].len * 0.5f + 4);
-                    pset(B, (int)sx_of(hx + sinf(pc.a) * 2), (int)sy_of(hy - cosf(pc.a) * 2), P_HEADL);
-                    pset(B, (int)sx_of(hx - sinf(pc.a) * 2), (int)sy_of(hy + cosf(pc.a) * 2), P_HEADL);
+                if (pass == 0) car_shape(B, &pc, 2, 2, true);
+                else {
+                    car_shape(B, &pc, 0, 0, false);
+                    car_shape(B, &pc, 0, -1, false);
                 }
             }
         }
@@ -506,11 +735,16 @@ static void draw_fx(const band_t *B, bool text)
 static void draw_trees(const band_t *B)
 {
     for (int i = 0; i < D.nt; i++) {
+        int gx = D.tr[i].gx, gy = D.tr[i].gy;
         int x = D.tr[i].x, y = D.tr[i].y, r = D.tr[i].r;
-        if (y + r < B->y0 || y - r >= B->y1) continue;
+        if (gfx_maxi(gy, y) + r + 2 < B->y0 || gfx_mini(gy, y) - r - 2 >= B->y1) continue;
+        /* Soft ground shadow + visible brown 3D tree trunk + elevated oblique leafy crown */
+        fill_circle(B, gx + 2, gy + 1, gfx_maxi(2, r - 2), P_SHADOW);
+        int tx0 = gfx_mini(gx, x), tx1 = gfx_maxi(gx, x);
+        fill_rect(B, (tx0 + tx1) / 2 - 1, y, 2, gfx_maxi(2, gy - y + 1), P_DOCK_DK);
         fill_circle(B, x + 1, y + 1, r, P_TREE_DK);
         fill_circle(B, x, y, r, D.tr[i].kind == 3 ? P_GRASS : P_TREE);
-        fill_circle(B, x - r / 3, y - r / 3, r / 3, P_TREE_HI);
+        fill_circle(B, x - r / 3, y - r / 3, gfx_maxi(1, r / 3), P_TREE_HI);
     }
 }
 
@@ -622,15 +856,53 @@ static inline uint8_t window_col(const bld_t *b, uint32_t h)
     return (b->flags & BF_LIT) ? ((h & 3) ? P_WIN_ON : P_WIN_OFF) : ((h & 7) ? P_WIN_OFF : P_WIN_WARM);
 }
 
-/* A row of a lit (north or south) face: t is fixed for the row, the window column steps along x. */
+/* A row of a lit (north or south) face: t is fixed for the row, with storefront awnings & cornice detail. */
 static void face_ns(uint8_t *row, int x0, int x1, float yc, const vb_t *v, const bld_t *b, int floors, float tw,
-                    bool windows, uint8_t lit)
+                    bool windows, uint8_t lit, uint8_t dark)
 {
     if (x1 <= x0) return;
     bool north = yc < v->ry0;
     float e0 = north ? v->by0 : v->by1, e1 = north ? v->ry0 : v->ry1;
     float t = (e1 - e0) != 0 ? (yc - e0) / (e1 - e0) : 0;
     float fl = t * floors, ff = fl - floorf(fl);
+    /* Crisp architectural cornice ledge near the top of tall downtown skyscrapers */
+    if (!north && b->height >= 36 && fl > floors - 0.14f) {
+        span(row, x0, x1, dark);
+        return;
+    }
+    /* Street-level storefront awnings & bright shopfront windows on commercial south faces */
+    bool shop = !north && windows && b->height >= 16 && b->style != BS_HOUSE && b->style != BS_SHED && fl < 0.96f;
+    if (shop) {
+        float fx0 = v->bx0 + t * (v->rx0 - v->bx0), fx1 = v->bx1 + t * (v->rx1 - v->bx1);
+        if (fx1 - fx0 <= 0) { span(row, x0, x1, lit); return; }
+        if (fl >= 0.72f) {
+            static const uint8_t AWNING[5] = {
+                P_CAR + CC_RED * 2, P_CAR + CC_TEAL * 2, P_CAR + CC_BLUE * 2,
+                P_CAR + CC_YELLOW * 2, P_CAR + CC_GREEN * 2
+            };
+            uint8_t ac = AWNING[hash2(v->id, 13) % 5];
+            for (int x = x0; x < x1; x++) {
+                int stripe = (int)floorf((x - fx0) * 0.5f);
+                row[x] = (stripe & 1) ? P_WHITE : ac;
+            }
+            return;
+        }
+        if (fl > 0.14f) {
+            float k = tw / (fx1 - fx0), col = (x0 + 0.5f - fx0) * k;
+            uint8_t sw = (b->flags & BF_LIT) ? P_WIN_WARM : P_GLASS_HI;
+            for (int x = x0; x < x1; x++, col += k) {
+                uint8_t c = lit;
+                if (col > 0.1f && col < tw - 0.1f) {
+                    float cf = col - floorf(col);
+                    if (cf > 0.12f && cf < 0.88f) c = sw;
+                }
+                row[x] = c;
+            }
+            return;
+        }
+        span(row, x0, x1, dark);   /* dark sidewalk plinth base */
+        return;
+    }
     if (!windows || !(ff > 0.3f && ff < 0.8f)) { span(row, x0, x1, lit); return; }
     float fx0 = v->bx0 + t * (v->rx0 - v->bx0), fx1 = v->bx1 + t * (v->rx1 - v->bx1);
     if (fx1 - fx0 <= 0) { span(row, x0, x1, lit); return; }
@@ -701,8 +973,21 @@ static void roof_row(uint8_t *row, int ra, int rb, float yc, const vb_t *v, cons
             span(row, h0, rb, back);
             span(row, r0, r1, edge);
         }
-    } else if (b->height > 60) {   /* a frame on tower roofs */
-        if (fy > 0.3f && fy < 0.7f) {
+    } else if (b->height > 54) {   /* rooftop helipad or elevator penthouse on tall towers */
+        bool helipad = ((v->id & 1) == 0) && !(b->flags & (BF_BANK | BF_PRECINCT | BF_CLINIC | BF_GARAGE | BF_PAINT)) &&
+                       rw >= 14.0f && rh >= 14.0f;
+        if (helipad) {
+            if (fy > 0.22f && fy < 0.78f) {
+                int p0 = gfx_maxi(ra, RX(0.22f)), p1 = gfx_mini(rb, RX(0.78f));
+                int q0 = gfx_maxi(ra, RX(0.27f)), q1 = gfx_mini(rb, RX(0.73f));
+                if (fy < 0.27f || fy > 0.73f) span(row, p0, p1, P_LINE);
+                else {
+                    span(row, p0, p1, dark);
+                    span(row, p0, gfx_mini(p1, q0), P_LINE);
+                    span(row, gfx_maxi(p0, q1), p1, P_LINE);
+                }
+            }
+        } else if (fy > 0.3f && fy < 0.7f) {
             int f0 = RX(0.3f), f1 = RX(0.7f), i0 = RX(0.34f), i1 = RX(0.66f);
             if (fy < 0.34f || fy > 0.66f) span(row, gfx_maxi(ra, f0), gfx_mini(rb, f1), edge);
             else {
@@ -738,6 +1023,8 @@ static void draw_building(const band_t *B, const vb_t *v)
     bool windows = !(b->flags & BF_CRATE) && b->height >= 14;
     float tw = b->w * 2.0f, th = b->h * 2.0f;   /* window columns along each face */
     int wa = (int)ceilf(v->rx0 - 0.5f), wb = (int)ceilf(v->rx1 - 0.5f);   /* roof columns [wa, wb) */
+    int rya = (int)ceilf(v->ry0 - 0.5f), ryb = (int)ceilf(v->ry1 - 0.5f) - 1;
+    uint8_t tmp[LW];
     for (int y = ya; y < yb; y++) {
         float yc = y + 0.5f, lo = 0, hi = 1;
         /* the hull between footprint and roof: top edge by0 + t (ry0 - by0) <= yc */
@@ -757,20 +1044,56 @@ static void draw_building(const band_t *B, const vb_t *v)
         xa = gfx_maxi(xa, gfx_xa[y]), xb = gfx_mini(xb, gfx_xb[y]);
         if (xa >= xb) continue;
         uint8_t *row = gfx_row(B, y);
+        uint8_t *dst = v->occlude ? tmp : row;
         int ma = gfx_maxi(xa, wa), mb = gfx_mini(xb, wb);
-        face_ew(row, xa, gfx_mini(xb, wa), yc, true, v, b, floors, th, windows, dark);
-        face_ew(row, gfx_maxi(xa, wb), xb, yc, false, v, b, floors, th, windows, dark);
-        if (yc >= v->ry0 && yc < v->ry1) roof_row(row, ma, mb, yc, v, b, roof, edge, lit, dark);
-        else face_ns(row, ma, mb, yc, v, b, floors, tw, windows, lit);
+        face_ew(dst, xa, gfx_mini(xb, wa), yc, true, v, b, floors, th, windows, dark);
+        face_ew(dst, gfx_maxi(xa, wb), xb, yc, false, v, b, floors, th, windows, dark);
+        if (yc >= v->ry0 && yc < v->ry1) roof_row(dst, ma, mb, yc, v, b, roof, edge, lit, dark);
+        else face_ns(dst, ma, mb, yc, v, b, floors, tw, windows, lit, dark);
+        if (v->occlude) {
+            /* Dynamic early-GTA X-ray cutaway: ghost-transparent building + crystal-clear spotlight over player! */
+            float dy1 = (float)y - (D.psy - 4.0f);
+            float dy2 = (float)y - (D.p2sy - 4.0f);
+            bool on_roof_y = (y == rya || y == ryb);
+            bool in_roof_y = (yc >= v->ry0 && yc < v->ry1);
+            for (int x = xa; x < xb; x++) {
+                bool rim = (x == xa || x == xb - 1) ||
+                           (on_roof_y && x >= wa && x < wb) ||
+                           (in_roof_y && (x == wa || x == wb - 1));
+                float dx1 = (float)x - D.psx;
+                float d2 = dx1 * dx1 + dy1 * dy1;
+                if (D.has_p2) {
+                    float dx2 = (float)x - D.p2sx;
+                    float d2b = dx2 * dx2 + dy2 * dy2;
+                    if (d2b < d2) d2 = d2b;
+                }
+                if (d2 < 15.0f * 15.0f) {
+                    /* 100% clear X-ray window right around player & character outfit */
+                } else if (rim) {
+                    if (((x + y) & 1) == 0) row[x] = edge;
+                } else if (d2 < 32.0f * 32.0f) {
+                    /* 25% sparse translucent fade ring */
+                    if ((x & 1) == 0 && (y & 1) == 0) row[x] = tmp[x];
+                } else {
+                    /* 50% ghosted glass dither across the rest of the tall skyscraper */
+                    if (((x + y) & 1) == 0) row[x] = tmp[x];
+                }
+            }
+        }
     }
-    /* signs on special roofs */
+    /* signs on special roofs (and "H" helipad emblems on tall towers) */
     const char *sign = (b->flags & BF_BANK) ? "$" : (b->flags & BF_PRECINCT) ? "P" : (b->flags & BF_CLINIC) ? "+" :
                        (b->flags & BF_GARAGE) ? "G" : (b->flags & BF_PAINT) ? "S" : NULL;
+    uint8_t sc = (b->flags & BF_BANK) ? P_GOLD_DK : (b->flags & BF_PRECINCT) ? P_HEAT_B :
+                 (b->flags & BF_CLINIC) ? P_CASH : (b->flags & BF_GARAGE) ? P_HOME : P_PAD_HI;
+    if (!sign && b->height > 54 && (v->id & 1) == 0 && (v->rx1 - v->rx0) >= 14.0f && (v->ry1 - v->ry0) >= 14.0f) {
+        sign = "H";
+        sc = P_LINE;
+    }
     if (sign) {
-        uint8_t sc = (b->flags & BF_BANK) ? P_GOLD_DK : (b->flags & BF_PRECINCT) ? P_HEAT_B :
-                     (b->flags & BF_CLINIC) ? P_CASH : (b->flags & BF_GARAGE) ? P_HOME : P_PAD_HI;
         int cx = (int)((v->rx0 + v->rx1) / 2), cy = (int)((v->ry0 + v->ry1) / 2);
-        if (cy - 3 < B->y1 && cy + 4 >= B->y0) draw_text(B, sign, cx - 2, cy - 3, sc, 1);
+        bool skip_sign = v->occlude && (dist2((float)cx, (float)cy, D.psx, D.psy - 4.0f) < 22.0f * 22.0f);
+        if (!skip_sign && cy - 3 < B->y1 && cy + 4 >= B->y0) draw_text(B, sign, cx - 2, cy - 3, sc, 1);
     }
 }
 
@@ -988,6 +1311,10 @@ static void menu_main(const band_t *B)
     mlabel(B, W.menu_from == MODE_TITLE ? "RING ROAD" : "PAUSED", 11, P_GOLD);
     snprintf(t, sizeof(t), "$%ld  X%d", (long)W.cash, W.mult);
     mlabel(B, t, 22, P_CASH);
+    if (W.menu_from == MODE_PLAY) {
+        /* Compact mini-portrait of your randomized character's current street outfit */
+        draw_person_outfit(B, 37, 28 + s_my, 1.0f, 0.35f, &W.outfit, PS_WALK, 0.0f, false);
+    }
     mbutton(B, 0, W.menu_from == MODE_TITLE ? "BACK" : "RESUME", P_CASH, NULL, 0);
     mbutton(B, 1, "MAP", P_WHITE, NULL, 0);
     mbutton(B, 2, "HELP", P_WHITE, NULL, 0);
@@ -1134,6 +1461,7 @@ void draw_band(const band_t *B)
     int64_t t0 = plat_now_us(), t1;
 #define PROF(k) (t1 = plat_now_us(), draw_prof_us[k] += (uint32_t)(t1 - t0), t0 = t1)
     draw_ground(B);
+    draw_bld_shadows(B);
     PROF(0);
     draw_markers(B);
     draw_cars(B);
@@ -1143,10 +1471,23 @@ void draw_band(const band_t *B)
     PROF(1);
     draw_trees(B);
     PROF(2);
+    /* Two-pass oblique depth split: buildings north of player draw behind the character's head,
+     * while tall buildings south/beside the player draw after (with X-ray cutaway transparency!). */
+    bool split_player = !W.in_car && (W.mode == MODE_PLAY || W.mode == MODE_DOWN || W.mode == MODE_PAUSE);
     for (int i = 0; i < D.nb; i++) {
         const vb_t *v = &D.vb[i];
+        if (split_player && v->by1 > D.psy + 0.5f) continue;
         if (fmaxf(v->by1, v->ry1) < B->y0 || fminf(v->by0, v->ry0) >= B->y1) continue;
         draw_building(B, v);
+    }
+    if (split_player) {
+        draw_player_sprite(B);
+        for (int i = 0; i < D.nb; i++) {
+            const vb_t *v = &D.vb[i];
+            if (v->by1 <= D.psy + 0.5f) continue;
+            if (fmaxf(v->by1, v->ry1) < B->y0 || fminf(v->by0, v->ry0) >= B->y1) continue;
+            draw_building(B, v);
+        }
     }
     PROF(3);
     draw_target_arrow(B);

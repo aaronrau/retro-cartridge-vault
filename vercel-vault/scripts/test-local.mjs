@@ -50,6 +50,11 @@ try {
   const html = await (await fetch(`${BASE}/`)).text();
   assert(html.includes("RETRO CARTRIDGE VAULT"), "index.html should render");
   assert(html.includes("waveshare-hand-hero.jpg"), "hero image should render");
+  assert(
+    html.includes("https://www.amazon.com/Waveshare-ESP32-S3-Development-Resolution-Microphones/dp/B0GGY19TF9"),
+    "Amazon device buy link should render"
+  );
+  assert(html.includes('id="hero-buy-btn"'), "Amazon device buy button should render");
   assert(!html.includes("github.com"), "external GitHub repo link must not exist");
 
   const st = await (await fetch(`${BASE}/api/status`)).json();

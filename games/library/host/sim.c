@@ -10,6 +10,8 @@
 double host_t = 0.0;
 extern bool host_play_called;
 extern bool host_installing;
+extern int  host_sync_count;
+extern int  host_poweroff_count;
 extern lib_game_t host_inst_game;
 
 #define MAX_SNAPS 16
@@ -245,8 +247,9 @@ int main(int argc, char **argv)
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=SHELF")) fails++;
 
-    /* 11. Hold PWR -> MODE_WIFI -> Tap PHONE SETUP AP (y=74) -> MODE_AP_SETUP */
-    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.15);
+    /* 11. Tap top WIFI pill -> MODE_WIFI -> Tap PHONE SETUP AP (y=74) -> MODE_AP_SETUP */
+    dn.x = 77; dn.y = 16; up.x = 77; up.y = 16;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=WIFI")) fails++;
     dn.x = 77; dn.y = 74; up.x = 77; up.y = 74;
@@ -255,12 +258,80 @@ int main(int argc, char **argv)
     if (!strstr(st, "mode=AP_SETUP")) fails++;
     snap("11_ap_setup");
 
-    /* 12. Cancel back to Shelf & touch-hold 1.0s -> also opens WIFI setup */
-    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.15);
+    /* 12. Cancel back to Shelf (cur=4 chomp) -> step twice to Mini GP (cur=1):
+     *     (a) Routine background sync with unchanged 5 games preserves cur=1 (minigp)!
+     *     (b) Background sync discovering brand-new GigaWatt glides straight to cur=5 (gigawatt)! */
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.10); /* AP_SETUP -> WIFI */
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.15); /* WIFI -> SHELF */
+    lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.25); /* cur -> 0 (monvale) */
+    lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.35); /* cur -> 1 (minigp) */
+    {
+        lib_game_t g8[8];
+        memset(g8, 0, sizeof(g8));
+        snprintf(g8[0].id, 24, "monvale");   snprintf(g8[0].name, 24, "MONSTER VALE"); snprintf(g8[0].ver, 16, "2.2.0"); g8[0].shell = 0; g8[0].icon = 0;
+        snprintf(g8[1].id, 24, "minigp");    snprintf(g8[1].name, 24, "MINI GP");      snprintf(g8[1].ver, 16, "1.1.2"); g8[1].shell = 1; g8[1].icon = 1;
+        snprintf(g8[2].id, 24, "ringroad");  snprintf(g8[2].name, 24, "RING ROAD");    snprintf(g8[2].ver, 16, "1.4.1"); g8[2].shell = 2; g8[2].icon = 2;
+        snprintf(g8[3].id, 24, "lamplight"); snprintf(g8[3].name, 24, "LAMPLIGHT");    snprintf(g8[3].ver, 16, "1.2.1"); g8[3].shell = 3; g8[3].icon = 3;
+        snprintf(g8[4].id, 24, "chomp");     snprintf(g8[4].name, 24, "CHOMP PET");    snprintf(g8[4].ver, 16, "1.3.1"); g8[4].shell = 4; g8[4].icon = 4;
+        snprintf(g8[5].id, 24, "gigawatt");  snprintf(g8[5].name, 24, "GIGAWATT");     snprintf(g8[5].ver, 16, "1.2.1"); g8[5].shell = 5; g8[5].icon = 5;
+        snprintf(g8[6].id, 24, "cryptrush"); snprintf(g8[6].name, 24, "CRYPT RUSH");   snprintf(g8[6].ver, 16, "1.1.0"); g8[6].shell = 6; g8[6].icon = 6;
+        snprintf(g8[7].id, 24, "warpdrift"); snprintf(g8[7].name, 24, "WARP DRIFT");   snprintf(g8[7].ver, 16, "1.1.0"); g8[7].shell = 7; g8[7].icon = 7;
+        g8[5].size = 703552; g8[6].size = 766624; g8[7].size = 757104;
+
+        /* (a) Routine background refresh (same 5 games) must NOT yank focus away from Mini GP! */
+        lib_on_catalog(g8, 5);
+        step_time(0.2);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "games=5") || !strstr(st, "cur=1:minigp")) fails++;
+
+        /* (b) Pressing PWR on the Library shelf triggers immediate catalog sync right on the shelf! */
+        int before_sync = host_sync_count;
+        lib_post_simple(EV_PWR_TAP, 0, 0);
+        step_time(0.15);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "mode=SHELF") || host_sync_count != before_sync + 1) fails++;
+
+        /* (c) New game arrives via Upload Studio -> auto-sync glides smoothly to GigaWatt! */
+        lib_on_catalog(g8, 6);
+        step_time(2.5);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "games=6") || !strstr(st, "cur=5:gigawatt")) fails++;
+        snap("12_shelf_gigawatt");
+
+        /* (d) All 8 games sync (adds Crypt Rush icon=6 & Warp Drift icon=7) -> glides to Crypt Rush! */
+        lib_on_catalog(g8, 8);
+        step_time(2.5);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "games=8") || !strstr(st, "cur=6:cryptrush")) fails++;
+        snap("13_shelf_cryptrush");
+
+        /* (e) Step to Warp Drift (cur=7, icon=7) and wrap to Monster Vale (cur=0, icon=0) */
+        lib_post_simple(EV_BOOT_UP, 0, 0);
+        step_time(1.0);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "cur=7:warpdrift")) fails++;
+        snap("14_shelf_warpdrift");
+
+        lib_post_simple(EV_BOOT_UP, 0, 0); /* wraps 7 -> 0 Monster Vale */
+        step_time(1.5);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "cur=0:monvale")) fails++;
+        snap("15_shelf_monvale_v220");
+    }
+    /* Touch-hold 1.0s -> opens WIFI setup */
     dn.x = 77; dn.y = 62; up.x = 77; up.y = 62;
     lib_post(&dn); step_time(1.0); lib_post(&up); step_time(0.1);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=WIFI")) fails++;
+
+    /* 13. Hold PWR -> powers off device (mode=DARK); subsequent PWR press wakes straight to SHELF! */
+    int po0 = host_poweroff_count;
+    lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.15);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=DARK") || host_poweroff_count != po0 + 1) fails++;
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.15);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=SHELF")) fails++;
 
     write_sheet("out/01_cartridge_library.png", 4);
     printf("LIBRARY SIM: %d failures\n", fails);
