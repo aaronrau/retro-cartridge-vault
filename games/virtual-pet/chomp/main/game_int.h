@@ -29,13 +29,32 @@ typedef enum { WISH_NONE, WISH_ROLL, WISH_SNACK, WISH_DARK, WISH_TICKLE, WISH_ON
 typedef enum { ASK_NONE, ASK_TUMMY, ASK_FUN, ASK_ZIP, ASK_MESS, ASK_SUPPER } ask_t;
 typedef enum { GAME_NONE, GAME_SAYS, GAME_STARE, GAME_RAIN, GAME_ALPHA, GAME_LR, GAME_STATUE, GAME_SEEK,
                GAME_COUNT } minigame_t;
-typedef enum { PANEL_CLOSED, PANEL_MAIN, PANEL_FOOD, PANEL_GAMES, PANEL_BOOK, PANEL_HELP, PANEL_SOUND } panel_t;
+typedef enum { PANEL_CLOSED, PANEL_MAIN, PANEL_FOOD, PANEL_GAMES, PANEL_BOOK, PANEL_HELP, PANEL_SOUND,
+               PANEL_EVO, PANEL_WORDS, PANEL_SETUP } panel_t;
+
+/* Four clear action-driven Tamagotchi evolution paths */
+enum { EVO_FEED = 0, EVO_PLAY = 1, EVO_TALK = 2, EVO_CARE = 3, EVO_PATHS = 4 };
 
 /* Sound is available before hatching, too. Coordinates are logical screen pixels. */
 #define EGG_SOUND_X (LC - 39)
 #define EGG_SOUND_Y 119
 #define EGG_SOUND_W 78
 #define EGG_SOUND_H 18
+
+/* 3 round Tamagotchi shell buttons hugging the lower circular bezel (all r <= 71.0 <= JAR_R) */
+#define DOCK_BTN_R    15
+#define DOCK_L_X      44
+#define DOCK_L_Y      121
+#define DOCK_C_X      77
+#define DOCK_C_Y      133
+#define DOCK_R_X      110
+#define DOCK_R_Y      121
+
+/* Quick 4-food / 3-game picker bar cleanly in upper sky above Chomp (r <= 70.9 <= JAR_R) */
+#define TRAY_X        23
+#define TRAY_Y        31
+#define TRAY_W        108
+#define TRAY_H        22
 
 /* help.c: the tutorial pages (markup described there) */
 typedef struct {
@@ -100,7 +119,10 @@ typedef struct __attribute__((packed)) {
     /* added in v6 (from the padding, zero in older saves) */
     uint8_t visits_ex;       /* v6 visitors met (bits 0..4 for VIS_DUCK..VIS_SPIDER) */
     uint8_t tricks_done;     /* v6 funny interactions discovered */
-    uint8_t pad[256 - 93 - 2 * L_HOT_END_];   /* 93 = every other field, CRC included */
+    /* added in v2.0 (from the padding, zero in older saves -> backwards compatible!) */
+    uint8_t evo_xp;          /* actions earned toward next stage */
+    uint8_t path_pts[4];     /* 0=FEED(Chef Chonk), 1=PLAY(Star Champ), 2=TALK(Sweetie), 3=CARE(Sir Chomps) */
+    uint8_t pad[256 - 98 - 2 * L_HOT_END_];   /* 98 = every other field, CRC included */
     uint32_t crc;
 } pet_save_t;
 _Static_assert(sizeof(pet_save_t) == 256, "save record must be 256 bytes");
@@ -403,6 +425,11 @@ typedef struct {
     int duck_taps;
     float glow_t;                /* firefly eaten: glowing sparkles */
     int tip_idx;
+    /* v2.0 Tamagotchi evolution & streamlined UX */
+    float evo_cool[4];           /* short per-path anti-spam cooldown (s) */
+    float evo_flash_t;           /* evolution sparkle celebration timer */
+    bool  reset_confirm;         /* SETUP tab: tap NEW EGG twice to confirm */
+    bool  nap_credit_done;       /* current nap already awarded CARE evo credit */
 } game_t;
 
 extern game_t G;
@@ -430,6 +457,11 @@ void spawn_crumbs(int n, float x, float y);
 uint8_t body_colour(void);
 float stage_radius(void);
 hat_t form_hat_of(int form);
+int   evo_need_for_stage(stage_t st);
+int   evo_leading_path(void);
+int   evo_form_for_path(int path);
+const char *evo_form_name(int form);
+void  award_evo(int path, int pts, bool bypass_cool);
 bool captions_top(void);
 void draw_food(const band_t *B, int f, int x, int y, int s);
 

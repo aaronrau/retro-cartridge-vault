@@ -27,7 +27,7 @@ static const char *TAG = "sense";
 #define PIN_TP_INT 11
 #define PIN_TP_RST 2
 #define TP_ADDR    0x5A
-#define BOOT_TAP_US 250000
+#define BOOT_TAP_US 155000
 #define PWR_TAP_US  1000000
 #define PWR_HOLD_US 1500000
 

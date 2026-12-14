@@ -353,7 +353,8 @@ static void draw_shelf(const band_t *B)
                  : (L.net.wifi == WIFI_AP_MODE) ? P_CYAN : P_RED;
     /* Compact tappable top WIFI pill (y=11..23, strictly inside top circular chord) */
     char hdr[32];
-    if (L.ngames > 0) snprintf(hdr, sizeof(hdr), "WIFI %d/%d", L.cur + 1, L.ngames);
+    if (L.net.wifi == WIFI_CONNECTING) snprintf(hdr, sizeof(hdr), "JOIN...");
+    else if (L.ngames > 0) snprintf(hdr, sizeof(hdr), "WIFI %d/%d", L.cur + 1, L.ngames);
     else if (L.net.syncing) snprintf(hdr, sizeof(hdr), "SYNC");
     else snprintf(hdr, sizeof(hdr), "WIFI");
     int hw = text_width(hdr, 1);
@@ -731,28 +732,21 @@ static void draw_wifi_scan(const band_t *B)
 /* --- 4c. On-Device Circular Touch Keyboard for Wi-Fi Password (MODE_KEYB) --- */
 static void draw_keyb(const band_t *B)
 {
-    static const char KB_KEYS[3][28] = {
-        { 'a','b','c','d','e','f','g',
-          'h','i','j','k','l','m','n',
-          'o','p','q','r','s','t','u',
-          'v','w','x','y','z','_','<' },
-        { 'A','B','C','D','E','F','G',
-          'H','I','J','K','L','M','N',
-          'O','P','Q','R','S','T','U',
-          'V','W','X','Y','Z','-','<' },
-        { '1','2','3','4','5','6','7',
-          '8','9','0','!','@','#','$',
-          '%','^','&','*','(',')','+',
-          '.',',','?','/',':','=','<' },
-    };
     fill_rect(B, 0, 0, LW, LH, P_BG);
 
     char title[16];
     snprintf(title, sizeof(title), "%.12s", L.kb_ssid);
     draw_label(B, title, 13, P_GOLD, 1);
 
+    uint8_t page = (uint8_t)(L.kb_page % LIB_KB_PAGES);
+    static const uint8_t KCOL[LIB_KB_PAGES] = {P_CYAN, P_GOLD, P_WHITE, P_GREEN};
+    static const uint8_t KED[LIB_KB_PAGES]  = {P_PANEL_EDGE, P_GOLD, P_PANEL_EDGE, P_GREEN};
+    static const uint8_t BEDGE[LIB_KB_PAGES]= {P_CYAN, P_GOLD, P_CYAN, P_GREEN};
+    uint8_t kcol = KCOL[page];
+    uint8_t ked  = KED[page];
+
     /* Password text input box (cyan = lowercase, gold = UPPERCASE, white = digits/symbols) */
-    draw_box(B, 20, 24, 115, 16, P_INK, L.kb_page == 1 ? P_GOLD : P_CYAN);
+    draw_box(B, 20, 24, 115, 16, P_INK, BEDGE[page]);
     const char *vis = L.kb_pass;
     int vlen = L.kb_len;
     if (vlen > 16) { vis = L.kb_pass + (vlen - 16); vlen = 16; }
@@ -760,31 +754,48 @@ static void draw_keyb(const band_t *B)
         char cs[2] = {vis[i], '\0'};
         uint8_t cc = (vis[i] >= 'a' && vis[i] <= 'z') ? P_CYAN
                    : (vis[i] >= 'A' && vis[i] <= 'Z') ? P_GOLD : P_WHITE;
-        draw_text(B, cs, 24 + i * 6, 29, cc, 1);
+        if (vis[i] == ' ') {
+            /* Visible faint space marker inside password preview box */
+            fill_rect(B, 24 + i * 6 + 1, 35, 3, 1, P_DGREY);
+        } else {
+            draw_text(B, cs, 24 + i * 6, 29, cc, 1);
+        }
     }
     if (D.blink) draw_text(B, "_", 24 + vlen * 6, 29, P_WHITE, 1);
 
     /* 4 rows x 7 cols of large tappable keys cleanly inside circle (x=15..140) */
-    const char *map = KB_KEYS[L.kb_page % 3];
-    uint8_t kcol = (L.kb_page == 0) ? P_CYAN : (L.kb_page == 1 ? P_GOLD : P_WHITE);
-    uint8_t ked  = (L.kb_page == 1) ? P_GOLD : P_PANEL_EDGE;
+    const char *map = LIB_KB_KEYS[page];
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 7; col++) {
             int kx = 15 + col * 18;
             int ky = 44 + row * 16;
             char ch = map[row * 7 + col];
-            bool is_del = (row == 3 && col == 6);
-            char ks[2] = {ch, '\0'};
-            draw_box(B, kx, ky, 17, 15, is_del ? P_RED_DK : P_PANEL,
-                     is_del ? P_GOLD : ked);
-            draw_text(B, ks, kx + 6, ky + 4, is_del ? P_GOLD : kcol, 1);
+            bool is_del = (ch == '\b');
+            bool is_spc = (ch == ' ');
+            draw_box(B, kx, ky, 17, 15,
+                     is_del ? P_RED_DK : (is_spc ? P_BLUE_DK : P_PANEL),
+                     is_del ? P_GOLD : (is_spc ? P_CYAN : ked));
+            if (is_del) {
+                /* Unmistakable left-arrow backspace icon (never confused with '<' symbol!) */
+                fill_rect(B, kx + 4, ky + 7, 9, 1, P_GOLD);
+                fill_rect(B, kx + 5, ky + 6, 2, 3, P_GOLD);
+                fill_rect(B, kx + 6, ky + 5, 1, 5, P_GOLD);
+            } else if (is_spc) {
+                /* Clear spacebar cup icon |_ _| */
+                fill_rect(B, kx + 4, ky + 9, 9, 2, P_WHITE);
+                fill_rect(B, kx + 4, ky + 7, 2, 2, P_WHITE);
+                fill_rect(B, kx + 11, ky + 7, 2, 2, P_WHITE);
+            } else {
+                char ks[2] = {ch, '\0'};
+                draw_text(B, ks, kx + 6, ky + 4, kcol, 1);
+            }
         }
     }
 
-    static const char *const MLBL[3] = {"LOW", "CAP", "123"};
-    draw_btn(B, 28, 112, 30, 16, P_PURPLE_DK, L.kb_page == 1 ? P_GOLD : P_CYAN, MLBL[L.kb_page % 3], kcol);
-    draw_btn(B, 61, 112, 34, 16, P_GREEN_DK,  P_GREEN,      "JOIN",              P_WHITE);
-    draw_btn(B, 98, 112, 29, 16, P_PANEL,     P_PANEL_EDGE, "BACK",              P_WHITE);
+    static const char *const MLBL[LIB_KB_PAGES] = {"LOW", "CAP", "123", "SYM"};
+    draw_btn(B, 28, 112, 30, 16, P_PURPLE_DK, BEDGE[page], MLBL[page], kcol);
+    draw_btn(B, 61, 112, 34, 16, P_GREEN_DK,  P_GREEN,     "JOIN",     P_WHITE);
+    draw_btn(B, 98, 112, 29, 16, P_PANEL,     P_PANEL_EDGE,"BACK",     P_WHITE);
 }
 
 /* --- 5. SoftAP Setup Portal Active Screen (MODE_AP_SETUP) --- */
@@ -822,8 +833,15 @@ void draw_band(const band_t *B)
     if (L.banner_t > 0) {
         int bh = L.banner_b[0] ? 28 : 18;
         int by = LC - bh / 2;
-        draw_box(B, 18, by, LW - 36, bh, P_INK, P_GOLD);
-        draw_label(B, L.banner_a, by + 5, P_GOLD, 1);
+        uint8_t bed = P_GOLD;
+        if (!strncmp(L.banner_a, "WIFI ONLINE", 11) || !strncmp(L.banner_a, "WIFI READY", 10) ||
+            !strcmp(L.banner_a, "SYNCED!")) {
+            bed = P_GREEN;
+        } else if (!strncmp(L.banner_a, "WIFI FAILED", 11)) {
+            bed = P_RED;
+        }
+        draw_box(B, 18, by, LW - 36, bh, P_INK, bed);
+        draw_label(B, L.banner_a, by + 5, bed, 1);
         if (L.banner_b[0]) draw_label(B, L.banner_b, by + 16, P_WHITE, 1);
     }
 

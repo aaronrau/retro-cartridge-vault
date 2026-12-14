@@ -20,12 +20,12 @@
 
 static const char *TAG = "voice";
 
-#define PREROLL_FRAMES 18     /* 18 x 32 ms = 576 ms: the 256 ms hold plus 320 ms before it */
-#define HOLD_FRAMES    8      /* BOOT held 256 ms = talking (a shorter press is a tap, sense.c) */
+#define PREROLL_FRAMES 18     /* 18 x 32 ms = 576 ms: pre-roll before button hold engages */
+#define HOLD_FRAMES    5      /* BOOT held 160 ms = talking (a shorter press is a tap, sense.c) */
 #define BLOW_FRAMES    12     /* 384 ms of loud, unbroken sound with nobody holding BOOT */
 #define BLOW_LEVEL     0.8f   /* about -22 dBFS */
-#define SPEECH_LEVEL   0.45f  /* about -38 dBFS: a frame with someone talking in it */
-#define S2I_FALLBACK   0.6f   /* MultiNet heard nothing usable: an unsure s2i answer this sure still stands */
+#define SPEECH_LEVEL   0.28f  /* about -46.5 dBFS: picks up normal arm's-length speaking */
+#define S2I_FALLBACK   0.45f  /* MultiNet heard nothing: solid s2i guess beats unknown */
 #define TAIL_FRAMES    2      /* 64 ms more audio after the 64 ms release debounce */
 #define FLUSH_FRAMES   40     /* up to 1.28 s of silence to make MultiNet decide */
 #define MN_WINDOW_MS   8000   /* longest utterance per press */
@@ -254,6 +254,10 @@ static void listen_task(void *arg)
     int64_t det_us = 0, det_max = 0, t_release = 0;
     int16_t peak_max = 0;
     esp_codec_dev_handle_t mic = board_mic();
+    if (mic) {
+        esp_codec_dev_set_in_gain(mic, 36.0f);   /* +6 dB sensitivity for natural arm's-length voice */
+        ESP_LOGI(TAG, "mic gain boosted to 36 dB");
+    }
 
     /* 3. Main loop: one 32 ms frame per iteration. */
     while (1) {
@@ -397,10 +401,7 @@ static void listen_task(void *arg)
                             s2i_answered = true;
                             break;
                         }
-                        if (mode == VOICE_S2I_HYBRID && sr.unknown > sr.prob[0]) {
-                            s2i_rejected = true;    /* MultiNet's answer would be vetoed: don't wait */
-                            break;
-                        }
+                        /* Do NOT abort MultiNet7 on s2i unknown: let MultiNet7's 2.7 MB ASR finish! */
                     }
                     if (i < TAIL_FRAMES &&
                         esp_codec_dev_read(mic, stereo, chunk * 2 * sizeof(int16_t)) == ESP_CODEC_DEV_OK) {
@@ -455,17 +456,18 @@ static void listen_task(void *arg)
                          (s == ESP_MN_STATE_TIMEOUT ? "timeout" : "nothing"),
                          frames ? det_us / frames : 0, det_max, flush, t_release ? (t_decided - t_release) / 1000 : 0);
                 audio_mark_request(t_release ? t_release : t_decided);
-                /* Hybrid: s2i was not confident, so MultiNet's answer stands only if s2i also ranks
-                 * that intent in its top 3 and does not think "none of these" is likelier. On the
-                 * board test this cut answers to non-phrases from 23 % to 13 % (see README). */
+                /* Hybrid fusion: trust MultiNet7's full 2.7 MB real-human English ASR! Only veto
+                 * MultiNet7 if its own confidence is ultra-weak (< 0.20) AND s2i is strongly sure
+                 * the audio was just silence/background noise (unknown > 0.85). */
                 bool veto = false;
                 if (!s2i_answered && !s2i_rejected && s2i_have && res && res->num) {
                     int mi = res->command_id[0] - 1;
                     bool agree = false;
                     for (int k = 0; k < sr.n; k++) agree |= sr.intent[k] == mi;
-                    veto = !agree || sr.unknown > sr.prob[0];
-                    if (veto) ESP_LOGI(TAG, "s2i %s multinet's %s", s_s2i_mode == VOICE_S2I_HYBRID ? "vetoes" :
-                                       "would veto", dialog_intent_name(mi));
+                    veto = !agree && res->prob[0] < 0.20f && sr.unknown > 0.85f;
+                    if (veto) ESP_LOGI(TAG, "s2i %s weak multinet %s (p=%.3f unk=%.3f)",
+                                       s_s2i_mode == VOICE_S2I_HYBRID ? "vetoes" : "would veto",
+                                       dialog_intent_name(mi), res->prob[0], sr.unknown);
                 }
                 /* MultiNet heard nothing, but s2i's best guess is fairly sure and beats "none of these":
                  * answer with it. On the board this took phrases from 89 to 97 % correct, answering 1 of

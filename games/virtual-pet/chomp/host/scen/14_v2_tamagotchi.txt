@@ -1,0 +1,125 @@
+# Chomp v2.0 Tamagotchi Redesign: round bottom buttons + perched Chomp verification
+seed 42
+wait 0.4
+snap egg
+expect stage == 0
+
+# 1. Tap Egg 3x to hatch into BABY perched right on top of the round buttons
+tap 77 77
+wait 0.3
+tap 77 77
+wait 0.3
+tap 77 77
+wait 4.5
+status
+expect stage == 1
+snap baby
+
+# 2. Tap left round FEED button (44, 121) -> opens upper 4-food bar cleanly above Chomp
+tap 44 121
+wait 0.3
+snap feed_tray
+# Pick FRUIT (2nd item at x=63, y=42) -> drops from tray into Chomp's mouth!
+tap 63 42
+wait 1.8
+status
+
+# 3. Tap center round PLAY button (77, 133) -> opens upper 3-game bar
+tap 77 133
+wait 0.3
+snap play_tray
+# Pick L/R (1st item at x=41, y=42)
+tap 41 42
+wait 2.5
+snap game_lr
+# Exit game cleanly via PWR
+pwr
+wait 0.5
+
+# 4. Mess -> right round button lights up WASH!
+set MESS 1
+wait 0.4
+snap mess_wash
+expect mess >= 1
+# Tap WASH (right round button 110, 121)
+tap 110 121
+wait 0.4
+expect mess == 0
+
+# 5. Tap NAP (right round button 110, 121) -> cozy nap with WAKE button!
+tap 110 121
+wait 1.8
+snap sleeping
+# Tap WAKE (right round button 110, 121)
+tap 110 121
+wait 0.5
+status
+
+# 6. Voice test: Unrecognized speech (-1) -> speaks & shows specific words it understands!
+hear -1 900 0.0
+wait 0.6
+snap voice_unknown
+# Recognized speech: I LOVE YOU -> hearts & TALK path XP!
+hear LOVE 800 0.95
+wait 0.6
+snap voice_love
+
+# 7. 2nd hardware button (PWR) cycles: EVO PATH -> WORDS -> SETUP -> Close!
+pwr
+wait 0.3
+snap pwr_evo
+pwr
+wait 0.3
+snap pwr_words
+pwr
+wait 0.3
+snap pwr_setup
+pwr
+wait 0.3
+
+sheet v2_ui_flow.png 4
+
+# 8. Visual Showcase of ALL Stages & ALL 4 Distinct Adult Evolutions (including upright gravity!)
+upright
+set STAGE 1
+wait 0.5
+snap stage_baby
+
+set STAGE 2
+wait 0.5
+snap stage_kid
+
+set STAGE 3
+wait 0.5
+snap stage_teen
+
+set STAGE 4
+set FORM 3
+wait 0.5
+snap adult_chef_chonk
+
+set FORM 4
+wait 0.5
+snap adult_star_champ
+
+set FORM 5
+wait 0.5
+snap adult_sweetie
+
+set FORM 1
+wait 0.5
+snap adult_sir_chomps
+
+# Test tilting left/right while held upright: Chomp rolls smoothly ON TOP OF the side round button!
+tilt -0.6 0.8 0.1
+wait 0.8
+snap upright_left_perch
+flat
+
+sheet v2_evolutions.png 4
+
+# 9. Regression test: hungry attention call lasting >30s must NEVER freeze/loop!
+set TUMMY 20
+wait 32
+expect ask == 1
+status

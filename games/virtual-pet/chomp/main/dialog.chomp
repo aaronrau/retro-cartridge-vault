@@ -22,28 +22,28 @@
 voice speed=70 pitch=52 throat=120 mouth=150
 min_prob 0.12
 
-greeting [happy] : Hello. Snack?
-fallback [sad]   : Huh? | Say again. | My ears are full of crumbs. | Was that food?
+greeting [happy] : Hello! Tap feed, play, or hold boot to talk!
+fallback [sad]   : Huh? Try saying: have a snack, play a game, or good night. | Say again? Try: tell me a joke, sing a song, or spin around. | I did not catch that. Try: hello, how are you, or i love you.
 
-intent HELLO       = HELLO | HI | HEY CHOMP | HI CHOMP | HELLO CHOMP | GOOD MORNING | GOOD EVENING
+intent HELLO       = HELLO | HI | HEY | HEY CHOMP | HI CHOMP | HI THERE | HELLO CHOMP | CHOMP | GOOD MORNING | GOOD EVENING
 intent NAME        = WHAT IS YOUR NAME | WHO ARE YOU
 intent HOW_ARE_YOU = HOW ARE YOU | HOW ARE YOU DOING | HOW DO YOU FEEL
 intent AGE         = HOW OLD ARE YOU
 intent MAKER       = WHO MADE YOU | WHERE DO YOU COME FROM
 intent FOOD        = WHAT DO YOU EAT | WHAT IS YOUR FAVORITE FOOD
 intent HUNGRY      = ARE YOU HUNGRY | DO YOU WANT A SNACK | ARE YOU STARVING
-intent FEED        = HAVE A SNACK | EAT A CHERRY | EAT SOME DOTS | HERE IS A COOKIE
+intent FEED        = HAVE A SNACK | FEED ME | FEED | SNACK | EAT | FOOD | EAT A CHERRY | EAT SOME DOTS | HERE IS A COOKIE
 intent COLOR       = WHAT IS YOUR FAVORITE COLOR
-intent JOKE        = TELL ME A JOKE | MAKE ME LAUGH | SAY SOMETHING FUNNY
+intent JOKE        = TELL ME A JOKE | JOKE | MAKE ME LAUGH | SAY SOMETHING FUNNY
 intent WHO_THERE   = WHO IS THERE | WHOS THERE
 intent LETTUCE_WHO = LETTUCE WHO
 intent OLIVE_WHO   = OLIVE WHO
 intent BOO_WHO     = BOO WHO
-intent GAME        = PLAY A GAME | LETS PLAY | LETS PLAY A GAME
+intent GAME        = PLAY A GAME | PLAY | GAME | LETS PLAY | LETS PLAY A GAME
 intent YES         = YES | YEAH | SURE | OKAY | YES PLEASE | OF COURSE
 intent NO          = NO | NOPE | NO THANKS | NOT NOW
 intent SCARE       = BOO | WATCH OUT | LOOK OUT | GHOST
-intent LOVE        = I LOVE YOU | YOU ARE CUTE | YOU ARE MY FRIEND
+intent LOVE        = I LOVE YOU | LOVE YOU | YOU ARE CUTE | YOU ARE MY FRIEND
 intent SAD         = I AM SAD | I HAD A BAD DAY
 intent THANKS      = THANK YOU | THANKS
 intent HELP        = WHAT CAN YOU DO | HELP | WHAT CAN I SAY
@@ -51,16 +51,16 @@ intent LOUDER      = VOLUME UP | SPEAK LOUDER | LOUDER
 intent QUIETER     = VOLUME DOWN | SPEAK SOFTER | QUIETER | BE QUIET
 intent BRIGHTER    = BRIGHTER | MORE LIGHT | SCREEN BRIGHTER
 intent DIMMER      = DIMMER | LESS LIGHT | SCREEN DIMMER
-intent SLEEP       = GO TO SLEEP | GOOD NIGHT | TAKE A NAP
-intent WAKE        = WAKE UP | RISE AND SHINE | TIME TO WAKE UP
-intent BYE         = GOODBYE | BYE BYE | SEE YOU LATER
+intent SLEEP       = GO TO SLEEP | GOOD NIGHT | TAKE A NAP | SLEEP | NAP | BEDTIME
+intent WAKE        = WAKE UP | WAKE | RISE AND SHINE | TIME TO WAKE UP
+intent BYE         = GOODBYE | BYE BYE | BYE | SEE YOU LATER
 intent REPEAT      = SAY THAT AGAIN | WHAT DID YOU SAY | REPEAT THAT
 intent WELL_DONE   = WELL DONE | GOOD JOB | NICE JOB | GOOD CHOMP
-intent SORRY       = I AM SORRY | I APOLOGIZE | SORRY CHOMP
-intent SPIN        = SPIN AROUND | DO A SPIN
-intent ROLL        = ROLL OVER | DO A ROLL
-intent BOW         = TAKE A BOW
-intent SING        = SING A SONG | SING FOR ME
+intent SORRY       = I AM SORRY | I APOLOGIZE | SORRY CHOMP | SORRY
+intent SPIN        = SPIN AROUND | DO A SPIN | SPIN
+intent ROLL        = ROLL OVER | DO A ROLL | ROLL
+intent BOW         = TAKE A BOW | BOW
+intent SING        = SING A SONG | SING FOR ME | SING
 intent TIME        = WHAT TIME IS IT | WHAT IS THE TIME
 intent FACE        = MAKE A SILLY FACE | SILLY FACE
 
@@ -95,7 +95,7 @@ state global
   LOVE        [love]  : I know. | Me too. Also snacks.
   SAD         [sad]   : Have a crumb. | Here. My best crumb.
   THANKS      [happy] : Yes.
-  HELP                : Say snack. Say game. Say good night. | Swipe in. Tap the book. Read.
+  HELP                : Try saying: have a snack, play a game, tell me a joke, or good night. | Hold boot and say: hello, how are you, sing a song, or spin around.
   LOUDER              : Louder.
   QUIETER             : Shh.
   BRIGHTER            : Light.

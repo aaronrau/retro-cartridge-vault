@@ -12,10 +12,12 @@ extern bool host_play_called;
 extern bool host_installing;
 extern int  host_sync_count;
 extern int  host_poweroff_count;
+extern bool host_defer_wifi_join;
 extern lib_game_t host_inst_game;
 extern void host_set_battery(int pct, bool charging, bool usb, bool present);
+extern void host_complete_wifi_join(bool ok, const char *err_msg);
 
-#define MAX_SNAPS 16
+#define MAX_SNAPS 20
 static uint8_t s_snaps[MAX_SNAPS][LW * LH];
 static char    s_names[MAX_SNAPS][32];
 static int     s_nsnaps = 0;
@@ -241,12 +243,34 @@ int main(int argc, char **argv)
     dn.x = 39; dn.y = 68; up.x = 39; up.y = 68;
     lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
     snap("10_wifi_keyb");
+    /* Cycle LOW -> CAP -> 123 (tap mode button x=42, y=120 twice), type '@' (col 4, row 1 -> x=95, y=68) */
+    dn.x = 42; dn.y = 120; up.x = 42; up.y = 120;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
+    dn.x = 95; dn.y = 68; up.x = 95; up.y = 68;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
+    snap("10b_keyb_123");
+    /* Cycle 123 -> SYM (tap mode button x=42, y=120), type '~' (col 0, row 0 -> x=22, y=50) */
+    dn.x = 42; dn.y = 120; up.x = 42; up.y = 120;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
+    dn.x = 22; dn.y = 50; up.x = 22; up.y = 50;
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
+    snap("10c_keyb_sym");
 
-    /* 10. Tap JOIN (x=78, y=120) -> connects to PHONE-HOTSPOT & returns to Shelf */
+    /* 10. Tap JOIN (x=78, y=120) -> MUST immediately flip from stale ONLINE to wifi=CONN ("JOIN..."),
+     *     then flip to wifi=ONLINE ("WIFI ONLINE!") only once association + DHCP actually succeed! */
+    host_defer_wifi_join = true;
     dn.x = 78; dn.y = 120; up.x = 78; up.y = 120;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.25);
+    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=SHELF")) fails++;
+    if (!strstr(st, "mode=SHELF") || !strstr(st, "wifi=CONN")) fails++;
+    snap("10d_wifi_joining");
+    host_complete_wifi_join(true, NULL);
+    step_time(0.15);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=SHELF") || !strstr(st, "wifi=ONLINE")) fails++;
+    snap("10e_wifi_online");
+    host_defer_wifi_join = false;
 
     /* 11. Tap top WIFI pill -> MODE_WIFI -> Tap PHONE SETUP AP (y=74) -> MODE_AP_SETUP */
     dn.x = 77; dn.y = 16; up.x = 77; up.y = 16;

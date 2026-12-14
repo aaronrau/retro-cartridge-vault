@@ -73,25 +73,29 @@ static void layout_captions(int mode)
     plat_unlock();
     s_nlines = 0;
     s_cap_mode = mode;
-    if (mode == 2 || mode == 5) {   /* the sound heading owns the rows above its choices */
-        static const int H[2] = {16, 25}, S[3] = {58, 67, 76};
-        if (mode == 2) wrap(cap[0], H, 2, C_HEARD);
-        wrap(cap[1], S, 3, C_SAY);
-    } else if (mode == 3 || mode == 4) {   /* a mini-game owns the score and picture rows: speech only */
-        static const int S3[3] = {54, 63, 72}, S4[3] = {78, 87, 96};
+    if (mode == 3 || mode == 4) {   /* mini-game owns top score row */
+        static const int S3[3] = {30, 39, 48}, S4[3] = {92, 101, 110};
         wrap(cap[1], mode == 3 ? S3 : S4, 3, C_SAY);
-    } else if (mode == 1) {
-        static const int H[2] = {16, 25}, S[3] = {36, 45, 54};
-        wrap(cap[0], H, 2, C_HEARD);
-        wrap(cap[1], S, 3, C_SAY);
-    } else {
-        static const int S[3] = {96, 105, 114}, H[2] = {125, 134};
-        wrap(cap[1], S, 3, C_SAY);
-        wrap(cap[0], H, 2, C_HEARD);
+    } else if (mode == 2) {         /* quick food/game tray open at y=31..53: keep caption cleanly below tray */
+        static const int S[1] = {56};
+        wrap(cap[1], S, 1, C_SAY);
+    } else if (mode == 1) {         /* spacious upper sky below minimal top HUD, wide enough for full 17-char phrases */
+        if (cap[0][0]) {
+            static const int H[1] = {31}, S[2] = {40, 49};
+            wrap(cap[0], H, 1, C_HEARD);
+            wrap(cap[1], S, 2, C_SAY);
+        } else {
+            static const int S[2] = {30, 39};
+            wrap(cap[1], S, 2, C_SAY);
+        }
+    } else {                        /* fallback lower zone */
+        static const int H[1] = {84}, S[2] = {93, 101};
+        wrap(cap[0], H, 1, C_HEARD);
+        wrap(cap[1], S, 2, C_SAY);
     }
 }
 
-bool captions_top(void) { return G.c.y > -8 || G.panel != PANEL_CLOSED; }
+bool captions_top(void) { return true; }
 
 /* ------------------------------------------------------------------ small shapes */
 
@@ -542,19 +546,197 @@ static void rot(float th, float ox, float oy, float *x, float *y)
 
 static void draw_egg(const band_t *B)
 {
-    int cx = LC + (int)lroundf(G.c.x + (G.egg_wobble > 0 ? sinf(G.t * 40) * 1.5f : 0)), cy = LC + (int)lroundf(G.c.y);
-    float pulse = 0.5f + 0.5f * sinf(G.t * 3);
-    fill_ellipse(B, cx, cy, 6 + (pulse > 0.8f), 8, C_EGG);
-    fill_circle(B, cx - 2, cy - 3, 1, C_EGG_SP);
-    fill_circle(B, cx + 3, cy + 1, 1, C_EGG_SP);
-    fill_circle(B, cx - 1, cy + 4, 0, C_EGG_SP);
+    int cx = LC + (int)lroundf(G.c.x + (G.egg_wobble > 0 ? sinf(G.t * 42) * 2.5f : 0)), cy = LC + (int)lroundf(G.c.y);
+    float pulse = 0.5f + 0.5f * sinf(G.t * 3.5f);
+    int rx = 14 + (pulse > 0.78f ? 1 : 0), ry = 18;
+    fill_ellipse(B, cx, cy, rx, ry, C_EGG);
+    fill_ellipse(B, cx - 4, cy - 6, 3, 5, C_WHITE);
+    fill_circle(B, cx - 5, cy - 2, 2, C_EGG_SP);
+    fill_circle(B, cx + 6, cy + 3, 3, C_EGG_SP);
+    fill_circle(B, cx - 3, cy + 9, 2, C_EGG_SP);
     if (G.hatch_hits >= 1) {
-        thick_line(B, cx - 5, cy - 1, cx - 2, cy + 1, 0.4f, C_BROWN_DK);
-        thick_line(B, cx - 2, cy + 1, cx + 1, cy - 1, 0.4f, C_BROWN_DK);
+        thick_line(B, cx - 10, cy - 2, cx - 3, cy + 2, 0.7f, C_BROWN_DK);
+        thick_line(B, cx - 3, cy + 2, cx + 2, cy - 3, 0.7f, C_BROWN_DK);
     }
     if (G.hatch_hits >= 2) {
-        thick_line(B, cx + 1, cy - 1, cx + 3, cy + 1, 0.4f, C_BROWN_DK);
-        thick_line(B, cx + 3, cy + 1, cx + 5, cy - 1, 0.4f, C_BROWN_DK);
+        thick_line(B, cx + 2, cy - 3, cx + 7, cy + 2, 0.7f, C_BROWN_DK);
+        thick_line(B, cx + 7, cy + 2, cx + 11, cy - 2, 0.7f, C_BROWN_DK);
+    }
+}
+
+/* Draw unmistakable stage & Adult-form features BEHIND Chomp's body (cape, wings, bunny ears, feet, arms) */
+static void draw_form_back(const band_t *B, int cx, int cy, float rx, float ry, uint8_t col)
+{
+    stage_t st = (stage_t)G.s.stage;
+    form_t fm = (st >= STAGE_GROWN) ? (form_t)G.s.form : FORM_NONE;
+    float bob = sinf(G.t * 7.0f);
+
+    /* STAR CHAMP: Fluttering red superhero cape behind body */
+    if (fm == FORM_WOBBLER) {
+        float fl = sinf(G.t * 10.0f) * 2.5f;
+        fill_tri(B, cx - rx * 0.75f, cy - ry * 0.2f, cx + rx * 0.75f, cy - ry * 0.2f,
+                 cx - rx * 1.35f + fl, cy + ry * 1.05f, C_RED);
+        fill_tri(B, cx - rx * 0.75f, cy - ry * 0.2f, cx + rx * 0.75f, cy - ry * 0.2f,
+                 cx + rx * 1.35f + fl, cy + ry * 1.05f, C_RED_SH);
+    }
+
+    /* SWEETIE: Tall fluffy pink bunny ears + fluttering white angel wings! */
+    if (fm == FORM_SOFTIE) {
+        int wf = (int)lroundf(sinf(G.t * 8.0f) * 2.5f);
+        /* Left & right angel wings */
+        fill_ellipse(B, cx - (int)(rx + 5), cy - 2 + wf, 6, 4, C_WHITE);
+        fill_ellipse(B, cx - (int)(rx + 4), cy + 3 + wf, 4, 3, C_CREAM);
+        fill_ellipse(B, cx + (int)(rx + 5), cy - 2 + wf, 6, 4, C_WHITE);
+        fill_ellipse(B, cx + (int)(rx + 4), cy + 3 + wf, 4, 3, C_CREAM);
+        /* Tall fluffy bunny ears rising high above head */
+        fill_ellipse(B, cx - (int)(rx * 0.48f), cy - (int)(ry + 8), 4, 10, C_PNK);
+        fill_ellipse(B, cx - (int)(rx * 0.48f), cy - (int)(ry + 7), 2, 7, C_CREAM);
+        fill_ellipse(B, cx + (int)(rx * 0.48f), cy - (int)(ry + 8), 4, 10, C_PNK);
+        fill_ellipse(B, cx + (int)(rx * 0.48f), cy - (int)(ry + 7), 2, 7, C_CREAM);
+    }
+
+    /* KID & TEEN: Cute round side ear-nubs */
+    if (st == STAGE_KID || st == STAGE_TEEN) {
+        int er = (st == STAGE_TEEN) ? 5 : 4;
+        fill_circle(B, cx - (int)(rx * 0.76f), cy - (int)(ry * 0.65f), er, col);
+        fill_circle(B, cx - (int)(rx * 0.76f), cy - (int)(ry * 0.65f), er - 2, C_BLUSH);
+        fill_circle(B, cx + (int)(rx * 0.76f), cy - (int)(ry * 0.65f), er, col);
+        fill_circle(B, cx + (int)(rx * 0.76f), cy - (int)(ry * 0.65f), er - 2, C_BLUSH);
+    }
+
+    /* TEEN & ADULTS: Expressive little arms on left/right sides */
+    if (st >= STAGE_TEEN && fm != FORM_SOFTIE) {
+        int aw = (int)lroundf(bob * (G.c.dance > 0 || G.c.hop > 0 ? 3.5f : 1.2f));
+        uint8_t acol = (fm == FORM_SIR) ? C_HAT_DK : (uint8_t)(col + 1);
+        fill_ellipse(B, cx - (int)(rx + 3), cy + 2 - aw, 4, 3, acol);
+        fill_ellipse(B, cx + (int)(rx + 3), cy + 2 + aw, 4, 3, acol);
+        /* CHEF CHONK holds a wooden spoon in right hand! */
+        if (fm == FORM_CHONK) {
+            int sx = cx + (int)(rx + 6), sy = cy - 4 + aw;
+            thick_line(B, (float)sx, (float)(sy + 7), (float)(sx + 2), (float)(sy - 6), 0.9f, C_BROWN);
+            fill_ellipse(B, sx + 2, sy - 7, 3, 4, C_TAN);
+        }
+        /* SIR CHOMPS holds a gentleman's walking cane! */
+        if (fm == FORM_SIR) {
+            int sx = cx + (int)(rx + 6), sy = cy + 2;
+            thick_line(B, (float)sx, (float)(sy - 4), (float)sx, (float)(sy + 14), 0.9f, C_BROWN);
+            fill_circle(B, sx + 2, sy - 4, 2, C_GOLD);
+            hspan(B, sy - 5, sx, sx + 4, C_GOLD);
+        }
+    }
+
+    /* KID, TEEN & ADULTS: Cute feet / shoes peeking out underneath! */
+    if (st >= STAGE_KID) {
+        int lk = (int)lroundf(bob * 1.5f);
+        uint8_t fcol = (fm == FORM_WOBBLER) ? C_RED : (fm == FORM_SIR) ? C_HAT_DK : (uint8_t)(col + 1);
+        int fx = (int)(rx * 0.45f), fy = (int)(ry + 2);
+        fill_ellipse(B, cx - fx, cy + fy + lk, 5, 3, fcol);
+        fill_ellipse(B, cx + fx, cy + fy - lk, 5, 3, fcol);
+        if (fm == FORM_WOBBLER) {   /* white sneaker stripes */
+            hspan(B, cy + fy + lk, cx - fx - 3, cx - fx + 3, C_WHITE);
+            hspan(B, cy + fy - lk, cx + fx - 3, cx + fx + 3, C_WHITE);
+        }
+    }
+}
+
+/* Draw body clothing/patches (UNDER eyes & mouth so face stays crisp) */
+static void draw_form_body_detail(const band_t *B, int cx, int cy, float rx, float ry)
+{
+    if (G.s.stage < STAGE_GROWN) return;
+    form_t fm = (form_t)G.s.form;
+    if (fm == FORM_CHONK) {
+        fill_ellipse(B, cx, cy + (int)(ry * 0.54f), (int)(rx * 0.56f), (int)(ry * 0.34f), C_WHITE);
+        fill_circle(B, cx - 4, cy + (int)(ry * 0.48f), 1, C_GOLD);
+        fill_circle(B, cx + 4, cy + (int)(ry * 0.48f), 1, C_GOLD);
+    } else if (fm == FORM_WOBBLER) {
+        int sy = cy + (int)(ry * 0.56f);
+        hspan(B, sy, cx - 4, cx + 5, C_GOLD);
+        rect(B, cx - 1, sy - 3, 3, 7, C_GOLD);
+    } else if (fm == FORM_SOFTIE) {
+        fill_ellipse(B, cx, cy + (int)(ry * 0.52f), (int)(rx * 0.45f), (int)(ry * 0.28f), C_CREAM);
+    } else if (fm == FORM_SIR) {
+        int ty = cy + (int)(ry * 0.42f);
+        fill_tri(B, (float)(cx - 7), (float)ty, (float)(cx + 7), (float)ty, (float)cx, (float)(ty + 11), C_WHITE);
+        fill_tri(B, (float)cx, (float)(ty + 1), (float)(cx - 6), (float)(ty - 2), (float)(cx - 6), (float)(ty + 4), C_RED);
+        fill_tri(B, (float)cx, (float)(ty + 1), (float)(cx + 6), (float)(ty - 2), (float)(cx + 6), (float)(ty + 4), C_RED);
+        fill_circle(B, cx, ty + 1, 1, C_GOLD);
+    }
+}
+
+/* Draw unmistakable stage & Adult-form features OVER eyes/mouth (hats, monocle, visor, mustache, orbiting stars) */
+static void draw_form_front(const band_t *B, int cx, int cy, float rx, float ry, float R, float k)
+{
+    stage_t st = (stage_t)G.s.stage;
+    form_t fm = (st >= STAGE_GROWN) ? (form_t)G.s.form : FORM_NONE;
+    int top_y = cy - (int)(ry * 0.92f);
+
+    /* BABY: Cute curly baby sprout/tuft on top of head */
+    if (st == STAGE_CHOMPLET) {
+        thick_line(B, (float)cx, (float)top_y, (float)(cx - 2), (float)(top_y - 5), 0.8f, C_YEL);
+        fill_circle(B, cx + 1, top_y - 5, 2, C_GOLD);
+        return;
+    }
+
+    /* TEEN: Colored preview crest showing which Adult evolution is currently leading! */
+    if (st == STAGE_TEEN) {
+        int lead = evo_leading_path();
+        uint8_t cc = lead == EVO_FEED ? C_ORANGE : lead == EVO_PLAY ? C_CYAN : lead == EVO_TALK ? C_HEART : C_GOLD;
+        fill_tri(B, cx - 5.0f, (float)(top_y + 1), cx + 5.0f, (float)(top_y + 1), (float)cx, (float)(top_y - 7), cc);
+        fill_circle(B, cx, top_y - 7, 1, C_WHITE);
+        return;
+    }
+
+    if (st < STAGE_GROWN) return;
+
+    /* 1. CHEF CHONK (FEED Path): Tall Puffy White Chef Toque + Curly Mustache! */
+    if (fm == FORM_CHONK) {
+        int my = cy + (int)(2 * k);
+        fill_ellipse(B, cx - 5, my, 5, 2, C_BROWN);
+        fill_ellipse(B, cx + 5, my, 5, 2, C_BROWN);
+        fill_circle(B, cx - 10, my - 1, 1, C_BROWN_DK);
+        fill_circle(B, cx + 10, my - 1, 1, C_BROWN_DK);
+        rect(B, cx - 11, top_y - 5, 23, 6, C_WHITE);
+        hspan(B, top_y, cx - 11, cx + 12, C_GRY);
+        fill_circle(B, cx - 7, top_y - 9, 6, C_WHITE);
+        fill_circle(B, cx,     top_y - 12, 7, C_WHITE);
+        fill_circle(B, cx + 7, top_y - 9, 6, C_WHITE);
+        return;
+    }
+
+    /* 2. STAR CHAMP (PLAY Path): Cool Star Visor + Spinning Propeller Cap + Orbiting Stars! */
+    if (fm == FORM_WOBBLER) {
+        int vy = cy - (int)(19 * k);
+        rect(B, cx - (int)(rx * 0.72f), vy - 2, (int)(rx * 1.44f), 4, C_GOLD);
+        rect(B, cx - (int)(rx * 0.55f), vy - 1, (int)(rx * 1.10f), 2, C_CYAN);
+        draw_hat(B, HAT_PROP, cx, top_y, R * 1.08f);
+        for (int i = 0; i < 2; i++) {
+            float a = G.t * 3.0f + i * PI_F;
+            int sx = cx + (int)lroundf(cosf(a) * (rx + 9));
+            int oy = cy + (int)lroundf(sinf(a) * (ry * 0.55f)) - 4;
+            hspan(B, oy, sx - 2, sx + 3, C_GOLD);
+            rect(B, sx, oy - 2, 1, 5, C_GOLD);
+        }
+        return;
+    }
+
+    /* 3. SWEETIE (TALK & LOVE Path): Big Red-Pink Ribbon Bow + Floating Heart! */
+    if (fm == FORM_SOFTIE) {
+        draw_hat(B, HAT_BOW, cx, top_y - 2, R * 1.15f);
+        int hy = cy - (int)(ry * 0.65f) + (int)lroundf(sinf(G.t * 4.0f) * 3.0f);
+        blit8(B, cx + (int)(rx + 4), hy, HEART, 7, 6, C_HEART);
+        return;
+    }
+
+    /* 4. SIR CHOMPS (CARE Path): Gold Monocle & Chain + Handlebar Mustache + Tall Victorian Top Hat! */
+    if (fm == FORM_SIR) {
+        int my = cy + (int)(2 * k);
+        fill_ellipse(B, cx - 5, my, 5, 2, C_BROWN_DK);
+        fill_ellipse(B, cx + 5, my, 5, 2, C_BROWN_DK);
+        int ex2 = cx + (int)lroundf(13 * k), ey2 = cy - (int)lroundf(14 * k);
+        ring_circle(B, ex2, ey2, gfx_maxi(5, (int)lroundf(8 * k)), C_GOLD);
+        thick_line(B, (float)(ex2 + (int)(7 * k)), (float)(ey2 + 3), (float)(ex2 + (int)(8 * k)), (float)(ey2 + 16), 0.5f, C_GOLD);
+        draw_hat(B, HAT_TOP, cx, top_y, R * 1.15f);
+        return;
     }
 }
 
@@ -584,21 +766,27 @@ static void draw_chomp(const band_t *B, bool dark)
         by += ay * R * c->stretch * 0.6f;
     }
     if (c->bow > 0) { sq = 0.35f; ax = -ux; ay = -uy; }
-    if (c->melt > 0) {   /* a puddle: flat, then back (ease in and out) */
+    if (c->melt > 0) {
         sq = 0.5f * gfx_clampf(fminf((4.5f - c->melt) * 3, c->melt * 2), 0, 1);
         ax = -ux;
         ay = -uy;
     }
     if (c->freeze > 0) sq *= 0.3f;
     float rx = R, ry = R;
-    if (fabsf(ax) > fabsf(ay)) { rx = R * (1 - sq); ry = R * (1 + sq * 0.6f); }
-    else { ry = R * (1 - sq); rx = R * (1 + sq * 0.6f); }
+    /* Distinct Adult body silhouettes! */
+    if (G.s.stage >= STAGE_GROWN) {
+        if (G.s.form == FORM_CHONK) { rx = R * 1.15f; ry = R * 0.94f; }
+        else if (G.s.form == FORM_SIR) { rx = R * 0.92f; ry = R * 1.10f; }
+    }
+    if (fabsf(ax) > fabsf(ay)) { rx *= (1 - sq); ry *= (1 + sq * 0.6f); }
+    else { ry *= (1 - sq); rx *= (1 + sq * 0.6f); }
     if (sq > 0) { bx += ax * R * sq * 0.6f; by += ay * R * sq * 0.6f; }
     int cx = LC + (int)lroundf(bx), cy = LC + (int)lroundf(by);
     float k = R / 36.0f;
+    if (G.s.stage == STAGE_CHOMPLET) k *= 1.15f;   /* cute oversized baby eyes! */
     uint8_t col = body_colour();
 
-    if (dark) {   /* only his eyes */
+    if (dark) {
         float ex, ey;
         rot(c->th, -13 * k, -14 * k, &ex, &ey);
         draw_eye(B, cx + (int)lroundf(ex), cy + (int)lroundf(ey), -1, k, true);
@@ -606,31 +794,15 @@ static void draw_chomp(const band_t *B, bool dark)
         draw_eye(B, cx + (int)lroundf(ex), cy + (int)lroundf(ey), 1, k, true);
         return;
     }
-    if (G.prank == 3 && G.prank_until >= 0 && G.prank >= 0) {   /* back in his eggshell */
-        fill_ellipse(B, cx, cy + (int)(R * 0.35f), (int)(R * 1.15f), (int)(R * 0.95f), C_EGG);
+
+    /* Evolution sparkle halo during ceremony */
+    if (G.evo_flash_t > 0 && (((int)(G.t * 14)) & 1)) {
+        ring_circle(B, cx, cy, (int)(fmaxf(rx, ry) + 5), C_GOLD);
     }
+
+    draw_form_back(B, cx, cy, rx, ry, col);
     draw_ball(B, cx, cy, (int)lroundf(rx), (int)lroundf(ry), (uint8_t)col);
-    /* on the cable: a striped straw from the USB-C socket (bottom of the board, so the bottom of
-     * the glass) up into his mouth. Drawn over his body, under his mouth, so it goes in. */
-    if (G.cable && !c->hidden) {
-        float mx, my;
-        rot(c->th, 0, 7 * k, &mx, &my);
-        float px = LC, py = LC + JAR_R + 1, qx = cx + mx, qy = cy + my;
-        float len = hypotf(qx - px, qy - py) + 1e-3f;
-        thick_line(B, px, py, qx, qy, 0.8f, C_WHITE);
-        for (float d = 2; d + 2 < len; d += 6)   /* red bands every 6 px */
-            thick_line(B, px + (qx - px) * d / len, py + (qy - py) * d / len, px + (qx - px) * (d + 2) / len,
-                       py + (qy - py) * (d + 2) / len, 0.8f, C_RED);
-    }
-    if (G.prank == 3 && G.prank >= 0) {
-        int top = cy - (int)(R * 0.25f);
-        rect(B, cx - (int)(R * 1.2f), top, (int)(R * 2.4f) + 1, (int)(R * 1.4f), C_EGG);
-        for (int i = -4; i < 4; i++)
-            fill_tri(B, cx + i * R * 0.3f, (float)top, cx + (i + 1) * R * 0.3f, (float)top,
-                     cx + (i + 0.5f) * R * 0.3f, top - R * 0.25f, C_EGG);
-        fill_circle(B, cx - (int)(R * 0.5f), cy + (int)(R * 0.4f), 1, C_EGG_SP);
-    }
-    /* dust: grey specks and a beard */
+
     if (G.s.dust) {
         for (int i = 0; i < 9; i++) {
             float a = i * 2.4f;
@@ -638,89 +810,44 @@ static void draw_chomp(const band_t *B, bool dark)
             fill_circle(B, px, py, 0, C_DUST);
         }
     }
+    /* Body clothing details (apron/tuxedo/belly) under face */
+    draw_form_body_detail(B, cx, cy, rx, ry);
+
     /* the face */
-    if (c->face == FACE_BOTTOM) {   /* wrong side: his bottom, a ball with a cleft */
+    if (c->face == FACE_BOTTOM) {
         float x0, y0, x1, y1;
         rot(c->th, 0, R * 0.15f, &x0, &y0);
         rot(c->th, 0, R * 0.95f, &x1, &y1);
         thick_line(B, cx + x0, cy + y0, cx + x1, cy + y1, fmaxf(0.5f, k * 1.2f), (uint8_t)(col + 1));
     } else if (c->face == FACE_NORMAL) {
         float ex, ey, ex2, ey2, mx, my;
-        if (c->custom_face) {
-            rot(c->th, c->face_off[0][0] * R, c->face_off[0][1] * R, &ex, &ey);
-            rot(c->th, c->face_off[1][0] * R, c->face_off[1][1] * R, &ex2, &ey2);
-            rot(c->th, c->face_off[2][0] * R, c->face_off[2][1] * R, &mx, &my);
-        } else {
-            rot(c->th, -13 * k, -14 * k, &ex, &ey);
-            rot(c->th, 13 * k, -14 * k, &ex2, &ey2);
-            rot(c->th, 0, 7 * k, &mx, &my);
+        rot(c->th, -13 * k, -14 * k, &ex, &ey);
+        rot(c->th, 13 * k, -14 * k, &ex2, &ey2);
+        rot(c->th, 0, 7 * k, &mx, &my);
+        draw_eye(B, cx + (int)lroundf(ex), cy + (int)lroundf(ey), -1, k, false);
+        draw_eye(B, cx + (int)lroundf(ex2), cy + (int)lroundf(ey2), 1, k, false);
+        if (c->mood == MOOD_HAPPY || c->mood == MOOD_LOVE || c->mood == MOOD_LAUGH ||
+            G.s.stage == STAGE_CHOMPLET || (G.s.stage >= STAGE_GROWN && G.s.form == FORM_SOFTIE)) {
+            float bx1, by1, bx2, by2;
+            rot(c->th, -22 * k, 1, &bx1, &by1);
+            rot(c->th, 22 * k, 1, &bx2, &by2);
+            fill_ellipse(B, cx + (int)bx1, cy + (int)by1, gfx_maxi(1, (int)(3 * k)), gfx_maxi(1, (int)(1.5f * k)), C_BLUSH);
+            fill_ellipse(B, cx + (int)bx2, cy + (int)by2, gfx_maxi(1, (int)(3 * k)), gfx_maxi(1, (int)(1.5f * k)), C_BLUSH);
         }
-        if (G.prank == 0 && G.prank >= 0 && G.prank_until >= 0 && hypotf(c->x, c->y) > JAR_R - R * 0.5f) {
-            /* hiding behind the rim: one eye peeks over the edge */
-            float r = hypotf(c->x, c->y) + 0.01f;
-            int px = LC + (int)lroundf(c->x / r * (JAR_R - 5 * k - 2)), py = LC + (int)lroundf(c->y / r * (JAR_R - 5 * k - 2));
-            draw_eye(B, px, py, 1, k, false);
-        } else {
-            draw_eye(B, cx + (int)lroundf(ex), cy + (int)lroundf(ey), -1, k, false);
-            draw_eye(B, cx + (int)lroundf(ex2), cy + (int)lroundf(ey2), 1, k, false);
-            if (c->mood == MOOD_HAPPY || c->mood == MOOD_LOVE || c->mood == MOOD_LAUGH) {
-                float bx1, by1, bx2, by2;
-                rot(c->th, -22 * k, 1, &bx1, &by1);
-                rot(c->th, 22 * k, 1, &bx2, &by2);
-                fill_ellipse(B, cx + (int)bx1, cy + (int)by1, gfx_maxi(1, (int)(3 * k)), gfx_maxi(0, (int)k), C_BLUSH);
-                fill_ellipse(B, cx + (int)bx2, cy + (int)by2, gfx_maxi(1, (int)(3 * k)), gfx_maxi(0, (int)k), C_BLUSH);
-            }
-            draw_mouth_shape(B, cx + mx, cy + my, s_mouth, k, s_smile);
-            if (G.s.dust) fill_ellipse(B, cx + (int)mx, cy + (int)(my + 5 * k + 2), (int)(7 * k) + 1, (int)(6 * k) + 1, C_DUST);
-            if (c->gum > 0) {   /* the bubble grows from his mouth; full size lifts him */
-                int gr = (int)fmaxf(1, (c->floaty > 0 ? 1.0f : c->gum) * R * 0.75f);
-                fill_circle(B, cx + (int)mx, cy + (int)my + gr / 2, gr, C_PNK);
-                fill_circle(B, cx + (int)mx - gr / 3, cy + (int)my + gr / 2 - gr / 3, gfx_maxi(1, gr / 4), C_WHITE);
-            }
-        }
+        draw_mouth_shape(B, cx + mx, cy + my, s_mouth, k, s_smile);
     }
-    /* hat: on the top of his head */
-    int hat = G.trial ? form_hat_of(G.trial_form) : G.s.hat;
-    if (G.party) hat = HAT_PARTY;
-    if (hat) {
-        int hx = cx + (int)lroundf(ux * ry * 0.85f), hy = cy + (int)lroundf(uy * ry * 0.85f);
-        draw_hat(B, hat, hx, hy, R);
-    }
-    /* conditions */
+    /* Hats, monocle, visor, mustache & sparkles cleanly OVER face */
+    draw_form_front(B, cx, cy, rx, ry, R, k);
     if (c->fire > 0) {
         int fx = cx + (int)lroundf(ux * R * 1.05f), fy = cy + (int)lroundf(uy * R * 1.05f) - 2;
         float f = sinf(G.t * 20) * 1.5f;
         fill_ellipse(B, fx, fy, (int)(R * 0.35f), (int)(R * 0.5f + f), C_FLAME);
         fill_ellipse(B, fx, fy + 1, (int)(R * 0.18f), (int)(R * 0.28f), C_LEMON);
     }
-    if (c->freeze > 0) {
-        float mx, my;
-        rot(c->th, 0, 10 * k, &mx, &my);
-        fill_tri(B, cx + mx - 2, cy + my, cx + mx + 2, cy + my, cx + mx, cy + my + R * 0.4f, C_ICE);
-    }
-    if (c->uhoh > 0) {   /* sweat drops */
-        int dx = cx + (int)(R * 0.9f), dy = cy - (int)(R * 0.6f) + ((int)(G.t * 6) % 3);
-        fill_circle(B, dx, dy, 1, C_WATER);
-    }
     if (c->queasy > 0) {
         for (int i = -1; i <= 1; i++)
             for (int j = 0; j < 4; j++)
                 hspan(B, cy - (int)R - 3 - j * 2, cx + i * 5 + ((j + (int)(G.t * 4)) & 1), cx + i * 5 + ((j + (int)(G.t * 4)) & 1) + 1, C_STINK);
-    }
-    if (G.teen_back > 0) {   /* moving out: a crumb on a stick */
-        thick_line(B, cx + R * 0.6f, cy - R * 0.2f, cx + R * 1.1f, cy - R * 0.9f, 0.5f, C_BROWN);
-        fill_circle(B, cx + (int)(R * 1.1f), cy - (int)(R * 0.9f) - 2, 2, C_TAN);
-    }
-    if (G.prank == 2 && G.prank >= 0) {   /* BACK IN 5 SNACKS */
-        /* held up on a stick, toward the middle of the jar so the glass does not cut it */
-        float r = hypotf(c->x, c->y) + 0.01f;
-        int px = cx - (int)lroundf(c->x / r * R * 0.5f), py = cy - (int)lroundf(c->y / r * R * 0.5f);
-        int w = 52, h = 21, sx = px - w / 2, sy = py - h / 2;
-        thick_line(B, px, py, cx, cy + R * 0.8f, 0.6f, C_BROWN);
-        rect(B, sx, sy, w, h, C_SIGN);
-        frame(B, sx, sy, w, h, C_BROWN);
-        draw_text(B, "BACK IN", sx + 5, sy + 2, C_BROWN_DK);
-        draw_text(B, "5 SNACKS", sx + 2, sy + 11, C_BROWN_DK);
     }
 }
 
@@ -822,7 +949,7 @@ static bool prop_behind(const prop_t *p)
            p->type == P_SHELL || (p->type == P_FOOD && !(p->flags & PF_HELD));
 }
 
-static void draw_plant(const band_t *B)
+__attribute__((unused)) static void draw_plant(const band_t *B)
 {
     if (!G.s.plant) return;
     int x = LC + (int)(-JAR_R * 0.62f), y = LC + (int)(JAR_R * 0.62f);
@@ -834,7 +961,7 @@ static void draw_plant(const band_t *B)
     if (G.s.plant >= 3) fill_circle(B, x, y - 9, 3, C_ORANGE);
 }
 
-static void draw_kevin(const band_t *B)
+__attribute__((unused)) static void draw_kevin(const band_t *B)
 {
     if (G.s.stage < STAGE_KID || G.c.hidden) return;
     float hop = (G.kevin_blame || G.kevin_hop > G.t) && fmodf(G.t, 1.0f) < 0.3f ? -2 : 0;
@@ -965,7 +1092,7 @@ static void draw_pict(const band_t *B)
     if (G.pict == ASK_ZIP) draw_icon(B, IC_TILT, LC + 9, y, 5);
 }
 
-static void draw_wish(const band_t *B)
+__attribute__((unused)) static void draw_wish(const band_t *B)
 {
     float fbx, fby;
     if (!wish_bubble_pos(&fbx, &fby)) return;
@@ -1061,107 +1188,327 @@ static void draw_help(const band_t *B)
     for (int i = 0; i < n; i++) rect(B, dx + i * 4, y0 + h - 7, 2, 2, i == G.help_page ? C_GOLD : C_PANEL_HI);
 }
 
+static bool draw_menu_is_full(panel_t p)
+{
+    return p == PANEL_EVO || p == PANEL_WORDS || p == PANEL_SETUP;
+}
+
+static void draw_btn_box(const band_t *B, int x, int y, int w, int h, uint8_t bg, uint8_t ed, const char *lbl, uint8_t tc)
+{
+    rect(B, x, y, w, h, bg);
+    frame(B, x, y, w, h, ed);
+    if (lbl && lbl[0]) {
+        int tw = text_width(lbl);
+        draw_text(B, lbl, x + (w - tw) / 2, y + (h - 7) / 2, tc);
+    }
+}
+
+/* Minimal top HUD: Stage/Evo title + Call ! + slim Evo XP micro-bar (need bars live in the 3 round button rings!) */
+static void draw_tamagotchi_hud(const band_t *B)
+{
+    char top[20];
+    uint8_t tcol = C_GOLD;
+    if (G.listening) {
+        snprintf(top, sizeof(top), "LISTENING");
+        tcol = C_CYAN;
+    } else if (G.thinking) {
+        snprintf(top, sizeof(top), "THINKING");
+        tcol = C_GOLD;
+    } else if (G.s.stage >= STAGE_GROWN) {
+        snprintf(top, sizeof(top), "%.10s", evo_form_name(G.s.form));
+        tcol = (G.s.form == FORM_SOFTIE) ? C_HEART : (G.s.form == FORM_WOBBLER) ? C_CYAN : C_GOLD;
+    } else {
+        static const char *const STN[] = {"EGG", "BABY", "KID", "TEEN", "ADULT"};
+        int need = evo_need_for_stage(G.s.stage);
+        snprintf(top, sizeof(top), "%s %d/%d", STN[G.s.stage < 5 ? G.s.stage : 4], G.s.evo_xp, need);
+        tcol = (G.evo_flash_t > 0 && (((int)(G.t * 10)) & 1)) ? C_WHITE : C_GOLD;
+    }
+    draw_text(B, top, LC - text_width(top) / 2, 11, tcol);
+
+    /* Steady crisp attention call '!' safely inside circular bezel (awake only, zero flicker/tile churn) */
+    bool call = (G.pr != PR_ASLEEP) &&
+                (G.ask != ASK_NONE || props_of(P_PLOP) > 0 || G.s.tummy < 35 || G.s.fun < 35 || G.s.zip < 20);
+    if (call) {
+        fill_circle(B, LC + 29, 16, 4, C_RED);
+        draw_text(B, "!", LC + 27, 13, C_WHITE);
+    }
+
+    /* Live mic-level bar while listening, pulsing bar while thinking, else slim gold Evo XP bar */
+    if (G.listening) {
+        int lv = (int)lroundf(gfx_clampf(plat_mic_level() * 1.6f, 0.05f, 1.0f) * 56.0f);
+        rect(B, LC - 28, 20, 56, 3, C_BAR_BG);
+        rect(B, LC - lv / 2, 20, lv, 3, C_CYAN);
+    } else if (G.thinking) {
+        int pos = ((int)(G.t * 48.0f)) % 40;
+        rect(B, LC - 28, 20, 56, 3, C_BAR_BG);
+        rect(B, LC - 28 + pos, 20, 16, 3, C_GOLD);
+    } else if (G.s.stage < STAGE_GROWN) {
+        int need = evo_need_for_stage(G.s.stage);
+        int pct = (need <= 0) ? 100 : (G.s.evo_xp * 100 / need);
+        rect(B, LC - 26, 20, 52, 2, C_BAR_BG);
+        if (pct > 0) rect(B, LC - 26, 20, (52 * pct) / 100, 2, C_GOLD);
+    }
+}
+
+/* Precomputed circular ring lookup table for DOCK_BTN_R (ZERO per-frame atan2f/sqrtf math!) */
+static uint8_t s_arc_lut[2 * DOCK_BTN_R + 1][2 * DOCK_BTN_R + 1];
+static bool s_arc_lut_ready;
+
+static void arc_lut_init(void)
+{
+    const int r = DOCK_BTN_R;
+    float r_out2 = (r + 0.35f) * (r + 0.35f);
+    float r_in2  = (r - 2.15f) * (r - 2.15f);
+    for (int j = 0; j < 2 * r + 1; j++) {
+        float dy = (float)(j - r);
+        for (int i = 0; i < 2 * r + 1; i++) {
+            float dx = (float)(i - r);
+            float d2 = dx * dx + dy * dy;
+            if (d2 > r_out2 || d2 < r_in2) { s_arc_lut[j][i] = 0; continue; }
+            float a = atan2f(dx, -dy);
+            if (a < 0) a += 2.0f * PI_F;
+            int p = 1 + (int)(a * (100.0f / (2.0f * PI_F)));
+            if (p > 100) p = 100;
+            s_arc_lut[j][i] = (uint8_t)p;
+        }
+    }
+    s_arc_lut_ready = true;
+}
+
+/* Fast table-driven circular progress ring around (cx, cy), sweeping clockwise from 12 o'clock (0..100%) */
+static void draw_arc_ring(const band_t *B, int cx, int cy, int pct, uint8_t fill_col, uint8_t track_col)
+{
+    if (!s_arc_lut_ready) arc_lut_init();
+    const int r = DOCK_BTN_R;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    int ya = gfx_maxi(B->y0, cy - r), yb = gfx_mini(B->y1, cy + r + 1);
+    if (ya >= yb) return;
+    int x0 = cx - r;
+    for (int y = ya; y < yb; y++) {
+        const uint8_t *row = s_arc_lut[y - (cy - r)];
+        for (int i = 0; i < 2 * r + 1; i++) {
+            uint8_t p = row[i];
+            if (!p) continue;
+            hspan(B, y, x0 + i, x0 + i + 1, (p <= pct) ? fill_col : track_col);
+        }
+    }
+}
+
+/* Tactile round Tamagotchi button whose circular outline ring IS its live status meter (0..100%) */
+static void draw_round_btn(const band_t *B, int cx, int cy, int r, uint8_t bg, int meter_pct,
+                           uint8_t fill_col, uint8_t track_col, int icon_kind, const char *lbl, uint8_t tc)
+{
+    fill_circle(B, cx, cy, r - 2, bg);
+    draw_arc_ring(B, cx, cy, meter_pct, fill_col, track_col);
+    /* Cute matching icon in upper half of the round button */
+    int iy = cy - 6;
+    if (icon_kind == 0) {          /* FEED: bright orange fruit dot + tiny green leaf */
+        fill_circle(B, cx, iy, 3, C_ORANGE);
+        hspan(B, iy - 1, cx - 1, cx, C_SHINE);
+        thick_line(B, (float)cx, (float)(iy - 3), (float)(cx + 2), (float)(iy - 4), 0.5f, C_LEAF);
+    } else if (icon_kind == 1) {   /* PLAY: pink heart */
+        blit8(B, cx - 3, iy - 3, HEART, 7, 6, C_HEART);
+    } else if (icon_kind == 2) {   /* NAP: cyan crescent moon */
+        fill_circle(B, cx, iy, 3, C_CYAN);
+        fill_circle(B, cx + 2, iy - 1, 2, bg);
+    } else if (icon_kind == 3) {   /* WASH: sparkly clean star */
+        hspan(B, iy, cx - 3, cx + 4, C_GOLD);
+        rect(B, cx, iy - 3, 1, 7, C_GOLD);
+        fill_circle(B, cx, iy, 1, C_WHITE);
+    } else {                       /* WAKE: bright gold sun */
+        fill_circle(B, cx, iy, 2, C_GOLD);
+        hspan(B, iy, cx - 4, cx - 3, C_LEMON);
+        hspan(B, iy, cx + 4, cx + 5, C_LEMON);
+        rect(B, cx, iy - 4, 1, 1, C_LEMON);
+        rect(B, cx, iy + 4, 1, 1, C_LEMON);
+    }
+    if (lbl && lbl[0]) {
+        draw_text(B, lbl, cx - text_width(lbl) / 2, cy - 1, tc);
+    }
+}
+
+/* 3 round Tamagotchi buttons hugging the bottom circular bezel; steady, crisp circular need rings (zero strobing!) */
+static void draw_bottom_dock(const band_t *B)
+{
+    bool messy = (props_of(P_PLOP) > 0 || G.s.dust > 0);
+    bool asleep = (G.pr == PR_ASLEEP);
+
+    /* Left round button: FEED — circular ring shows FOOD (tummy 0..100%; steady red when low) */
+    bool f_low = (G.s.tummy < 35);
+    uint8_t f_fill = (G.panel == PANEL_FOOD) ? C_GOLD : (f_low ? C_RED : C_ORANGE);
+    uint8_t f_trk  = f_low ? C_RED_SH : C_BAR_BG;
+    uint8_t f_bg   = (G.panel == PANEL_FOOD) ? C_PANEL_HI : C_PANEL;
+    draw_round_btn(B, DOCK_L_X, DOCK_L_Y, DOCK_BTN_R, f_bg, G.s.tummy, f_fill, f_trk, 0, "FEED",
+                   (G.panel == PANEL_FOOD) ? C_GOLD : C_SAY);
+
+    /* Center round button: PLAY — circular ring shows HAPPY (fun 0..100%; steady red when low) */
+    bool p_low = (G.s.fun < 35);
+    uint8_t p_fill = (G.panel == PANEL_GAMES) ? C_GOLD : (p_low ? C_RED : C_HEART);
+    uint8_t p_trk  = p_low ? C_RED_SH : C_BAR_BG;
+    uint8_t p_bg   = (G.panel == PANEL_GAMES) ? C_PANEL_HI : C_PANEL;
+    draw_round_btn(B, DOCK_C_X, DOCK_C_Y, DOCK_BTN_R, p_bg, G.s.fun, p_fill, p_trk, 1, "PLAY",
+                   (G.panel == PANEL_GAMES) ? C_GOLD : C_SAY);
+
+    /* Right round button: NAP / WASH / WAKE — circular ring shows REST (zip 0..100%; steady green when WASH!) */
+    bool r_low = (G.s.zip < 20);
+    const char *c_lbl = messy ? "WASH" : (asleep ? "WAKE" : "NAP");
+    int c_ic = messy ? 3 : (asleep ? 4 : 2);
+    int c_pct = messy ? 100 : G.s.zip;
+    uint8_t c_fill = messy ? C_LEAF : (asleep ? C_GOLD : (r_low ? C_RED : C_CYAN));
+    uint8_t c_trk  = (r_low && !messy && !asleep) ? C_RED_SH : C_BAR_BG;
+    uint8_t c_bg   = (messy || asleep) ? C_PANEL_HI : C_PANEL;
+    uint8_t c_tc   = (messy || asleep) ? C_GOLD : C_SAY;
+    draw_round_btn(B, DOCK_R_X, DOCK_R_Y, DOCK_BTN_R, c_bg, c_pct, c_fill, c_trk, c_ic, c_lbl, c_tc);
+}
+
+/* 3-tab PWR Menu header & footer shared by EVO / WORDS / SETUP */
+static void draw_menu_chrome(const band_t *B, int tab)
+{
+    /* Clear background inside circle */
+    rect(B, 0, 0, LW, LH, C_BG);
+    /* Top tabs at y=22..34 (x=31..123, every corner r <= 71.7 -> ZERO circular clipping!) */
+    draw_btn_box(B, 31, 22, 24, 12, tab == 0 ? C_PANEL_HI : C_PANEL, tab == 0 ? C_GOLD : C_PANEL_HI,
+                 "EVO", tab == 0 ? C_GOLD : C_ICON);
+    draw_btn_box(B, 57, 22, 33, 12, tab == 1 ? C_PANEL_HI : C_PANEL, tab == 1 ? C_GOLD : C_PANEL_HI,
+                 "WORDS", tab == 1 ? C_GOLD : C_ICON);
+    draw_btn_box(B, 92, 22, 32, 12, tab == 2 ? C_PANEL_HI : C_PANEL, tab == 2 ? C_GOLD : C_PANEL_HI,
+                 "SETUP", tab == 2 ? C_GOLD : C_ICON);
+
+    /* Bottom NEXT | BACK pills at y=118..131 (x=34..120, safely inside r <= 70) */
+    draw_btn_box(B, 34, 118, 40, 13, C_PANEL, C_CYAN, "NEXT", C_WHITE);
+    draw_btn_box(B, 80, 118, 40, 13, C_PANEL, C_PANEL_HI, "BACK", C_ICON);
+}
+
 static void draw_panel(const band_t *B)
 {
     if (G.panel == PANEL_CLOSED) return;
     if (G.panel == PANEL_HELP) { draw_help(B); return; }
-    int py = LC + (G.c.y > 0 ? -36 : 30);
-    if (G.panel == PANEL_BOOK) {
-        int y0 = LC - 40;
-        rect(B, LC - 56, y0, 112, 80, C_PANEL);
-        frame(B, LC - 56, y0, 112, 80, C_PANEL_HI);
-        for (int i = 0; i < 2; i++) rect(B, LC + 44 + i * 4, y0 + 4, 2, 2, i == G.book_page ? C_GOLD : C_PANEL_HI);
-        if (G.book_page == 1) {   /* the hoard */
-            char l[32];
-            snprintf(l, sizeof(l), "HOARD %d/%d", hoard_count(), T_COUNT);
-            draw_text(B, l, LC - text_width(l) / 2, y0 + 4, C_GOLD);
-            for (int t = 0; t < T_COUNT; t++) {
-                int x = LC - 45 + (t % 6) * 18, y = y0 + 22 + (t / 6) * 16;
-                frame(B, x - 7, y - 6, 15, 13, C_PANEL_HI);
-                if ((G.s.hoard >> t) & 1) draw_trinket(B, t, x, y);
-                else draw_text(B, "?", x - 2, y - 3, C_DIM);
-            }
-            snprintf(l, sizeof(l), "VISITORS %d/%d", visitors_seen_count(), VIS_COUNT - 1);
-            draw_text(B, l, LC - 50, y0 + 52, C_ICON);
-            snprintf(l, sizeof(l), "NOTES %d LAWS %d", G.s.notes, G.s.laws);
-            draw_text(B, l, LC - 50, y0 + 62, C_ICON);
-            if (G.s.kevins) {
-                snprintf(l, sizeof(l), "FOUND KEVIN %d", G.s.kevins);
-                draw_text(B, l, LC - 50, y0 + 70, C_KEVIN);
-            }
-            return;
+
+    /* Quick 4-food bar cleanly in upper sky above Chomp (y=31..53, x=23..131, all corners r <= 70.9) */
+    if (G.panel == PANEL_FOOD) {
+        rect(B, TRAY_X, TRAY_Y, TRAY_W, TRAY_H, C_PANEL);
+        frame(B, TRAY_X, TRAY_Y, TRAY_W, TRAY_H, C_ORANGE);
+        static const food_t MF[4] = {F_DOTS, F_FRUIT, F_CANDY, F_SODA};
+        static const char *const ML[4] = {"DOTS", "FRT", "CAKE", "SODA"};
+        static const int CX[4] = {36, 63, 91, 118};
+        static const int DX[3] = {50, 77, 104};
+        for (int i = 0; i < 4; i++) {
+            draw_food(B, MF[i], CX[i], TRAY_Y + 7, 3);
+            draw_text(B, ML[i], CX[i] - text_width(ML[i]) / 2, TRAY_Y + 13, C_SAY);
+            if (i < 3) rect(B, DX[i], TRAY_Y + 1, 1, TRAY_H - 2, C_PANEL_HI);
         }
-        static const char *const ST[] = {"EGG", "BABY", "KID", "TEEN", "GROWN"};
-        static const char *const FM[] = {"", "SIR CHOMPS", "GREMLIN", "CHONK", "WOBBLER", "SOFTIE", "DUST BUNNY"};
-        char l[32];
-        int foods = 0, forms = 0;
-        for (int f = 0; f < F_COUNT; f++) foods += (G.s.foods_found >> f) & 1;
-        for (int f = 1; f < FORM_COUNT; f++) forms += (G.s.forms_met >> f) & 1;
-        snprintf(l, sizeof(l), "%s %s", ST[G.s.stage < 5 ? G.s.stage : 4], G.s.form < FORM_COUNT ? FM[G.s.form] : "");
-        draw_text(B, l, LC - text_width(l) / 2, y0 + 4, C_GOLD);
-        snprintf(l, sizeof(l), "NAPS %d", G.s.naps);
-        draw_text(B, l, LC - 50, y0 + 15, C_ICON);
-        snprintf(l, sizeof(l), "FOODS %d/%d", foods, F_COUNT);
-        draw_text(B, l, LC - 50, y0 + 25, C_ICON);
-        snprintf(l, sizeof(l), "FORMS %d/6", forms);
-        draw_text(B, l, LC - 50, y0 + 35, C_ICON);
-        snprintf(l, sizeof(l), "BURPS %lu", (unsigned long)G.s.burps);
-        draw_text(B, l, LC - 50, y0 + 45, C_ICON);
-        draw_food(B, F_DOTS, LC - 46, y0 + 60, 3);
-        draw_bar(B, LC - 40, y0 + 59, 20, G.s.tummy, C_ORANGE);
-        blit8(B, LC - 15, y0 + 57, HEART, 7, 6, C_HEART);
-        draw_bar(B, LC - 6, y0 + 59, 20, G.s.fun, C_HEART);
-        draw_icon(B, IC_MOON, LC + 20, y0 + 60, 3);
-        draw_bar(B, LC + 26, y0 + 59, 20, G.s.zip, C_CYAN);
-        for (int f = 0; f < F_COUNT; f++)
-            if ((G.s.foods_found >> f) & 1) draw_food(B, f, LC - 45 + f * 9, y0 + 71, 2);
         return;
     }
-    rect(B, LC - 64, py - 11, 128, 22, C_PANEL);
-    frame(B, LC - 64, py - 11, 128, 22, C_PANEL_HI);
-    if (G.panel == PANEL_SOUND) {
-        draw_text(B, "SOUND", LC - text_width("SOUND") / 2, py - 22, C_GOLD);
-        static const char *const LABEL[] = {"OFF", "QUIET", "LOUD"};
+
+    /* Quick 3-game bar cleanly in upper sky above Chomp (y=31..53, x=23..131) */
+    if (G.panel == PANEL_GAMES) {
+        rect(B, TRAY_X, TRAY_Y, TRAY_W, TRAY_H, C_PANEL);
+        frame(B, TRAY_X, TRAY_Y, TRAY_W, TRAY_H, C_HEART);
+        static const char *const GL[3] = {"L / R", "CATCH", "SAYS"};
+        static const char *const GS[3] = {"GUESS", "TILT", "ACT"};
+        static const int CX[3] = {41, 77, 113};
+        static const int DX[2] = {59, 95};
         for (int i = 0; i < 3; i++) {
-            int x = LC - 62 + 124 * i / 3;
-            if (i == G.volume_mode) rect(B, x + 1, py - 9, 39, 18, C_PANEL_HI);
-            draw_text(B, LABEL[i], x + 20 - text_width(LABEL[i]) / 2, py - 3,
-                      i == G.volume_mode ? C_GOLD : C_ICON);
+            draw_text(B, GL[i], CX[i] - text_width(GL[i]) / 2, TRAY_Y + 4, C_GOLD);
+            draw_text(B, GS[i], CX[i] - text_width(GS[i]) / 2, TRAY_Y + 13, C_HEARD);
+            if (i < 2) rect(B, DX[i], TRAY_Y + 1, 1, TRAY_H - 2, C_PANEL_HI);
         }
-        int ly = py < LC ? py + 15 : py - 34;
-        rect(B, LC - 38, ly, 76, 14, C_PANEL);
-        frame(B, LC - 38, ly, 76, 14, C_GOLD);
-        draw_text(B, "LIBRARY", LC - text_width("LIBRARY") / 2, ly + 4, C_GOLD);
-    } else if (G.panel == PANEL_MAIN) {
-        static const int IC[6] = {IC_FOODS, IC_DICE, IC_SPEAKER, IC_BOOK, IC_PARTY, IC_HELP};
-        for (int i = 0; i < 6; i++) draw_icon(B, IC[i], LC - 62 + 124 * i / 6 + 10, py, 5);
-        int by = py + (G.c.y > 0 ? 14 : -16);
-        draw_bar(B, LC - 48, by, 26, G.s.tummy, C_ORANGE);
-        draw_bar(B, LC - 13, by, 26, G.s.fun, C_HEART);
-        draw_bar(B, LC + 22, by, 26, G.s.zip, C_CYAN);
-    } else if (G.panel == PANEL_FOOD) {
+        return;
+    }
+
+    /* 2nd-button (PWR) Tab 1: EVO PATH & GOALS */
+    if (G.panel == PANEL_EVO) {
+        draw_menu_chrome(B, 0);
+        char hdr[28];
+        int need = evo_need_for_stage(G.s.stage);
+        if (G.s.stage == STAGE_EGG) snprintf(hdr, sizeof(hdr), "EGG -> TAP 3X");
+        else if (G.s.stage == STAGE_CHOMPLET) snprintf(hdr, sizeof(hdr), "BABY->KID %d/%d", G.s.evo_xp, need);
+        else if (G.s.stage == STAGE_KID) snprintf(hdr, sizeof(hdr), "KID->TEEN %d/%d", G.s.evo_xp, need);
+        else if (G.s.stage == STAGE_TEEN) snprintf(hdr, sizeof(hdr), "TEEN->ADULT %d/%d", G.s.evo_xp, need);
+        else snprintf(hdr, sizeof(hdr), "ADULT: %.10s", evo_form_name(G.s.form));
+        draw_text(B, hdr, LC - text_width(hdr) / 2, 37, C_GOLD);
+
+        /* Main stage progress bar */
+        int pct = (G.s.stage >= STAGE_GROWN || need <= 0) ? 100 : (G.s.evo_xp * 100 / need);
+        rect(B, 25, 46, 105, 5, C_BAR_BG);
+        if (pct > 0) rect(B, 25, 46, (105 * pct) / 100, 5, (G.s.stage >= STAGE_GROWN) ? C_CYAN : C_GOLD);
+
+        /* 4 clear action-driven Adult paths! */
+        int lead = evo_leading_path();
+        int maxp = 4;
+        for (int i = 0; i < EVO_PATHS; i++) if (G.s.path_pts[i] > maxp) maxp = G.s.path_pts[i];
+        static const char *const PN[4] = {"CHONK", "CHAMP", "SWEET", "SIR"};
+        static const char *const PA[4] = {"FEED", "PLAY", "TALK", "CARE"};
+        static const uint8_t PC[4] = {C_ORANGE, C_CYAN, C_HEART, C_GOLD};
         for (int i = 0; i < 4; i++) {
-            int x = LC - 62 + 124 * i / 4 + 15;
-            int f = i == 0 ? F_DOTS : G.s.pantry[i - 1];
-            if (G.party && i > 0) {
-                int seen = 0;
-                f = F_NONE;
-                for (int k = F_SODA; k < F_COUNT; k++)
-                    if ((G.s.foods_found >> k) & 1 && ++seen == i) { f = k; break; }
-            }
-            if (f == F_NONE) frame(B, x - 5, py - 5, 11, 11, C_PANEL_HI);
-            else draw_food(B, f, x, py, 5);
+            int ry = 55 + i * 12;
+            bool is_l = (i == lead && G.s.stage > STAGE_EGG);
+            char lb[20];
+            snprintf(lb, sizeof(lb), "%c%-5s %-4s", is_l ? '*' : ' ', PN[i], PA[i]);
+            draw_text(B, lb, 19, ry, is_l ? C_GOLD : C_ICON);
+            int bw = 38;
+            int fill = (G.s.path_pts[i] * bw) / maxp;
+            if (fill > bw) fill = bw;
+            rect(B, 96, ry + 2, bw, 4, C_BAR_BG);
+            if (fill > 0) rect(B, 96, ry + 2, fill, 4, PC[i]);
         }
+
+        int met = 0;
+        if ((G.s.forms_met >> FORM_CHONK) & 1) met++;
+        if ((G.s.forms_met >> FORM_WOBBLER) & 1) met++;
+        if ((G.s.forms_met >> FORM_SOFTIE) & 1) met++;
+        if ((G.s.forms_met >> FORM_SIR) & 1) met++;
+        char foot[28];
+        snprintf(foot, sizeof(foot), "ADULTS MET: %d/4", met);
+        draw_text(B, foot, LC - text_width(foot) / 2, 106, C_HEARD);
+        return;
+    }
+
+    /* 2nd-button (PWR) Tab 2: EXACT VOICE WORDS CHOMP UNDERSTANDS */
+    if (G.panel == PANEL_WORDS) {
+        draw_menu_chrome(B, 1);
+        draw_text(B, "HOLD BOOT & SAY:", LC - text_width("HOLD BOOT & SAY:") / 2, 37, C_CYAN);
+        static const struct { const char *w; uint8_t c; } W[6] = {
+            {"SNACK / FEED ME",    C_ORANGE},
+            {"PLAY / PLAY A GAME", C_HEART},
+            {"NAP / GOOD NIGHT",   C_CYAN},
+            {"HELLO / HOW ARE YOU",C_GOLD},
+            {"JOKE / SING / SPIN", C_SAY},
+            {"I LOVE YOU / HELP",  C_SAY},
+        };
+        for (int i = 0; i < 6; i++) {
+            draw_text(B, W[i].w, LC - text_width(W[i].w) / 2, 47 + i * 10, W[i].c);
+        }
+        draw_text(B, "SAY HELP ANYTIME", LC - text_width("SAY HELP ANYTIME") / 2, 108, C_DIM);
+        return;
+    }
+
+    /* 2nd-button (PWR) Tab 3: SETUP (Sound / New Egg / Library) */
+    if (G.panel == PANEL_SETUP) {
+        draw_menu_chrome(B, 2);
+        draw_text(B, "SOUND VOLUME", LC - text_width("SOUND VOLUME") / 2, 37, C_HEARD);
+        static const char *const SL[3] = {"OFF", "QUIET", "LOUD"};
+        for (int i = 0; i < 3; i++) {
+            int bx = 20 + i * 39;
+            bool sel = (i == G.volume_mode);
+            draw_btn_box(B, bx, 47, 37, 16, sel ? C_PANEL_HI : C_PANEL, sel ? C_GOLD : C_PANEL_HI,
+                         SL[i], sel ? C_GOLD : C_ICON);
+        }
+        draw_btn_box(B, 26, 70, 103, 16, G.reset_confirm ? C_RED_SH : C_PANEL,
+                     G.reset_confirm ? C_GOLD : C_RED,
+                     G.reset_confirm ? "TAP TO CONFIRM!" : "NEW EGG (RESET)",
+                     G.reset_confirm ? C_WHITE : C_SAY);
+        draw_btn_box(B, 26, 93, 103, 16, C_PANEL, C_GOLD, "GAME LIBRARY", C_GOLD);
+        return;
     }
 }
 
 static void draw_hint(const band_t *B)
 {
     if (G.hint_until < G.t || !G.hint[0]) return;
-    if (G.panel != PANEL_CLOSED) return;
-    if (((int)(G.t * 3)) % 4 == 3) return;
-    bool top = G.c.y > -8;
-    int y = s_nlines && s_cap_top == top ? (top ? 65 : 83) : (top ? 26 : 122);
+    if (G.panel != PANEL_CLOSED || s_nlines > 0) return;
+    int y = 29;
     int maxc = row_chars(y) - 1;
     if (maxc < 10) maxc = 10;
     const char *p = G.hint;
@@ -1170,7 +1517,6 @@ static void draw_hint(const band_t *B)
         draw_text(B, p, LC - text_width(p) / 2, y, C_HEARD);
         return;
     }
-    /* wrap onto two centred lines so no clue ever clips on the round glass */
     int cut = 0;
     for (int i = 0; i <= maxc && p[i]; i++) if (p[i] == ' ') cut = i;
     int take = cut > 0 ? cut : maxc;
@@ -1180,9 +1526,8 @@ static void draw_hint(const band_t *B)
     l1[take] = 0;
     const char *l2 = p + take;
     while (*l2 == ' ') l2++;
-    int y1 = top ? y : y - 9;
-    draw_text(B, l1, LC - text_width(l1) / 2, y1, C_HEARD);
-    if (*l2) draw_text(B, l2, LC - text_width(l2) / 2, y1 + 9, C_HEARD);
+    draw_text(B, l1, LC - text_width(l1) / 2, y, C_HEARD);
+    if (*l2) draw_text(B, l2, LC - text_width(l2) / 2, y + 9, C_HEARD);
 }
 
 /* ------------------------------------------------------------------ the frame */
@@ -1205,55 +1550,49 @@ void game_draw(const band_t *B)
         float dt = G.t - s_last_t;
         s_last_t = G.t;
         mouth_update(dt > 0 ? dt : 0.016f);
-        int mode = !captions_top() ? 0 : (G.panel == PANEL_MAIN || G.panel == PANEL_FOOD || G.panel == PANEL_SOUND) && G.c.y > 0 ? 2 : 1;
-        if (G.panel == PANEL_SOUND && G.c.y > 0) mode = 5;
+        int mode = (G.panel == PANEL_FOOD || G.panel == PANEL_GAMES) ? 2 : (captions_top() ? 1 : 0);
         if (G.game != GAME_NONE && G.panel == PANEL_CLOSED) mode = G.c.y > -8 ? 3 : 4;
         if (s_cap.dirty || mode != s_cap_mode) layout_captions(mode);
     }
     if (G.pr == PR_PAUSE) return;
-    bool peek = G.peek_until > G.t;
-    if (G.pr == PR_ASLEEP && !peek && G.t - G.asleep_since > 60) return;   /* black */
-    bool dark = G.lights_off || G.timeout_until > G.t;
+
+    /* Full-screen 2nd-button (PWR) Menu overlays cleanly over everything */
+    if (draw_menu_is_full(G.panel)) {
+        draw_panel(B);
+        draw_ring(B);
+        return;
+    }
+
     if (G.pr == PR_EGG) {
+        draw_text(B, "CHOMP PET", LC - text_width("CHOMP PET") / 2, 18, C_GOLD);
+        draw_text(B, "TAP EGG TO HATCH", LC - text_width("TAP EGG TO HATCH") / 2, 32, C_HEARD);
         draw_egg(B);
         for (int i = 0; i < MAXP; i++) if (G.p[i].alive) draw_prop(B, &G.p[i]);
-        for (int i = 0; i < s_nlines; i++) draw_text(B, s_lines[i].text, s_lines[i].x, s_lines[i].y, s_lines[i].color);
-        if (G.panel == PANEL_CLOSED) {
-            const char *label = G.volume_mode == 0 ? "SOUND OFF" : G.volume_mode == 1 ? "SOUND QUIET" : "SOUND LOUD";
-            rect(B, EGG_SOUND_X, EGG_SOUND_Y, EGG_SOUND_W, EGG_SOUND_H, C_PANEL);
-            frame(B, EGG_SOUND_X, EGG_SOUND_Y, EGG_SOUND_W, EGG_SOUND_H, C_PANEL_HI);
-            draw_text(B, label, LC - text_width(label) / 2, EGG_SOUND_Y + 6, C_ICON);
-        }
-        draw_panel(B);
+        char cr[16];
+        snprintf(cr, sizeof(cr), "CRACKS %d/3", G.hatch_hits);
+        draw_text(B, cr, LC - text_width(cr) / 2, 105, C_SAY);
+        draw_btn_box(B, EGG_SOUND_X, EGG_SOUND_Y, EGG_SOUND_W, EGG_SOUND_H, C_PANEL, C_PANEL_HI,
+                     "PWR: SETUP", C_ICON);
         return;
     }
-    if (dark) {
-        draw_chomp(B, true);
-        if (G.pr == PR_ASLEEP) draw_zzz(B, C_ZZZ_DK);
-        draw_ring(B);
-        if (G.pr == PR_PLAYING) draw_hint(B);
-        for (int i = 0; i < s_nlines; i++) draw_text(B, s_lines[i].text, s_lines[i].x, s_lines[i].y, C_DIM);
-        return;
+
+    /* Main Tamagotchi Habitat: 3 round bottom buttons act as the stage Chomp sits/stands ON TOP OF! */
+    if (G.game == GAME_NONE) {
+        draw_tamagotchi_hud(B);
+        draw_bottom_dock(B);
     }
-    if (G.pr == PR_ASLEEP && !peek) {   /* dim Z's for the first minute */
-        draw_chomp(B, false);
-        draw_zzz(B, C_ZZZ);
-        return;
-    }
-    draw_plant(B);
-    extras_draw_back(B);
     for (int i = 0; i < MAXP; i++) if (G.p[i].alive && prop_behind(&G.p[i])) draw_prop(B, &G.p[i]);
-    draw_kevin(B);
     draw_chomp(B, false);
     for (int i = 0; i < MAXP; i++) if (G.p[i].alive && !prop_behind(&G.p[i])) draw_prop(B, &G.p[i]);
-    extras_draw_front(B);
-    if (peek) { draw_wish(B); return; }
-    draw_wish(B);
+    if (G.pr == PR_ASLEEP) draw_zzz(B, C_ZZZ);
+
     draw_ring(B);
     draw_pict(B);
-    minigame_draw(B);
-    draw_panel(B);
+    if (G.game != GAME_NONE) {
+        minigame_draw(B);
+    } else {
+        draw_panel(B);
+    }
     draw_hint(B);
-    if (G.panel != PANEL_BOOK && G.panel != PANEL_HELP)
-        for (int i = 0; i < s_nlines; i++) draw_text(B, s_lines[i].text, s_lines[i].x, s_lines[i].y, s_lines[i].color);
+    for (int i = 0; i < s_nlines; i++) draw_text(B, s_lines[i].text, s_lines[i].x, s_lines[i].y, s_lines[i].color);
 }

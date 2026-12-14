@@ -11,13 +11,14 @@ game_t G;
 
 /* ------------------------------------------------------------------ tunables */
 
-#define PLAYING_S        120.0f        /* handled in the last 2 minutes */
+#define PLAYING_S        180.0f        /* handled in the last 3 minutes */
 #define POTTER_S         (15 * 60.0f)  /* then dozes off */
-#define TUMMY_PER_S      (100.0f / (60 * 60))
-#define FUN_PER_S        (100.0f / (45 * 60))
-#define ZIP_PER_S        (100.0f / (8 * 60))
-#define ASK_BELOW        33.0f
-#define MIN_NAP_S        60.0f
+#define TUMMY_PER_S      (100.0f / (18 * 60))
+#define FUN_PER_S        (100.0f / (15 * 60))
+#define ZIP_PER_S        (100.0f / (10 * 60))
+#define ASK_BELOW        35.0f
+#define MIN_NAP_S        15.0f
+#define NAP_AUTO_WAKE_S  20.0f
 #define DIM_SLEEP_S      60.0f
 #define PEEK_FIRST_S     (90 * 60.0f)
 #define PEEK_LATER_S     (8 * 3600.0f)
@@ -27,7 +28,7 @@ game_t G;
 #define GRAV_PX          900.0f        /* px/s^2 per g in the screen plane */
 #define SLOSH_PX         500.0f
 
-enum { TGT_NONE, TGT_PANEL, TGT_PROP, TGT_CHOMP, TGT_GLASS, TGT_PLANT, TGT_SOUND };
+enum { TGT_NONE, TGT_PANEL, TGT_PROP, TGT_CHOMP, TGT_GLASS, TGT_PLANT, TGT_SOUND, TGT_DOCK, TGT_HEADER };
 
 /* intents, looked up by name from the dialog script */
 enum { I_HELLO, I_NAME, I_HOW_ARE_YOU, I_AGE, I_FOOD, I_HUNGRY, I_FEED, I_JOKE, I_GAME, I_YES, I_NO, I_SCARE,
@@ -253,7 +254,7 @@ static void toss_pancake(int pi)
     plat_sfx(SFX_WHOOSH);
 }
 
-static void pop_kernels(void)
+__attribute__((unused)) static void pop_kernels(void)
 {
     bool any = false;
     for (int i = 0; i < MAXP; i++) {
@@ -322,10 +323,125 @@ static void prop_kill_type(ptype_t t)
 
 float stage_radius(void)
 {
-    static const float R[] = {6, 13, 19, 23, 26};
-    float r = R[G.s.stage < 5 ? G.s.stage : 4] + fminf(G.s.roundness, 8) * 0.5f;
-    if (G.s.form == FORM_CHONK) r += 6;
+    static const float R[] = {6, 13, 18, 21, 24};
+    float r = R[G.s.stage < 5 ? G.s.stage : 4];
+    if (G.s.form == FORM_CHONK) r += 2;
     return r;
+}
+
+int evo_need_for_stage(stage_t st)
+{
+    switch (st) {
+    case STAGE_CHOMPLET: return 4;
+    case STAGE_KID:      return 6;
+    case STAGE_TEEN:     return 8;
+    default:             return 0;
+    }
+}
+
+int evo_form_for_path(int path)
+{
+    static const int MAP[EVO_PATHS] = {FORM_CHONK, FORM_WOBBLER, FORM_SOFTIE, FORM_SIR};
+    return (path >= 0 && path < EVO_PATHS) ? MAP[path] : FORM_CHONK;
+}
+
+const char *evo_form_name(int form)
+{
+    switch (form) {
+    case FORM_CHONK:   return "CHEF CHONK";
+    case FORM_WOBBLER: return "STAR CHAMP";
+    case FORM_SOFTIE:  return "SWEETIE";
+    case FORM_SIR:     return "SIR CHOMPS";
+    case FORM_GREMLIN: return "GREMLIN";
+    case FORM_DUST:    return "DUST BUNNY";
+    default:           return "CHOMP";
+    }
+}
+
+int evo_leading_path(void)
+{
+    int best = EVO_FEED;
+    for (int i = 1; i < EVO_PATHS; i++) {
+        if (G.s.path_pts[i] > G.s.path_pts[best]) best = i;
+    }
+    return best;
+}
+
+static void save_now(const char *why);
+
+static void evolve_next(void)
+{
+    if (G.s.stage >= STAGE_GROWN) return;
+    G.s.evo_xp = 0;
+    G.evo_flash_t = 2.6f;
+    G.c.transform = 2.2f;
+    chomp_hop(1.1f);
+    for (int k = 0; k < 10; k++) {
+        float a = k * (2.0f * PI_F / 10.0f);
+        prop_add(P_STAR, 0, G.c.x + cosf(a) * G.c.R, G.c.y + sinf(a) * G.c.R,
+                 cosf(a) * 28, sinf(a) * 28 - 10, PF_FLOAT, 1.8f);
+    }
+    plat_sfx(SFX_TADA);
+    set_mood(MOOD_HAPPY, 4.0f);
+
+    if (G.s.stage == STAGE_CHOMPLET) {
+        G.s.stage = STAGE_KID;
+        G.s.once |= ONCE_KID;
+        G.c.R_target = stage_radius();
+        say("Whoa! I evolved into a Kid! Look at my new ears and feet!");
+        hint("EVOLVED TO KID!", 5);
+    } else if (G.s.stage == STAGE_KID) {
+        G.s.stage = STAGE_TEEN;
+        G.s.once |= ONCE_TEEN;
+        G.c.R_target = stage_radius();
+        const char *lead = evo_form_name(evo_form_for_path(evo_leading_path()));
+        char msg[120];
+        snprintf(msg, sizeof(msg), "I grew into a Teen! I am heading toward %s!", lead);
+        say(msg);
+        hint("EVOLVED TO TEEN!", 5);
+    } else if (G.s.stage == STAGE_TEEN) {
+        int path = evo_leading_path();
+        int form = evo_form_for_path(path);
+        G.s.stage = STAGE_GROWN;
+        G.s.once |= ONCE_GROWN;
+        G.s.form = (uint8_t)form;
+        G.s.hat = form_hat_of(form);
+        G.s.forms_met |= (uint8_t)(1u << form);
+        G.s.hats_met |= (uint8_t)(1u << G.s.hat);
+        G.c.R_target = stage_radius();
+        if (form == FORM_CHONK)
+            say("Ta da! I evolved into Chef Chonk! Look at my chef hat and mustache!");
+        else if (form == FORM_WOBBLER)
+            say("Ta da! I evolved into Star Champ! Check out my cape and visor!");
+        else if (form == FORM_SOFTIE)
+            say("Ta da! I evolved into Sweetie! Look at my bunny ears and wings!");
+        else
+            say("Ta da! I evolved into Sir Chomps! Behold my top hat and monocle!");
+        char hb[32];
+        snprintf(hb, sizeof(hb), "EVOLVED: %s!", evo_form_name(form));
+        hint(hb, 6);
+    }
+    save_now("evolved");
+}
+
+void award_evo(int path, int pts, bool bypass_cool)
+{
+    if (G.party || G.s.stage == STAGE_EGG || path < 0 || path >= EVO_PATHS || pts <= 0) return;
+    if (!bypass_cool && G.t < G.evo_cool[path]) return;
+    G.evo_cool[path] = G.t + 5.0f;
+    if (G.s.path_pts[path] < 99) {
+        int np = G.s.path_pts[path] + pts;
+        G.s.path_pts[path] = (uint8_t)(np > 99 ? 99 : np);
+    }
+    prop_add(P_STAR, 0, G.c.x + frand() * 14 - 7, G.c.y - G.c.R - 2, 0, -24, PF_FLOAT, 1.3f);
+    if (G.s.stage < STAGE_GROWN) {
+        int need = evo_need_for_stage(G.s.stage);
+        int nx = G.s.evo_xp + pts;
+        G.s.evo_xp = (uint8_t)(nx > need ? need : nx);
+        if (G.s.evo_xp >= need) {
+            evolve_next();
+        }
+    }
 }
 
 bool chomp_hit(float x, float y, float extra)
@@ -428,14 +544,17 @@ static void set_volume_mode(int mode)
 
 static void new_pet(void)
 {
+    uint8_t keep_forms = G.s.forms_met;
+    uint8_t keep_vol = G.volume_mode ? (uint8_t)G.volume_mode : 2;
     memset(&G.s, 0, sizeof(G.s));
     G.s.stage = STAGE_EGG;
-    G.s.tummy = 35;
-    G.s.fun = 60;
-    G.s.zip = 88;
+    G.s.tummy = 65;
+    G.s.fun = 65;
+    G.s.zip = 85;
     G.s.bond = 30;
+    G.s.forms_met = keep_forms;
     memset(G.s.pantry, F_NONE, sizeof(G.s.pantry));
-    G.s.volume_mode = 2;
+    G.s.volume_mode = keep_vol;
     G.s.name_idx = (uint8_t)irand(word_name_count());
 }
 
@@ -501,84 +620,49 @@ static void drain(float dt)
 
 static void ask_tick(void)
 {
-    if (G.ask != ASK_NONE && G.pr != PR_PLAYING) { G.ask_at += G.dt; return; }   /* paused while he potters */
-    if (G.pr != PR_PLAYING || G.game != GAME_NONE || G.s.stage < STAGE_CHOMPLET || G.party || G.prank_until > G.t ||
-        G.trial || G.c.hidden || G.wake_beat)
+    if (G.ask != ASK_NONE && G.pr != PR_PLAYING) { G.ask_at += G.dt; return; }
+    if (G.pr != PR_PLAYING || G.game != GAME_NONE || G.s.stage < STAGE_CHOMPLET || G.party || G.c.hidden)
         return;
     if (G.ask == ASK_NONE) {
         if (G.t < G.ask_cooldown) return;
         bool plops = prop_count(P_PLOP) > 0;
-        if (G.s.tummy < ASK_BELOW) G.ask = ASK_TUMMY;
-        else if (plops) G.ask = ASK_MESS;
-        else if (G.s.zip == 0 && G.s.pips == 0) G.ask = ASK_SUPPER;
+        if (plops) G.ask = ASK_MESS;
+        else if (G.s.tummy < ASK_BELOW) G.ask = ASK_TUMMY;
+        else if (G.s.zip < 20) G.ask = ASK_ZIP;
         else if (G.s.fun < ASK_BELOW) G.ask = ASK_FUN;
-        else if (G.s.zip == 0) G.ask = ASK_ZIP;
         else return;
         G.ask_step = 0;
         G.ask_at = G.t;
-        plat_log("ask: %d", G.ask);
+        plat_log("tamagotchi call: %d", G.ask);
     }
-    /* drop asks that sorted themselves out */
+    /* Clear calls once the player answers them */
     if ((G.ask == ASK_TUMMY && G.s.tummy >= ASK_BELOW + 10) || (G.ask == ASK_FUN && G.s.fun >= ASK_BELOW + 10) ||
-        (G.ask == ASK_MESS && prop_count(P_PLOP) == 0) || (G.ask == ASK_ZIP && G.s.zip > 0) ||
-        (G.ask == ASK_SUPPER && G.s.pips > 0)) {
+        (G.ask == ASK_MESS && prop_count(P_PLOP) == 0) || (G.ask == ASK_ZIP && G.s.zip >= 35)) {
         G.ask = ASK_NONE;
         G.pict_until = 0;
         return;
     }
     float e = G.t - G.ask_at;
-    static const float STEP_AT[] = {0, 5, 13, 35};
-    while (G.ask_step < 4 && e >= STEP_AT[G.ask_step]) {
+    static const float STEP_AT[] = {0.0f, 3.0f, 25.0f};
+    if (G.ask_step < 3 && e >= STEP_AT[G.ask_step]) {
         int st = G.ask_step++;
-        switch (st) {
-        case 0:   /* mime */
-            if (G.ask == ASK_TUMMY || G.ask == ASK_SUPPER) set_mood(MOOD_SAD, 4), G.c.gy_t = 1, G.c.shiver = 0.4f;
-            if (G.ask == ASK_FUN) set_mood(MOOD_SAD, 4);
-            if (G.ask == ASK_ZIP) G.c.yawn = 2.0f, plat_sfx(SFX_YAWN);
-            if (G.ask == ASK_MESS) set_mood(MOOD_SAD, 4), G.c.queasy = fmaxf(G.c.queasy, 4);
-            break;
-        case 1:   /* pictogram at the rim showing the input */
-            G.pict = G.ask;
-            G.pict_until = G.t + 30;
-            if (G.ask == ASK_TUMMY || G.ask == ASK_SUPPER) hint("SWIPE EDGE FOR FOOD", 5);
-            else if (G.ask == ASK_FUN) hint("SWIPE EDGE FOR GAME", 5);
-            else if (G.ask == ASK_MESS) hint("RUB MESS OR TIP OUT", 5);
-            else if (G.ask == ASK_ZIP) hint("PWR OR ROCK FOR BED", 5);
-            break;
-        case 2:   /* words */
-            say_line(G.ask == ASK_TUMMY ? L_ASK_TUMMY : G.ask == ASK_FUN ? L_ASK_FUN : G.ask == ASK_MESS ? L_ASK_MESS :
-                     G.ask == ASK_SUPPER ? L_SUPPER : L_YAWN);
-            if (G.ask == ASK_SUPPER) G.supper_said = G.t;
-            break;
-        case 3:   /* he solves it himself, badly */
-            G.pict_until = 0;
-            if (G.ask == ASK_TUMMY || G.ask == ASK_SUPPER) {
-                set_mouth(MOUTH_HUGE, 0.6f);
-                plat_sfx(SFX_CRUNCH);
-                need_add(&G.s.tummy, 15);
-                s_tummy_f = G.s.tummy;
-                say_line(L_SOLVE_TUMMY);
-                G.ring_until = G.t + 3;   /* shows the bite out of the ring */
-            } else if (G.ask == ASK_FUN) {
-                G.c.face = FACE_BOTTOM;
-                say_line(L_SOLVE_FUN);
-                cue(6, face_front_cb, 0);
-            } else if (G.ask == ASK_MESS) {
-                for (int i = 0; i < MAXP; i++) {
-                    prop_t *p = &G.p[i];
-                    if (!p->alive || (p->type != P_PLOP && p->type != P_FLY)) continue;
-                    float r = hypotf(p->x, p->y) + 0.01f;
-                    p->x = p->x / r * (JAR_R - 5);
-                    p->y = p->y / r * (JAR_R - 5);
-                    p->flags |= PF_STICK;
-                }
-                say_line(L_SOLVE_MESS);
-            } else if (G.ask == ASK_ZIP) {
-                G.c.glass = 6;
+        if (st == 0) {
+            /* Classic Tamagotchi double-beep attention call + clear mood */
+            plat_sfx(SFX_DING);
+            if (G.ask == ASK_TUMMY) { set_mood(MOOD_SAD, 4); hint("HUNGRY! TAP FEED", 5); }
+            else if (G.ask == ASK_FUN) { set_mood(MOOD_SAD, 4); hint("BORED! TAP PLAY", 5); }
+            else if (G.ask == ASK_MESS) { set_mood(MOOD_SAD, 4); G.c.queasy = fmaxf(G.c.queasy, 4); hint("MESS! TAP WASH", 5); }
+            else if (G.ask == ASK_ZIP) { G.c.yawn = 2.0f; plat_sfx(SFX_YAWN); hint("SLEEPY! TAP NAP", 5); }
+        } else if (st == 1) {
+            if (!plat_talking()) {
+                say_line(G.ask == ASK_TUMMY ? L_ASK_TUMMY : G.ask == ASK_FUN ? L_ASK_FUN :
+                         G.ask == ASK_MESS ? L_ASK_MESS : L_YAWN);
             }
-            G.ask = ASK_NONE;
-            G.ask_cooldown = G.t + 120;
-            break;
+        } else if (st == 2) {
+            /* Gentle reminder every 25s */
+            plat_sfx(SFX_BLIP);
+            G.ask_at = G.t;
+            G.ask_step = 1;
         }
     }
 }
@@ -618,14 +702,10 @@ static void pickup(void)
     float gap = G.t - G.handled_at;
     enter(PR_PLAYING);
     G.pickups++;
-    if (G.s.stage >= STAGE_KID && G.game == GAME_NONE && (irand(3) == 0 || (G.s.manners < -20 && irand(2) == 0))) {
-        start_prank(-1);
-        return;
-    }
     if (gap > 600) say_hot(L_HELLO_SHORT);
 }
 
-static void plant_crumb(void)
+__attribute__((unused)) static void plant_crumb(void)
 {
     if (G.s.plant || G.party) return;
     G.s.plant = 1;
@@ -638,7 +718,8 @@ static void go_asleep(bool tucked, const char *why)
     plat_log("asleep: %s (zip %d)", why, G.s.zip);
     extras_nap();
     G.early_wakes = 0;
-    G.sleep_began_empty = G.s.zip == 0 || G.first_nap;
+    G.nap_credit_done = false;
+    G.sleep_began_empty = true;
     G.sleep_first = G.first_nap;
     G.sleep_tucked = tucked;
     G.asleep_since = G.t;
@@ -647,100 +728,61 @@ static void go_asleep(bool tucked, const char *why)
     G.ask = ASK_NONE;
     G.pict_until = 0;
     G.panel = PANEL_CLOSED;
+    G.lights_off = false;
     if (G.game != GAME_NONE) minigame_stop(false);
-    if (G.party) {   /* party mode ends at the next doze */
+    if (G.party) {
         G.party = false;
         G.s = G.party_backup;
     }
-    if (tucked) {
-        G.s.flags |= FLAG_TUCKED;
-        plant_crumb();
-        /* the dream comes from what happened today */
-        struct { uint16_t n; const char *w; } k[] = {{G.ses.burps, "burps"}, {G.ses.boops, "boops"},
-                                                    {G.ses.strokes, "strokes"}, {G.ses.tickles, "tickles"},
-                                                    {G.ses.flicks, "flicks"}, {G.ses.meals, "snacks"}};
-        int best = 0;
-        for (int i = 1; i < 6; i++) if (k[i].n > k[best].n) best = i;
-        G.dream_n = k[best].n >= 2 ? k[best].n : irand(9) + 2;   /* the nouns are plural */
-        G.dream_noun = k[best].n && irand(3) ? k[best].w : word_dream(irand(word_dream_count()));
-    } else {
-        G.s.flags &= ~FLAG_TUCKED;
-    }
+    if (tucked) G.s.flags |= FLAG_TUCKED;
+    else G.s.flags &= ~FLAG_TUCKED;
     set_mood(MOOD_SLEEPY, 1e9f);
     G.c.mouth = MOUTH_AUTO;
     enter(PR_ASLEEP);
-    plat_hush();
     save_now("asleep");
 }
 
 static void set_stage(stage_t st);
 static void tuck_cb(int a) { (void)a; go_asleep(true, "told good night"); }
-static void game_cb(int g) { minigame_start((minigame_t)g); }
+__attribute__((unused)) static void game_cb(int g) { minigame_start((minigame_t)g); }
 static void wish_new(void);
-static void wake_beats(int beat);
+__attribute__((unused)) static void wake_beats(int beat);
 
-/* force: wake him even inside the first minute (talking to him, the scripted first nap) */
 static void wake_up(bool gentle, bool force, const char *why)
 {
+    (void)gentle; (void)force;
     if (G.pr != PR_ASLEEP && G.pr != PR_DOZING) return;
     float slept = G.t - G.asleep_since;
-    float min_nap = G.first_nap ? 20 : MIN_NAP_S;
-    bool early = slept < min_nap && G.pr_since > 0;
-    if (early && !force && G.early_wakes++ == 0) {
-        /* "I was not asleep." He drops straight off again, once: the next try wakes him (the nap
-         * then does not count). Every try saying it again felt like he was stuck asleep. */
-        plat_log("woken by %s after %.0f s: \"not asleep\"", why, slept);
-        G.peek_until = 0;
-        say_line(L_NOT_ASLEEP);
-        hint("TAP AGAIN TO WAKE", 4);
-        return;
-    }
-    plat_log("awake: %s, after %.0f s%s", why, slept, early ? " (too short to count)" : "");
+    bool full_nap = slept >= MIN_NAP_S;
+    plat_log("awake: %s, after %.0f s%s", why, slept, full_nap ? " (refreshed!)" : "");
     enter(PR_PLAYING);
     G.handled_at = G.t;
     G.c.glass = 0;
     G.peek_until = 0;
     if (G.c.mood == MOOD_SLEEPY) G.c.mood_until = G.t;
-    G.c.yawn = 1.6f;
+    G.c.yawn = 1.2f;
     plat_sfx(SFX_YAWN);
-    /* the first nap always counts */
-    bool counted = !early && G.sleep_began_empty && (G.s.pips > 0 || G.sleep_first);
-    G.lights_off = false;   /* morning: the big light comes back on */
-    if (G.sleep_began_empty) G.s.zip = 100, s_zip_f = 100;
-    G.wake_counted = counted;
-    if (counted) {
+    G.lights_off = false;
+    if (full_nap) {
+        G.s.zip = 100;
+        s_zip_f = 100;
         G.s.naps++;
-        G.s.pips = 0;
         G.first_nap = false;
         G.s.flags |= FLAG_FIRST_DONE;
-        /* one vote per nap, for the signature beaten by the most (section 11) */
-        session_t *ss = &G.ses;
-        float r[FORM_COUNT] = {0};
-        r[FORM_SIR] = (ss->timeouts + ss->praise) / 1.0f;
-        r[FORM_GREMLIN] = ss->laughed / 1.0f;
-        r[FORM_CHONK] = ss->helpings / 2.0f;
-        r[FORM_WOBBLER] = ss->windups / 3.0f;
-        r[FORM_SOFTIE] = ss->strokes / 15.0f;
-        int best = FORM_NONE;
-        float bv = 1.0f;
-        for (int f = FORM_SIR; f <= FORM_SOFTIE; f++) if (r[f] >= bv) { bv = r[f]; best = f; }
-        G.s.votes[0] = G.s.votes[1];
-        G.s.votes[1] = G.s.votes[2];
-        G.s.votes[2] = (uint8_t)best;
-        G.s.naps_since_form++;
-        plat_log("nap counted: naps %d, vote %d", G.s.naps, best);
-        stage_t st = G.s.stage;
-        if (G.s.naps >= 7) st = STAGE_GROWN;
-        else if (G.s.naps >= 4) st = STAGE_TEEN;
-        else if (G.s.naps >= 1) st = STAGE_KID;
-        if (st != G.s.stage) set_stage(st);
+        set_mood(MOOD_HAPPY, 2.5f);
+        if (!G.nap_credit_done) {
+            G.nap_credit_done = true;
+            say("Ahh! Great nap! Full energy!");
+            award_evo(EVO_CARE, 1, true);
+        }
+    } else if (slept >= 5.0f) {
+        need_add(&G.s.zip, slept * 3.0f);
+        s_zip_f = G.s.zip;
+        say("Up already! Ready to play.");
+    } else {
+        say("Wide awake!");
     }
     memset(&G.ses, 0, sizeof(G.ses));
-    G.ring_until = G.t + 4;
-    G.wake_beat = 1;
-    G.wake_t = G.t;
-    cue(gentle ? 2.5f : 2.0f, wake_beats, 2);
-    G.kevin_mode = irand(5);
     save_now("woke");
 }
 
@@ -762,7 +804,7 @@ hat_t form_hat_of(int f)
     return f < FORM_COUNT ? H[f] : HAT_NONE;
 }
 
-static void wake_beats(int beat)
+__attribute__((unused)) static void wake_beats(int beat)
 {
     if (G.pr != PR_PLAYING) return;
     if (beat == 2) {
@@ -853,13 +895,13 @@ static void presence_tick(float dt)
         break;
     case PR_ASLEEP: {
         float slept = G.t - G.asleep_since;
-        if (G.sleep_first && slept > 20.5f) { wake_up(true, true, "first nap over"); break; }   /* the scripted first nap */
-        if (!G.lights_off && G.face_down_t < 2 && slept > G.next_peek && G.peek_until < G.t) {
-            G.peek_until = G.t + PEEK_LEN_S;
-            G.peeks++;
-            G.next_peek = slept + (G.peeks < 4 ? PEEK_FIRST_S : PEEK_LATER_S);
-            plat_log("peek %d", G.peeks);
+        if (G.sleep_tucked && slept >= NAP_AUTO_WAKE_S) {
+            wake_up(true, true, "cozy nap complete");
+            break;
         }
+        /* Gradually refill REST bar while napping */
+        s_zip_f = fminf(100.0f, s_zip_f + (100.0f / NAP_AUTO_WAKE_S) * dt);
+        needs_sync_out();
         break;
     }
     default:
@@ -963,7 +1005,7 @@ static void plant_tick(void)
     if (want > G.s.plant) G.s.plant = want;
 }
 
-static void plant_pos(float *x, float *y)
+__attribute__((unused)) static void plant_pos(float *x, float *y)
 {
     *x = -JAR_R * 0.62f;
     *y = JAR_R * 0.62f;
@@ -1057,7 +1099,7 @@ static void prank_timeout(void)
     cue(5.2f, timeout_end, 0);
 }
 
-static void praise(void)
+__attribute__((unused)) static void praise(void)
 {
     if (G.praise_until < G.t) return;
     G.praise_until = 0;
@@ -1135,47 +1177,55 @@ static void eat_food(food_t f, bool from_prop)
     spawn_crumbs(2 + irand(2), mx, my);
     G.s.meals++;
     G.ses.meals++;
-    if (G.next_uhoh_play <= 0) G.next_uhoh_play = 240 + frand() * 240;
-    bool full = G.s.tummy > 90;
+    if (G.next_uhoh_play <= 0) G.next_uhoh_play = 95 + frand() * 90;
+    bool was_hungry = (G.ask == ASK_TUMMY || G.s.tummy < 80);
+    bool full = G.s.tummy > 92;
     if (c->clamp > 0) return;
     G.s.foods_found |= (uint16_t)(1u << f);
     switch (f) {
     case F_DOTS:
         if (full) {
-            G.refusals++;
-            if (G.refusals == 1) { say_line(L_FULL1); set_mouth(MOUTH_CLAMP, 1.5f); return; }
-            if (G.refusals == 2) { say_line(L_FULL2); set_mouth(MOUTH_CLAMP, 1.5f); return; }
-            say_line(L_ONE_MORE);
-            G.refusals = 0;
-            G.s.roundness = (uint8_t)gfx_mini(G.s.roundness + 1, 12);
-            G.ses.helpings++;
-            c->R_target = stage_radius();
+            set_mood(MOOD_HAPPY, 1.5f);
+            say("Tummy full! Try play or talk!");
             return;
         }
         G.refusals = 0;
-        touched_need(0, 50);
+        touched_need(0, 42);
         say_hot(L_FEED);
-        wish_check(WISH_SNACK);
+        award_evo(EVO_FEED, 1, was_hungry);
         break;
     case F_BROCCOLI:
-        touched_need(0, 60);
+        touched_need(0, 50);
         G.s.manners = (int8_t)clampf(G.s.manners + 5, -100, 100);
         G.broc_refusals = 0;
         G.mouth_open_until = 0;
         G.hint_until = 0;
         say_line(L_BROC_YES);
-        G.praise_until = G.t + 8;
+        award_evo(EVO_FEED, 1, true);
         break;
     case F_POPCORN:
         if (from_prop) touched_need(0, 8);
         break;
     case F_FRUIT:
-        touched_need(0, 30);
-        touched_need(1, 20);
-        say_hot(L_FEED);
+        touched_need(0, 35);
+        touched_need(1, 18);
+        set_mood(MOOD_HAPPY, 2.0f);
+        say("Yum! Fresh fruit!");
+        award_evo(EVO_FEED, 1, was_hungry);
+        break;
+    case F_CANDY:
+        touched_need(0, 18);
+        touched_need(1, 35);
+        award_evo(EVO_FEED, 1, false);
+        break;
+    case F_SODA:
+        touched_need(0, 12);
+        touched_need(1, 30);
+        award_evo(EVO_FEED, 1, false);
         break;
     default:
-        if (!full) touched_need(1, 35);   /* full: just a taste, the whole gag but no fun */
+        if (!full) touched_need(1, 30);
+        award_evo(EVO_FEED, 1, false);
         break;
     }
     switch (f) {
@@ -1262,49 +1312,74 @@ static void eat_food(food_t f, bool from_prop)
     }
 }
 
-/* Serve a food from the pantry (index) or dots (-1): it drops into the jar. */
-static void serve(int pantry_idx)
+/* Effective vertical body radius (matching draw_chomp's silhouette) */
+static float chomp_ry(float R)
 {
-    food_t f = F_DOTS;
-    if (pantry_idx >= 0) {
-        f = (food_t)G.s.pantry[pantry_idx];
-        if (f >= F_COUNT) return;
-        if (!G.party) {
-            for (int i = pantry_idx; i < 2; i++) G.s.pantry[i] = G.s.pantry[i + 1];
-            G.s.pantry[2] = F_NONE;
-        }
+    if (G.s.stage >= STAGE_GROWN) {
+        if (G.s.form == FORM_CHONK) return R * 0.94f;
+        if (G.s.form == FORM_SIR)   return R * 1.10f;
     }
+    return R;
+}
+
+/* Top silhouette of the 3 round bottom buttons in jar coordinates (y down from LC=77):
+ *   Center PLAY button (77,133,R=15) -> top screen y = 118 (jar y = +41)
+ *   Left/Right FEED & CARE (44/110,121,R=15) -> top screen y = 106 (jar y = +29) */
+static float perch_surface_y(float x)
+{
+    float ax = fabsf(x);
+    float c_top = (float)(DOCK_C_Y - DOCK_BTN_R - LC);
+    if (ax <= 12.0f) return c_top;
+    float s_top = (float)(DOCK_L_Y - DOCK_BTN_R - LC);
+    float t = clampf((ax - 12.0f) / 16.0f, 0.0f, 1.0f);
+    return c_top + (s_top - c_top) * t;
+}
+
+/* Resting center y so Chomp sits/stands directly ON TOP OF the round bottom buttons */
+static float perch_floor_y(float x, float R)
+{
+    return perch_surface_y(x) - chomp_ry(R);
+}
+
+/* Serve one of the 4 simple Tamagotchi foods from the upper food bar straight down to Chomp! */
+static void serve_food_type(food_t f)
+{
+    if (f >= F_COUNT) f = F_DOTS;
     G.panel = PANEL_CLOSED;
-    if (f == F_POPCORN) {
-        for (int i = 0; i < 6; i++)
-            prop_add(P_KERNEL, 0, frand() * 60 - 30, frand() * 40 - 20, 0, 0, PF_GRAV | PF_STICK, 30);
-        G.popcorn_until = G.t + 30;
-        say_line(L_POPCORN);
-        hint("JIGGLE OR BOOT TO POP", 6);
-        return;
-    }
-    if (f == F_PANCAKE) {
-        float ux, uy;
-        face_up(&ux, &uy);
-        int k = prop_add(P_FOOD, F_PANCAKE, G.c.x + ux * (G.c.R + 8), G.c.y + uy * (G.c.R + 8), 0, 0, PF_STICK, 0);
-        G.pending_food = k;
-        say_line(L_PANCAKE_SERVED);
-        hint("JIGGLE OR FLICK TOSS", 7);
-        return;
-    }
-    /* drop in from the top of the jar (against gravity), or right beside him when flat */
-    float gi = hypotf(G.m.gx, G.m.gy);
-    float sx = gi > 0.3f ? -G.m.gx / gi * 40 : G.c.x + 24, sy = gi > 0.3f ? -G.m.gy / gi * 40 : G.c.y - 24;
-    uint8_t flags = PF_GRAV | PF_EAT | (f == F_BROCCOLI ? PF_RIM : 0);
-    int k = prop_add(P_FOOD, f, sx, sy, 0, 0, flags, 0);
+    G.c.vx *= 0.2f;
+    G.c.vy *= 0.2f;
+    float sx = clampf(G.c.x, -20.0f, 20.0f);
+    float sy = (float)(TRAY_Y + TRAY_H - LC);
+    int k = prop_add(P_FOOD, f, sx, sy, 0, 75.0f, PF_GRAV | PF_EAT, 0);
     G.pending_food = k;
-    if (f == F_BROCCOLI) {
-        G.broc_refusals = 0;
-        G.broc_cool = G.t + 3.0f;   /* let the served line finish before bouncing speaks */
-        if (!plat_talking()) say_line(L_BROC_SERVED);
-        hint("TICKLE ME! OR TIP OUT", 7);
-    }
     plat_sfx(SFX_BLIP);
+}
+
+/* One-tap Tamagotchi clean: sweeps all poop, flies, crumbs & dust with sparkly bubbles! */
+static void clean_all_mess(void)
+{
+    bool had = (prop_count(P_PLOP) > 0 || G.s.dust > 0);
+    prop_kill_type(P_PLOP);
+    prop_kill_type(P_FLY);
+    prop_kill_type(P_CRUMB);
+    G.s.mess = 0;
+    G.s.dust = 0;
+    G.c.queasy = 0;
+    G.c.uhoh = 0;
+    for (int i = 0; i < 6; i++) {
+        prop_add(P_BUBBLE, 2 + irand(3), G.c.x + frand() * 34 - 17, G.c.y + frand() * 24 - 12,
+                 frand() * 14 - 7, -18 - frand() * 16, PF_FLOAT, 1.4f);
+    }
+    plat_sfx(SFX_TADA);
+    set_mood(MOOD_HAPPY, 2.5f);
+    chomp_hop(0.7f);
+    touched_need(2, 1);
+    if (had) {
+        say("Sparkly clean! Thank you!");
+        award_evo(EVO_CARE, 1, true);
+    } else {
+        say("Nice and shiny!");
+    }
 }
 
 /* Spoken "have a snack": dots straight in. */
@@ -1359,12 +1434,12 @@ static void uhoh_fail(void)
 {
     G.c.uhoh = 0;
     plat_sfx(SFX_PLOP);
-    prop_add(P_PLOP, 0, G.c.x + frand() * 10 - 5, G.c.y + G.c.R * 0.6f, 0, 0, PF_GRAV | PF_RIM, 0);
+    float px = clampf(G.c.x + (G.c.x >= 0 ? -24.0f : 24.0f), -34.0f, 34.0f);
+    float py = perch_surface_y(px) - 3.0f;
+    prop_add(P_PLOP, 0, px, py, 0, 0, PF_GRAV | PF_RIM, 0);
     G.mess_since = G.t;
     G.s.mess = (uint8_t)prop_count(P_PLOP);
-    float a = frand() * 2 * PI_F;   /* he scoots away from it, embarrassed */
-    G.c.vx += cosf(a) * 90;
-    G.c.vy += sinf(a) * 90;
+    G.c.vx += (G.c.x >= px ? 45.0f : -45.0f);
     G.c.look_t = 0;
     if (irand(3) == 0) {
         cue(1.0f, say_cb, L_KEVIN);
@@ -1533,51 +1608,68 @@ static void chomp_physics(float dt)
         c->vx *= 0.8f;
         c->vy *= 0.8f;
     } else {
+        bool upside_down = (!flat && m->gy < -0.65f);
+        bool perched_mode = (G.game == GAME_NONE && G.pr != PR_EGG && !upside_down && c->floaty <= 0 && c->pinball <= 0);
         if (!flat) {
             float gx = m->gx, gy = m->gy;
             if (c->floaty > 0) { gx = -gx; gy = -gy; }
-            ax += gx * GRAV_PX;
-            ay += gy * GRAV_PX;
+            ax += gx * (perched_mode ? 180.0f : GRAV_PX);
+            if (!perched_mode) ay += gy * GRAV_PX;
         } else if (c->floaty > 0) {
             ay -= 300;
         }
         ax -= m->lx * SLOSH_PX;
         ay -= m->ly * SLOSH_PX;
         if (c->fire > 0 && c->cool < 1 && c->fire < 0.1f) c->zoom = 4;
-        /* flat on a desk there is no downhill, so he wanders (toward food if there is any) */
-        if (flat && G.pr != PR_ASLEEP && G.pr != PR_PAUSE && c->freeze <= 0 && G.game == GAME_NONE) {
-            float tx = c->look_x, ty = c->look_y;
-            int food = -1;
-            float best = 1e9f;
-            for (int i = 0; i < MAXP; i++) {
-                prop_t *p = &G.p[i];
-                if (!p->alive || !(p->flags & PF_EAT) || (p->flags & PF_HELD)) continue;
-                /* do not keep running into refused broccoli when flat on the desk */
-                if (p->type == P_FOOD && p->sub == F_BROCCOLI && G.mouth_open_until < G.t && c->laugh <= 0 &&
-                    c->yawn <= 0)
-                    continue;
-                float d = dist(p->x, p->y, c->x, c->y);
-                if (d < best) { best = d; food = i; }
-            }
-            if (food >= 0 && awake()) {
-                tx = G.p[food].x;
-                ty = G.p[food].y;
-            } else if (G.t > c->look_t) {
-                float a = frand() * 2 * PI_F, r = frand() * Rj * 0.7f;
-                c->look_x = cosf(a) * r;
-                c->look_y = sinf(a) * r;
-                c->look_t = G.t + 3 + frand() * 4;
-                tx = c->look_x;
-                ty = c->look_y;
-            }
-            if (c->lean > 0) { tx = c->lean_x; ty = c->lean_y; }
-            float dx = tx - c->x, dy = ty - c->y, d = hypotf(dx, dy);
-            float sp = G.pr == PR_POTTERING ? 25 : 45;
-            if (c->candy > 0) sp *= 2.5f;
-            if (d > 3) {
-                ax += dx / d * sp * 3 - c->vx * 3;
-                ay += dy / d * sp * 3 - c->vy * 3;
-                if (c->hop <= 0 && irand(40) == 0) c->hop = 0.3f;
+        /* In normal Tamagotchi habitat (flat, upright, or slightly tilted), Chomp ALWAYS sits/stands
+         * right on top of the 3 round bottom buttons and strolls/rolls cleanly across them! */
+        if (perched_mode && G.pr != PR_PAUSE && c->freeze <= 0) {
+            float fy = perch_floor_y(c->x, R);
+            if (G.pr == PR_ASLEEP) {
+                /* Snuggle gently onto the center button while napping */
+                ax += (0.0f - c->x) * 4.0f - c->vx * 2.5f;
+                ay += (fy - c->y) * 20.0f - c->vy * 3.5f;
+            } else if (flat || fabsf(m->gx) < 0.25f) {
+                float tx = c->look_x, ty = fy;
+                int food = -1;
+                float best = 1e9f;
+                for (int i = 0; i < MAXP; i++) {
+                    prop_t *p = &G.p[i];
+                    if (!p->alive || !(p->flags & PF_EAT) || (p->flags & PF_HELD)) continue;
+                    if (p->type == P_FOOD && p->sub == F_BROCCOLI && G.mouth_open_until < G.t && c->laugh <= 0 &&
+                        c->yawn <= 0)
+                        continue;
+                    float d = dist(p->x, p->y, c->x, c->y);
+                    if (d < best) { best = d; food = i; }
+                }
+                if (food >= 0 && awake()) {
+                    tx = clampf(G.p[food].x, -26.0f, 26.0f);
+                    ty = perch_floor_y(tx, R);
+                } else if (G.t > c->look_t) {
+                    /* Bias toward sitting squarely on top of the center round button, with playful hops left/right */
+                    c->look_x = (irand(3) == 0) ? (frand() * 34.0f - 17.0f) : (frand() * 10.0f - 5.0f);
+                    c->look_y = perch_floor_y(c->look_x, R);
+                    c->look_t = G.t + 3.5f + frand() * 4.0f;
+                    tx = c->look_x;
+                    ty = c->look_y;
+                }
+                if (c->lean > 0) {
+                    tx = clampf(c->lean_x, -28.0f, 28.0f);
+                    ty = perch_floor_y(tx, R);
+                }
+                float dx = tx - c->x;
+                float sp = G.pr == PR_POTTERING ? 22 : 42;
+                if (c->candy > 0) sp *= 2.2f;
+                if (fabsf(dx) > 2.0f) {
+                    ax += (dx > 0 ? 1.0f : -1.0f) * sp * 3 - c->vx * 3;
+                    if (c->hop <= 0 && irand(45) == 0) c->hop = 0.3f;
+                } else {
+                    ax += dx * 6.0f - c->vx * 3.0f;
+                }
+                ay += (ty - c->y) * 24.0f - c->vy * 3.5f;
+            } else {
+                /* Tilted sideways: roll smoothly along the tops of the 3 round buttons, always grounded! */
+                ay += (fy - c->y) * 24.0f - c->vy * 3.5f;
             }
         } else if (c->lean > 0) {
             ax += (c->lean_x - c->x) * 8;
@@ -1586,13 +1678,27 @@ static void chomp_physics(float dt)
         if (c->freeze > 0) { ax *= 0.15f; ay *= 0.15f; }
         c->vx += ax * dt;
         c->vy += ay * dt;
-        float damp = c->pinball > 0 ? 0.2f : (flat ? 3.0f : 1.4f);
+        float damp = c->pinball > 0 ? 0.2f : (perched_mode ? 3.0f : 1.4f);
         c->vx *= expf(-damp * dt);
         c->vy *= expf(-damp * dt);
     }
     if (c->pinball > 0) c->pinball -= dt;
     c->x += c->vx * dt;
     c->y += c->vy * dt;
+    /* Keep Chomp perched cleanly ON TOP OF the 3 round bottom buttons & below top HUD
+     * (flat, upright, or sideways!), rolling smoothly across the curved tops of the 3 buttons! */
+    if (G.game == GAME_NONE && G.pr != PR_EGG) {
+        if (c->pinball <= 0 && c->zoom <= 0) {
+            float max_x = 34.0f;
+            if (c->x < -max_x) { c->x = -max_x; if (c->vx < 0) c->vx *= -0.2f; }
+            if (c->x >  max_x) { c->x =  max_x; if (c->vx > 0) c->vx *= -0.2f; }
+        }
+        float floor_y = perch_floor_y(c->x, R);
+        float ceil_y = -46.0f + chomp_ry(R);
+        if (ceil_y > floor_y) ceil_y = floor_y;
+        if (c->y < ceil_y)  { c->y = ceil_y;  if (c->vy < 0) c->vy *= -0.25f; }
+        if (c->y > floor_y) { c->y = floor_y; if (c->vy > 0) c->vy *= -0.2f; }
+    }
     /* the glass */
     float r = hypotf(c->x, c->y);
     if (r > Rj && r > 0.01f) {
@@ -1715,11 +1821,12 @@ static void props_physics(float dt)
         }
         if (p->flags & PF_GRAV) {
             if (!flat) { p->vx += m->gx * GRAV_PX * 0.7f * dt; p->vy += m->gy * GRAV_PX * 0.7f * dt; }
+            else if (p->type == P_FOOD && G.game == GAME_NONE) { p->vy += 150.0f * dt; }
             p->vx -= m->lx * SLOSH_PX * dt;
             p->vy -= m->ly * SLOSH_PX * dt;
             /* tipping strongly upside down frees mess that Chomp swept to the rim */
             if (p->type == P_PLOP && (p->flags & PF_STICK) && gi > 0.55f && m->gy < -0.55f) p->flags &= ~PF_STICK;
-            float d = flat ? 4.0f : 1.2f;
+            float d = flat ? (p->type == P_FOOD ? 1.5f : 4.0f) : 1.2f;
             if (p->flags & PF_STICK) d = 6.0f;
             p->vx *= expf(-d * dt);
             p->vy *= expf(-d * dt);
@@ -1731,6 +1838,11 @@ static void props_physics(float dt)
         }
         p->x += p->vx * dt;
         p->y += p->vy * dt;
+        if (G.game == GAME_NONE && (p->type == P_FOOD || p->type == P_PLOP || p->type == P_CRUMB)) {
+            float floor_p = perch_surface_y(p->x) - 3.0f;
+            if (p->y < -38.0f)  { p->y = -38.0f;  if (p->vy < 0) p->vy *= -0.2f; }
+            if (p->y > floor_p) { p->y = floor_p; if (p->vy > 0) p->vy *= -0.2f; }
+        }
         /* the glass; small things fall out over the rim when tilted */
         float r = hypotf(p->x, p->y), lim = JAR_R - 3;
         if (r > lim && (p->flags & PF_SPLAT) && p->age > 0.3f) {
@@ -1950,7 +2062,7 @@ static bool egg_sound_hit(float x, float y)
            y >= EGG_SOUND_Y && y < EGG_SOUND_Y + EGG_SOUND_H;
 }
 
-static void party_end(void)
+__attribute__((unused)) static void party_end(void)
 {
     G.party = false;
     G.s = G.party_backup;
@@ -1975,7 +2087,7 @@ static int prop_at(float x, float y, float r)
     return best;
 }
 
-static float seg_dist(float px, float py, float ax, float ay, float bx, float by)
+__attribute__((unused)) static float seg_dist(float px, float py, float ax, float ay, float bx, float by)
 {
     float dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
     if (l2 < 1e-4f) return dist(px, py, ax, ay);
@@ -2041,51 +2153,31 @@ static void tap_chomp(void)
         G.panel_until = G.t + 8;
         return;
     }
-    if (G.t - G.touch.tap_ladder_t > 2.0f) G.touch.ladder = 0;
-    G.touch.ladder++;
-    G.touch.tap_ladder_t = G.t;
     G.s.boops++;
     G.ses.boops++;
-    extras_milestones();
-    chomp_hop(0.6f);
+    chomp_hop(0.75f);
     plat_sfx(SFX_BOOP);
-    if (G.touch.ladder == 1) {
-        say_hot(L_TAP1);
-    } else if (G.touch.ladder == 2) {
-        set_mood(MOOD_ANGRY, 1.5f);
-        say_line(L_TAP2);
-    } else {
-        set_mood(MOOD_ANGRY, 2.0f);
-        say_line(L_TAP3);
-    }
+    set_mood(MOOD_HAPPY, 1.5f);
+    say_hot(L_TAP1);
 }
 
 static void stroke_chomp(void)
 {
     chomp_t *c = &G.c;
     if (G.trial) { trial_answer(true); return; }
-    if (extras_antic_react(1, c->x, c->y)) return;
     if (c->freeze > 0) {
         c->freeze -= 12;
         if (c->freeze <= 0) { c->freeze = 0; say_line(L_WARM); }
         return;
     }
-    if (G.startle_until > G.t) {
-        G.startle_until = 0;
-        G.s.bond = (uint8_t)gfx_mini(G.s.bond + 2, 100);
-        set_mood(MOOD_LOVE, 2.5f);
-        say_line(L_CLAP_CALM);
-        return;
-    }
     G.ses.strokes++;
     G.s.strokes++;
     G.s.bond = (uint8_t)gfx_mini(G.s.bond + 1, 100);
-    set_mood(MOOD_LOVE, 2.0f);
-    if (G.ses.strokes % 2 == 1) prop_add(P_HEART, 0, c->x + frand() * 8 - 4, c->y - c->R, 0, 0, 0, 2.5f);
+    touched_need(1, 10);
+    set_mood(MOOD_LOVE, 2.2f);
+    prop_add(P_HEART, 0, c->x + frand() * 8 - 4, c->y - c->R, 0, 0, 0, 2.2f);
     say_hot(L_STROKE);
-    praise();
-    wish_check(WISH_STROKE);
-    extras_stroke();
+    award_evo(EVO_TALK, 1, false);
 }
 
 static void tickle_chomp(void)
@@ -2126,6 +2218,71 @@ static void wipe_at(float x, float y)
     }
 }
 
+static bool menu_is_full(panel_t p)
+{
+    return p == PANEL_EVO || p == PANEL_WORDS || p == PANEL_SETUP;
+}
+
+/* 3 round Tamagotchi bottom buttons (screen coordinates 0..154):
+ *   0 = FEED  (44, 121) R=15
+ *   1 = PLAY  (77, 133) R=15
+ *   2 = CARE  (110, 121) R=15  [WASH / WAKE / NAP] */
+static int dock_hit(float sx, float sy)
+{
+    if (dist(sx, sy, (float)DOCK_L_X, (float)DOCK_L_Y) <= DOCK_BTN_R + 1.5f) return 0;
+    if (dist(sx, sy, (float)DOCK_C_X, (float)DOCK_C_Y) <= DOCK_BTN_R + 1.0f) return 1;
+    if (dist(sx, sy, (float)DOCK_R_X, (float)DOCK_R_Y) <= DOCK_BTN_R + 1.5f) return 2;
+    return -1;
+}
+
+static bool header_hit(float sx, float sy)
+{
+    return sy >= 6 && sy <= 24 && sx >= 34 && sx <= 120;
+}
+
+static void dock_choose(int idx)
+{
+    if (idx == 0) {
+        G.panel = (G.panel == PANEL_FOOD) ? PANEL_CLOSED : PANEL_FOOD;
+        G.panel_until = G.t + 12.0f;
+        plat_sfx(SFX_BLIP);
+    } else if (idx == 1) {
+        G.panel = (G.panel == PANEL_GAMES) ? PANEL_CLOSED : PANEL_GAMES;
+        G.panel_until = G.t + 12.0f;
+        plat_sfx(SFX_BLIP);
+    } else if (idx == 2) {
+        G.panel = PANEL_CLOSED;
+        if (prop_count(P_PLOP) > 0 || G.s.dust > 0) {
+            clean_all_mess();
+        } else if (G.pr == PR_ASLEEP) {
+            wake_up(true, true, "wake button");
+        } else {
+            say("Night night! Cozy nap time.");
+            cue(1.1f, tuck_cb, 1);
+            plat_sfx(SFX_BLIP);
+        }
+    }
+}
+
+static void pwr_cycle_menu(void)
+{
+    G.reset_confirm = false;
+    G.lights_off = false;
+    plat_sfx(SFX_BLIP);
+    if (G.panel == PANEL_EVO) {
+        G.panel = PANEL_WORDS;
+        G.panel_until = G.t + 45.0f;
+    } else if (G.panel == PANEL_WORDS) {
+        G.panel = PANEL_SETUP;
+        G.panel_until = G.t + 45.0f;
+    } else if (G.panel == PANEL_SETUP) {
+        G.panel = PANEL_CLOSED;
+    } else {
+        G.panel = PANEL_EVO;
+        G.panel_until = G.t + 45.0f;
+    }
+}
+
 static void touch_event(const game_ev_t *e)
 {
     float x = e->x - LC, y = e->y - LC;
@@ -2134,12 +2291,6 @@ static void touch_event(const game_ev_t *e)
     if (e->type == EV_TOUCH_DOWN) {
         bool was_asleep = G.pr == PR_ASLEEP || G.pr == PR_DOZING;
         handled();
-        if (was_asleep) {
-            wake_up(chomp_hit(x, y, 4), false, "touch");
-            T->down = true;
-            T->target = TGT_NONE;
-            return;
-        }
         T->down = true;
         T->x0 = T->x = e->x;
         T->y0 = T->y = e->y;
@@ -2154,79 +2305,54 @@ static void touch_event(const game_ev_t *e)
         G.swirl_has_prev = false;
         G.peeked_lid = false;
         int item;
-        if (G.pr == PR_EGG && G.panel == PANEL_CLOSED && egg_sound_hit(e->x, e->y)) {
-            T->target = TGT_SOUND;
+        /* Full-screen PWR menu tabs (EVO / WORDS / SETUP) take priority, even on Egg or Sleep */
+        if (menu_is_full(G.panel)) {
+            T->target = panel_hit(x, y, &item) ? TGT_PANEL : TGT_NONE;
+            if (T->target == TGT_NONE) { G.panel = PANEL_CLOSED; G.reset_confirm = false; }
             return;
         }
-        if (G.wake_beat && G.t - G.wake_t < 2) { T->target = TGT_NONE; return; }   /* just woke: touch only wakes */
-        if (G.party && G.panel == PANEL_CLOSED) {   /* tap the party hat to end the party */
-            float R = G.c.R * (1 + 0.25f * G.c.swell), hx = c->x + sinf(c->th) * R * 1.3f, hy = c->y - cosf(c->th) * R * 1.3f;
-            if (dist(x, y, hx, hy) < 9) { party_end(); T->target = TGT_NONE; return; }
+        if (G.pr == PR_EGG) {
+            if (egg_sound_hit(e->x, e->y)) { T->target = TGT_SOUND; return; }
+            T->target = TGT_NONE;
+            return;
         }
+        if (was_asleep) {
+            /* Tapping WAKE button or Chomp wakes him up immediately */
+            if (dock_hit(e->x, e->y) == 2 || chomp_hit(x, y, 8)) {
+                wake_up(true, true, "touch wake");
+            } else if (header_hit(e->x, e->y)) {
+                G.panel = PANEL_EVO;
+                G.panel_until = G.t + 45.0f;
+                plat_sfx(SFX_BLIP);
+            } else {
+                wake_up(true, true, "touch");
+            }
+            T->target = TGT_NONE;
+            return;
+        }
+        /* Always-visible 3-button Tamagotchi bottom dock */
+        if (G.game == GAME_NONE && dock_hit(e->x, e->y) >= 0) {
+            T->target = TGT_DOCK;
+            return;
+        }
+        /* Open quick trays (FOOD / GAMES) */
         if (G.panel != PANEL_CLOSED) {
             T->target = panel_hit(x, y, &item) ? TGT_PANEL : TGT_NONE;
             if (T->target == TGT_NONE) G.panel = PANEL_CLOSED;
             return;
         }
-        if (extras_touch_down(x, y)) { T->target = TGT_NONE; return; }   /* a visitor under the finger */
-        /* tap the wish thought bubble: Chomp explains his wish clearly */
-        float wbx, wby;
-        if (wish_bubble_pos(&wbx, &wby) && dist(x, y, wbx, wby) < 13 && !chomp_hit(x, y, 0)) {
-            plat_sfx(SFX_BLIP);
-            wish_clue(true);
-            T->target = TGT_NONE;
+        /* Tapping top stage/evo header opens EVO PATH screen */
+        if (G.game == GAME_NONE && header_hit(e->x, e->y)) {
+            T->target = TGT_HEADER;
             return;
         }
-        /* tap the USB charging straw (below his mouth down to the bottom USB socket): slurp tug-of-war */
-        if (G.cable && !c->hidden && G.game == GAME_NONE) {
-            float mx, my;
-            mouth_pos(&mx, &my);
-            if (y > my + 6 && seg_dist(x, y, 0, JAR_R, mx, my) < 7) {
-                G.straw_tugs = (G.t - G.straw_t < 4.0f) ? G.straw_tugs + 1 : 1;
-                G.straw_t = G.t;
-                plat_sfx(SFX_SLURP);
-                plat_sfx(SFX_BOING);
-                c->sq_v += 4;
-                set_mood(MOOD_BULGE, 1.0f);
-                if (G.straw_tugs >= 3) {
-                    G.straw_tugs = 0;
-                    hiccup(3);
-                    c->swell = fmaxf(c->swell, 0.5f);
-                    say_line(L_STRAW_TUG);
-                    hint("SLURP FIZZ! TAP BURP", 4);
-                } else {
-                    say_line(L_STRAW_TUG);
-                    hint("MY STRAW! TAP TO TUG", 3);
-                }
-                T->target = TGT_NONE;
-                return;
-            }
-        }
         int pi = prop_at(x, y, 10);
-        /* do not let broccoli resting against Chomp steal a tickle/tap intended for Chomp's center */
-        if (pi >= 0 && G.p[pi].type == P_FOOD && G.p[pi].sub == F_BROCCOLI && chomp_hit(x, y, -3) &&
-            dist(x, y, G.p[pi].x, G.p[pi].y) > 5)
-            pi = -1;
-        float px, py;
-        plant_pos(&px, &py);
         if (pi >= 0) {
             T->target = TGT_PROP;
             T->prop = pi;
             G.p[pi].flags |= PF_HELD;
-            if (G.p[pi].type == P_EYE || G.p[pi].type == P_MOUTH) cue_cancel(face_all_back);
-        } else if (chomp_hit(x, y, 5)) {
+        } else if (chomp_hit(x, y, 6)) {
             T->target = TGT_CHOMP;
-            /* the fourth quick tap: he bites your finger and hangs on */
-            if (T->ladder >= 3 && G.t - T->tap_ladder_t < 2.0f && c->swell <= 0.05f && G.game == GAME_NONE) {
-                c->bitten = 1;
-                T->ladder = 0;
-                set_mouth(MOUTH_BITE, 1e9f);
-                plat_sfx(SFX_BITE);
-                say_line(L_BITE);
-                hint("LIFT FINGER OR JIGGLE", 4);
-            }
-        } else if (G.s.plant && dist(x, y, px, py) < 9) {
-            T->target = TGT_PLANT;
         } else {
             T->target = TGT_GLASS;
         }
@@ -2256,26 +2382,6 @@ static void touch_event(const game_ev_t *e)
         T->y = e->y;
         T->last_t = G.t;
         float speed = hypotf(T->vx, T->vy);
-        /* a swipe in from the rim opens the panel, whatever it started on */
-        if (!T->panel_swipe && T->target != TGT_PANEL && T->target != TGT_PROP && T->target != TGT_SOUND &&
-            G.game == GAME_NONE &&
-            G.t - T->t0 < 0.8f && c->bitten <= 0) {
-            float r0 = dist(T->x0, T->y0, LC, LC);
-            if (r0 > 56) {
-                float nx = (T->x0 - LC) / r0, ny = (T->y0 - LC) / r0;
-                float mx = e->x - T->x0, my = e->y - T->y0;
-                float inward = -(mx * nx + my * ny), side = fabsf(mx * ny - my * nx);
-                if (inward > 14 && inward > 2 * side) {
-                    T->panel_swipe = true;
-                    T->target = TGT_NONE;
-                    c->stretch = 0;
-                    G.panel = PANEL_MAIN;
-                    G.panel_until = G.t + 6;
-                    plat_sfx(SFX_BLIP);
-                    return;
-                }
-            }
-        }
         switch (T->target) {
         case TGT_PROP:
             if (T->prop >= 0 && G.p[T->prop].alive) {
@@ -2369,8 +2475,24 @@ static void touch_event(const game_ev_t *e)
     switch (T->target) {
     case TGT_SOUND:
         if (quick && egg_sound_hit(e->x, e->y)) {
-            G.panel = PANEL_SOUND;
-            G.panel_until = G.t + 10;
+            G.panel = PANEL_SETUP;
+            G.panel_until = G.t + 45.0f;
+            G.reset_confirm = false;
+            plat_sfx(SFX_BLIP);
+        }
+        break;
+    case TGT_DOCK:
+        if (quick) {
+            int bi = dock_hit(e->x, e->y);
+            if (bi >= 0) dock_choose(bi);
+        }
+        break;
+    case TGT_HEADER:
+        if (quick && header_hit(e->x, e->y)) {
+            G.panel = PANEL_EVO;
+            G.panel_until = G.t + 45.0f;
+            G.reset_confirm = false;
+            plat_sfx(SFX_BLIP);
         }
         break;
     case TGT_PANEL: {
@@ -2520,7 +2642,7 @@ static void touch_tick(float dt)
 /* ------------------------------------------------------------------ the panel (section 9) */
 
 /* layout: a strip across the top or bottom half, opposite Chomp */
-static float panel_y(void) { return G.c.y > 0 ? -36 : 30; }
+__attribute__((unused)) static float panel_y(void) { return G.c.y > 0 ? -36 : 30; }
 
 /* the help: a card of pages; a tap turns the page, Chomp reads each one */
 static void help_say(void)
@@ -2532,7 +2654,7 @@ static void help_say(void)
     plat_say(help_page(G.help_page)->say, voice_now());
 }
 
-static void help_open(void)
+__attribute__((unused)) static void help_open(void)
 {
     G.panel = PANEL_HELP;
     G.help_page = 0;
@@ -2550,7 +2672,7 @@ static void help_close(void)
     G.help_page = 0;
 }
 
-static void help_next(void)
+__attribute__((unused)) static void help_next(void)
 {
     if (++G.help_page >= help_count()) { help_close(); return; }   /* he finishes his last line */
     G.panel_until = G.t + 120;
@@ -2559,90 +2681,218 @@ static void help_next(void)
 
 static bool panel_hit(float x, float y, int *item)
 {
-    float py = panel_y();
-    if (G.panel == PANEL_BOOK || G.panel == PANEL_HELP) { *item = 99; return true; }
-    if (G.panel == PANEL_SOUND) {
-        float ly = py < LC ? py + 15.0f : py - 34.0f;
-        if (fabsf(x) <= 38.0f && y >= ly - 2.0f && y <= ly + 16.0f) { *item = 3; return true; }
+    float sx = x + LC, sy = y + LC;
+    if (menu_is_full(G.panel)) {
+        /* Top tab bar (y: 18..36): 100=EVO, 101=WORDS, 102=SETUP */
+        if (sy >= 18 && sy <= 36 && sx >= 28 && sx <= 126) {
+            *item = (sx < 56) ? 100 : (sx < 91 ? 101 : 102);
+            return true;
+        }
+        /* Bottom bar (y >= 115): left=NEXT TAB (103), right=BACK/CLOSE (104) */
+        if (sy >= 115 && sy <= 139 && sx >= 26 && sx <= 129) {
+            *item = (sx < LC) ? 103 : 104;
+            return true;
+        }
+        if (G.panel == PANEL_SETUP) {
+            /* Sound row (y: 45..66): 0=OFF, 1=QUIET, 2=LOUD */
+            if (sy >= 45 && sy <= 66 && sx >= 18 && sx <= 137) {
+                *item = (sx < 58) ? 0 : (sx < 97 ? 1 : 2);
+                return true;
+            }
+            /* NEW EGG row (y: 68..89): item 10 */
+            if (sy >= 68 && sy <= 89 && sx >= 24 && sx <= 131) {
+                *item = 10;
+                return true;
+            }
+            /* LIBRARY row (y: 91..113): item 11 */
+            if (sy >= 91 && sy <= 113 && sx >= 24 && sx <= 131) {
+                *item = 11;
+                return true;
+            }
+        }
+        *item = 105; /* inside card */
+        return true;
     }
-    if (fabsf(y - py) > 12 || fabsf(x) > 62) return false;
-    int n = G.panel == PANEL_SOUND ? 3 : G.panel == PANEL_FOOD ? 4 : 6;
-    float w = 124.0f / n;
-    int k = (int)((x + 62) / w);
-    *item = k < 0 ? 0 : k >= n ? n - 1 : k;
-    return true;
+    /* Quick tray cleanly in upper sky above Chomp (y: 31..53, x: 23..131) */
+    if (G.panel == PANEL_FOOD) {
+        if (sy < TRAY_Y - 2 || sy > TRAY_Y + TRAY_H + 2 || sx < TRAY_X - 2 || sx > TRAY_X + TRAY_W + 2) return false;
+        *item = (sx < 50.0f) ? 0 : (sx < 77.0f) ? 1 : (sx < 104.0f) ? 2 : 3;
+        return true;
+    }
+    if (G.panel == PANEL_GAMES) {
+        if (sy < TRAY_Y - 2 || sy > TRAY_Y + TRAY_H + 2 || sx < TRAY_X - 2 || sx > TRAY_X + TRAY_W + 2) return false;
+        *item = (sx < 59.0f) ? 0 : (sx < 95.0f) ? 1 : 2;
+        return true;
+    }
+    return false;
 }
 
 static void panel_choose(int item)
 {
-    G.panel_until = G.t + 6;
-    if (G.panel == PANEL_SOUND) {
-        if (item == 3) {
-            save_now("library");
-            plat_sfx(SFX_BLIP);
-            plat_open_library();
-            return;
+    if (menu_is_full(G.panel)) {
+        G.panel_until = G.t + 45.0f;
+        if (item == 100) { G.panel = PANEL_EVO; G.reset_confirm = false; plat_sfx(SFX_BLIP); return; }
+        if (item == 101) { G.panel = PANEL_WORDS; G.reset_confirm = false; plat_sfx(SFX_BLIP); return; }
+        if (item == 102) { G.panel = PANEL_SETUP; G.reset_confirm = false; plat_sfx(SFX_BLIP); return; }
+        if (item == 103) { pwr_cycle_menu(); return; }
+        if (item == 104) { G.panel = PANEL_CLOSED; G.reset_confirm = false; plat_sfx(SFX_BLIP); return; }
+        if (G.panel == PANEL_SETUP) {
+            if (item >= 0 && item <= 2) {
+                G.reset_confirm = false;
+                set_volume_mode(item);
+                if (item) plat_sfx(SFX_BLIP);
+                return;
+            }
+            if (item == 10) {
+                if (!G.reset_confirm) {
+                    G.reset_confirm = true;
+                    plat_sfx(SFX_BLIP);
+                    say("Tap again to start a new egg.");
+                } else {
+                    G.reset_confirm = false;
+                    G.panel = PANEL_CLOSED;
+                    new_pet();
+                    G.pr = PR_EGG;
+                    G.c.x = 0; G.c.y = 6;
+                    G.c.R = G.c.R_target = 6;
+                    memset(G.p, 0, sizeof(G.p));
+                    G.hatch_hits = 0;
+                    save_now("new egg");
+                    plat_sfx(SFX_HATCH);
+                }
+                return;
+            }
+            if (item == 11) {
+                if (G.s.stage > STAGE_EGG) save_now("library");
+                plat_sfx(SFX_BLIP);
+                plat_open_library();
+                return;
+            }
         }
-        set_volume_mode(item);
-        if (item) plat_sfx(SFX_BLIP);
         return;
     }
-    plat_sfx(SFX_BLIP);
-    switch (G.panel) {
-    case PANEL_MAIN:
-        switch (item) {
-        case 0: G.panel = PANEL_FOOD; break;
-        case 1: G.panel = PANEL_CLOSED; minigame_start(GAME_NONE); break;
-        case 2: G.panel = PANEL_SOUND; break;
-        case 3: G.panel = PANEL_BOOK; G.book_page = 0; G.panel_until = G.t + 15; break;
-        case 4:
-            if (!G.party) {
-                G.party_backup = G.s;
-                G.party = true;
-                G.panel = PANEL_CLOSED;
-                say_line(L_PARTY_ON);
-                hint("TAP PARTY HAT TO END", 6);
-                plat_sfx(SFX_TADA);
-            } else {
-                party_end();
-            }
-            break;
-        case 5: help_open(); break;
-        }
-        break;
-    case PANEL_FOOD:
-        if (item == 0) serve(-1);
-        else if (G.party) {
-            /* party pantry: one of each food already discovered, cycling */
-            int pick = -1, seen = 0;
-            for (int f = F_SODA; f < F_COUNT; f++) {
-                if ((G.s.foods_found >> f) & 1) { if (++seen == item) { pick = f; break; } }
-            }
-            if (pick < 0) pick = F_SODA + irand(F_COUNT - 2);
-            G.s.pantry[0] = (uint8_t)pick;
-            serve(0);
-        } else if (G.s.pantry[item - 1] != F_NONE) {
-            serve(item - 1);
-        }
-        break;
-    case PANEL_BOOK:   /* a tap turns to the hoard, a second one closes it */
-        if (G.book_page == 0) { G.book_page = 1; G.panel_until = G.t + 15; }
-        else G.panel = PANEL_CLOSED;
-        break;
-    case PANEL_HELP:
-        help_next();
-        break;
-    default:
-        break;
+    if (G.panel == PANEL_FOOD) {
+        static const food_t MENU_FOOD[4] = {F_DOTS, F_FRUIT, F_CANDY, F_SODA};
+        serve_food_type(MENU_FOOD[item & 3]);
+        return;
+    }
+    if (G.panel == PANEL_GAMES) {
+        static const minigame_t MENU_GAME[3] = {GAME_LR, GAME_RAIN, GAME_SAYS};
+        G.panel = PANEL_CLOSED;
+        plat_sfx(SFX_BLIP);
+        minigame_start(MENU_GAME[item % 3]);
+        return;
     }
 }
 
 /* ------------------------------------------------------------------ speech (section 7, voice) */
 
-static void parrot(void)
+__attribute__((unused)) static void parrot(void)
 {
     plat_parrot();
     G.parrot_pending = false;
+}
+
+/* Speak & display specific phrases Chomp understands whenever speech isn't recognized (or silent hold). */
+static void speak_voice_help(bool because_unknown)
+{
+    if (G.ask == ASK_TUMMY || G.s.tummy < 35) {
+        captions_set(0, "TRY: HAVE A SNACK");
+        set_mood(MOOD_LOOKUP, 2.0f);
+        say(because_unknown
+            ? "I did not catch that. I am hungry. Try saying: have a snack, or are you hungry."
+            : "I am hungry! Try saying: have a snack, or play a game.");
+        hint("SAY: HAVE A SNACK", 5);
+        return;
+    }
+    if (G.ask == ASK_ZIP || G.s.zip < 20) {
+        captions_set(0, "TRY: GOOD NIGHT");
+        set_mood(MOOD_LOOKUP, 2.0f);
+        say(because_unknown
+            ? "Huh? I am sleepy. Try saying: good night, or go to sleep."
+            : "I am sleepy! Try saying: good night, or take a nap.");
+        hint("SAY: GOOD NIGHT", 5);
+        return;
+    }
+    if (G.ask == ASK_FUN || G.s.fun < 35) {
+        captions_set(0, "TRY: PLAY A GAME");
+        set_mood(MOOD_LOOKUP, 2.0f);
+        say(because_unknown
+            ? "Say again? I am bored. Try saying: play a game, or tell me a joke."
+            : "Let us play! Try saying: play a game, or spin around.");
+        hint("SAY: PLAY A GAME", 5);
+        return;
+    }
+    static const struct { const char *say_unk; const char *say_tip; const char *cap; } COACH[4] = {
+        {
+            "Huh? Try saying: have a snack, play a game, or good night.",
+            "Try saying: have a snack, play a game, or good night.",
+            "TRY: HAVE A SNACK"
+        },
+        {
+            "Say again? I know: hello, how are you, or tell me a joke.",
+            "I know: hello, how are you, or tell me a joke.",
+            "TRY: TELL ME A JOKE"
+        },
+        {
+            "I did not catch that. Try: sing a song, spin around, or roll over.",
+            "Try: sing a song, spin around, or roll over.",
+            "TRY: SING A SONG"
+        },
+        {
+            "Not sure what that was. Try: i love you, silly face, or take a bow.",
+            "Try: i love you, silly face, or take a bow.",
+            "TRY: I LOVE YOU"
+        },
+    };
+    int idx = G.tip_idx++ % 4;
+    set_mood(MOOD_LOOKUP, 2.0f);
+    captions_set(0, COACH[idx].cap);
+    say(because_unknown ? COACH[idx].say_unk : COACH[idx].say_tip);
+    hint("PRESS PWR FOR ALL WORDS", 5);
+}
+
+static void speak_goal_tip(void)
+{
+    if (prop_count(P_PLOP) > 0) {
+        say("Uh oh! Stinky mess. Tap wash below!");
+        hint("TAP WASH BELOW!", 4);
+        return;
+    }
+    if (G.s.tummy < ASK_BELOW) {
+        say("I am hungry! Tap feed, or say have a snack!");
+        hint("TAP FEED / SAY SNACK", 4);
+        return;
+    }
+    if (G.s.zip < 20) {
+        say("So sleepy! Tap nap, or say good night!");
+        hint("TAP NAP / SAY NIGHT", 4);
+        return;
+    }
+    if (G.s.fun < ASK_BELOW) {
+        say("I want to play! Tap play, or say play a game!");
+        hint("TAP PLAY / SAY GAME", 4);
+        return;
+    }
+    if (G.s.stage < STAGE_GROWN) {
+        int need = evo_need_for_stage(G.s.stage);
+        int left = need - G.s.evo_xp;
+        if (left < 1) left = 1;
+        const char *nxt = G.s.stage == STAGE_CHOMPLET ? "Kid" :
+                          G.s.stage == STAGE_KID ? "Teen" :
+                          evo_form_name(evo_form_for_path(evo_leading_path()));
+        char msg[120];
+        snprintf(msg, sizeof(msg), "%s more %s to evolve into %s!",
+                 num_word(left), left == 1 ? "action" : "actions", nxt);
+        msg[0] = (char)(msg[0] - (msg[0] >= 'a' && msg[0] <= 'z' ? 32 : 0));
+        say(msg);
+        hint("PWR = EVO & WORDS", 4);
+    } else {
+        char msg[120];
+        snprintf(msg, sizeof(msg), "I am %s! Hold boot and talk to me!", evo_form_name(G.s.form));
+        say(msg);
+        hint("HOLD BOOT TO TALK!", 4);
+    }
 }
 
 static void speech_event(const game_ev_t *e)
@@ -2659,6 +2909,7 @@ static void speech_event(const game_ev_t *e)
     ms = s_speech.ms;
     peak = s_speech.peak;
     plat_unlock();
+    (void)prob;
     G.thinking = false;
     G.last_speech = G.t;
     handled();
@@ -2666,156 +2917,193 @@ static void speech_event(const game_ev_t *e)
         game_post_simple(EV_BOOT_TAP, 0, 0);
         return;
     }
-    if (G.pr == PR_ASLEEP) return;
-    if (G.oracle) {   /* hold BOOT, ask anything, shake while holding */
+    if (G.pr == PR_ASLEEP) wake_up(true, true, "voice");
+    if (G.oracle) {
         G.oracle = false;
         captions_set(0, "?");
         say_line(L_ORACLE);
         return;
     }
-    if (peak > -4.0f && intent < 0) {   /* shouting: wide mouth, then "Loud." */
+    if (peak > -4.0f && intent < 0) {
         set_mouth(MOUTH_WIDE, 1.0f);
-        say_line(L_LOUD);
+        say("Whoa, loud! Speak softly. Try: have a snack, or tell me a joke.");
+        captions_set(0, "TRY: HAVE A SNACK / JOKE");
         return;
     }
     if (ms > 2600 && intent < 0) {
-        parrot();
-        captions_set(0, "...");
-        cue(ms / 2000.0f + 0.4f, say_cb, L_TOO_MANY);
+        speak_voice_help(true);
         return;
     }
     if (minigame_event(e)) return;
     int id = intent_id(intent);
-    if (intent >= 0) {
+    if (id == -1) {
+        /* Never parrot gibberish or say "not a food": speak & show exact phrases Chomp understands! */
+        speak_voice_help(true);
+        return;
+    }
+    if (intent >= 0 && heard[0]) {
         char h[72];
-        snprintf(h, sizeof(h), "HEARD: %s?", heard);
+        snprintf(h, sizeof(h), "HEARD: %s", heard);
         captions_set(0, h);
     }
-    if (id == -1) {   /* not understood: your own voice comes back an octave up */
-        captions_set(0, "?");
-        parrot();
-        if (G.s.stage >= STAGE_KID) cue(ms / 2000.0f + 0.3f, say_cb, L_NOT_FOOD);
-        return;
-    }
-    bool ctrl_cmd = (id == I_QUIETER || id == I_LOUDER || id == I_BRIGHTER || id == I_DIMMER || id == I_HELP);
-    if (G.s.stage == STAGE_CHOMPLET && !ctrl_cmd && irand(2) == 0) {   /* the baby mostly parrots */
-        parrot();
-        return;
-    }
+    /* If user spoke from the WORDS cheat sheet, return cleanly to Chomp so they see his reaction! */
+    if (G.panel == PANEL_WORDS || G.panel == PANEL_EVO) G.panel = PANEL_CLOSED;
+
     switch (id) {
-    case I_FEED: feed_dots_now(); return;
-    case I_HUNGRY: say_line(G.s.tummy < 50 ? L_HUNGRY_YES : L_HUNGRY_NO); return;
+    case I_FEED:
+        feed_dots_now();
+        return;
+    case I_HUNGRY:
+        if (G.s.tummy < 50) say("Yes! I am hungry. Say have a snack, or tap feed!");
+        else say("My tummy is happy! Want to play a game?");
+        award_evo(EVO_TALK, 1, false);
+        return;
     case I_HOW_ARE_YOU:
-        if (G.c.fire > 0) { say_line(L_CHILI); hint("BLOW OR JIGGLE COOL!", 6); }
-        else if (G.c.freeze > 0) { say_line(L_ICE); hint("STROKE ME WARM!", 6); }
-        else if (G.c.queasy > 0 || prop_count(P_PLOP) > 0) { say_line(L_TUMMYACHE); hint("RUB MESS OR TIP OUT", 6); }
-        else if (has_broccoli()) { say_line(L_BROC_NO); hint("TICKLE ME! OR TIP OUT", 6); }
-        else {
-            say_line(G.s.tummy < ASK_BELOW ? L_HOW_HUNGRY : G.s.zip < 15 ? L_HOW_TIRED :
-                     G.s.fun < ASK_BELOW ? L_HOW_BORED : L_HOW_FINE);
-            if (G.s.wish) wish_clue(false);
-        }
+        speak_goal_tip();
+        award_evo(EVO_TALK, 1, false);
         return;
     case I_AGE: {
-        char b[48];
-        snprintf(b, sizeof(b), "%s naps old. Very old.", num_word(G.s.naps));
-        b[0] = (char)(b[0] - (b[0] >= 'a' && b[0] <= 'z' ? 32 : 0));
-        if (G.s.naps == 0) snprintf(b, sizeof(b), "Zero naps. Brand new.");
-        if (G.s.naps == 1) snprintf(b, sizeof(b), "One nap old. Very old.");
+        static const char *const STN[] = {"Egg", "Baby", "Kid", "Teen", "Adult"};
+        char b[96];
+        if (G.s.stage >= STAGE_GROWN) {
+            snprintf(b, sizeof(b), "I am an Adult %s!", evo_form_name(G.s.form));
+        } else {
+            int left = evo_need_for_stage(G.s.stage) - G.s.evo_xp;
+            snprintf(b, sizeof(b), "I am a %s. %s more actions to evolve!",
+                     STN[G.s.stage < 5 ? G.s.stage : 4], num_word(left > 0 ? left : 1));
+        }
         say(b);
+        award_evo(EVO_TALK, 1, false);
         return;
     }
-    case I_TIME: say_line(L_TIME); return;
-    case I_SLEEP:
-        say_line(G.s.zip < ASK_BELOW ? L_GOODNIGHT : L_NOT_SLEEPY);   /* "Not sleepy." Out like a light anyway */
-        cue(1.8f, tuck_cb, 1);
+    case I_TIME:
+        say_line(L_TIME);
+        award_evo(EVO_TALK, 1, false);
         return;
-    case I_WAKE: say_line(L_WAKE); return;
-    case I_GAME: minigame_start(GAME_NONE); return;
+    case I_SLEEP:
+        say("Good night! Cozy nap time.");
+        cue(1.3f, tuck_cb, 1);
+        return;
+    case I_WAKE:
+        say("Good morning! Ready to play!");
+        award_evo(EVO_TALK, 1, false);
+        return;
+    case I_GAME:
+        minigame_start(GAME_NONE);
+        return;
     case I_YES:
-        if (G.trial) { trial_answer(true); return; }
-        if (G.prank_until > G.t) { prank_laugh(); return; }
-        say_line(L_YES_ANSWER);
+        say("Yay! Let us keep going!");
+        award_evo(EVO_TALK, 1, false);
         return;
     case I_NO:
-        if (G.trial) { trial_answer(false); return; }
-        if (G.prank_until > G.t) { prank_timeout(); return; }
-        if (G.name_until > G.t) {
-            char b[48];
-            G.s.name_idx = (uint8_t)((G.s.name_idx + 1 + irand(word_name_count() - 1)) % word_name_count());
-            snprintf(b, sizeof(b), "No. You are %s.", word_name(G.s.name_idx));
-            say(b);
-            G.name_until = 0;
-            return;
-        }
-        say_line(L_NO_ANSWER);
+        say("Okay! Tap feed, play, or hold boot to talk.");
         return;
     case I_THANKS:
     case I_WELL_DONE:
-        if (G.praise_until > G.t) { praise(); return; }
-        say_line(id == I_THANKS ? L_THANKS : L_PRAISE);
+        set_mood(MOOD_HAPPY, 2.5f);
+        chomp_hop(0.7f);
+        say(id == I_THANKS ? "You are welcome! Best friend!" : "Thank you! I am a good Chomp!");
+        touched_need(1, 15);
+        award_evo(EVO_CARE, 1, false);
         return;
-    case I_SORRY: set_mood(MOOD_HAPPY, 2); say(irand(2) ? "Forgiven. Snack?" : "Fine. Forgiven."); return;
+    case I_SORRY:
+        set_mood(MOOD_HAPPY, 2);
+        say("Forgiven! Friends forever.");
+        award_evo(EVO_TALK, 1, false);
+        return;
     case I_LOVE:
-        G.s.bond = (uint8_t)gfx_mini(G.s.bond + 2, 100);
+        G.s.bond = (uint8_t)gfx_mini(G.s.bond + 4, 100);
+        touched_need(1, 20);
         set_mood(MOOD_LOVE, 3);
-        prop_add(P_HEART, 0, G.c.x, G.c.y - G.c.R, 0, 0, 0, 2.5f);
-        say_line(L_LOVE);
+        for (int i = 0; i < 3; i++)
+            prop_add(P_HEART, 0, G.c.x + (i - 1) * 10, G.c.y - G.c.R, 0, -14, PF_FLOAT, 2.0f);
+        say("I love you too! Best friend!");
+        award_evo(EVO_TALK, 1, false);
         return;
     case I_JOKE:
-        G.mouth_open_until = G.t + 5.0f;   /* laughing at a joke opens his mouth for broccoli too */
         G.c.laugh = 1.6f;
+        touched_need(1, 15);
+        award_evo(EVO_TALK, 1, false);
         break;
     case I_SCARE:
         set_mood(MOOD_SCARED, 2);
         chomp_hop(1.2f);
         G.c.shiver = 1;
-        if (G.vis.kind == VIS_GHOST) extras_event(&(game_ev_t){.type = EV_BLOW});
-        else say_line(L_SCARED);
+        say("Eek! You scared me! Haha!");
+        touched_need(1, 10);
+        award_evo(EVO_PLAY, 1, false);
         return;
-    case I_SAD: set_mood(MOOD_SAD, 3); spawn_crumbs(1, G.c.x + 10, G.c.y); say_line(L_CHEER_UP); return;
-    case I_HELLO: {
-        char b[48];
-        snprintf(b, sizeof(b), "Hello %s.", word_name(G.s.name_idx));
-        say(G.s.stage >= STAGE_KID ? b : line_pick(L_HELLO));
-        G.name_until = G.t + 12;
+    case I_SAD:
+        set_mood(MOOD_LOVE, 3);
+        prop_add(P_HEART, 0, G.c.x, G.c.y - G.c.R, 0, -12, PF_FLOAT, 2.0f);
+        say("Aww, here is a hug and a snack crumb!");
+        award_evo(EVO_TALK, 1, false);
         return;
-    }
-    case I_BYE: G.c.glass = 3; say_line(L_BYE); return;
+    case I_HELLO:
+        set_mood(MOOD_HAPPY, 2.5f);
+        chomp_hop(0.7f);
+        say("Hello friend! Tap feed, play, or talk to help me evolve!");
+        touched_need(1, 10);
+        award_evo(EVO_TALK, 1, false);
+        return;
+    case I_BYE:
+        G.c.glass = 2.0f;
+        say("Bye bye! Come back soon!");
+        return;
     case I_QUIETER: set_volume_mode(1); say_line(L_HUSH); return;
     case I_LOUDER: set_volume_mode(2); say_line(L_LOUDER); return;
-    case I_HELP:   /* "help": the help pages (in a game, a quick hint instead) */
-        if (G.game == GAME_NONE && G.pr == PR_PLAYING) { help_open(); return; }
-        say_line(L_HELP);
-        hint("SNACK. GAME. GOOD NIGHT.", 6);
+    case I_HELP:
+        G.panel = PANEL_WORDS;
+        G.panel_until = G.t + 45.0f;
+        say("You can say: have a snack, play a game, good night, tell me a joke, sing a song, or spin around.");
         return;
     case I_BRIGHTER: s_bright_pref = fminf(1.1f, s_bright_pref + 0.3f); G.lights_off = false; break;
     case I_DIMMER: s_bright_pref = fmaxf(0.3f, s_bright_pref - 0.3f); break;
-    case I_REPEAT: say_line(L_REPEAT); return;
-    /* tricks: an unsure recognition does a different trick, on purpose */
-    case I_SPIN: case I_ROLL: case I_BOW: case I_SING: case I_FACE: {
-        int trick = id;
-        if (prob < 0.5f) trick = I_SPIN + irand(5);
-        switch (trick) {
-        case I_SPIN: G.c.zoom = 1.6f; say_line(L_TRICK_SPIN); break;
-        case I_ROLL: G.c.face = FACE_BOTTOM; cue(1.2f, face_front_cb, 0); say_line(L_TRICK_ROLL); break;
-        case I_BOW: G.c.bow = 2.0f; plat_sfx(SFX_THUD); say_line(L_TRICK_BOW); break;
-        case I_SING:
-            plat_sfx(SFX_TUNE);
-            G.c.dance = 2.5f;
-            for (int i = 0; i < 4; i++)
-                prop_add(P_NOTE, i, G.c.x + (i - 1.5f) * 8, G.c.y - G.c.R, (i - 1.5f) * 6, -12, 0, 1.6f + i * 0.2f);
-            say_after(0.9f, L_TRICK_SING);
-            break;
-        case I_FACE: face_loosen(); break;
-        }
+    case I_REPEAT: speak_goal_tip(); return;
+    case I_SPIN:
+        G.c.zoom = 1.8f;
+        touched_need(1, 15);
+        say("Wheee! Spinning around!");
+        award_evo(EVO_PLAY, 1, false);
         return;
-    }
+    case I_ROLL:
+        G.c.face = FACE_BOTTOM;
+        cue(1.2f, face_front_cb, 0);
+        touched_need(1, 15);
+        say("Roll over! Ta da!");
+        award_evo(EVO_PLAY, 1, false);
+        return;
+    case I_BOW:
+        G.c.bow = 2.0f;
+        plat_sfx(SFX_THUD);
+        touched_need(1, 15);
+        say("Taking a bow! Thank you!");
+        award_evo(EVO_PLAY, 1, false);
+        return;
+    case I_SING:
+        plat_sfx(SFX_TUNE);
+        G.c.dance = 2.5f;
+        touched_need(1, 18);
+        for (int i = 0; i < 4; i++)
+            prop_add(P_NOTE, i, G.c.x + (i - 1.5f) * 8, G.c.y - G.c.R, (i - 1.5f) * 6, -12, 0, 1.6f + i * 0.2f);
+        say_after(0.8f, L_TRICK_SING);
+        award_evo(EVO_TALK, 1, false);
+        return;
+    case I_FACE:
+        set_mood(MOOD_BULGE, 2.2f);
+        set_mouth(MOUTH_PUCKER, 2.2f);
+        chomp_hop(0.7f);
+        touched_need(1, 15);
+        say("Blehh! Silly face!");
+        award_evo(EVO_PLAY, 1, false);
+        return;
     default: break;
     }
-    /* everything else: the dialog script's reply (jokes, quiz, ...) */
-    if (reply[0]) say(reply);
-    (void)heard;
+    /* everything else: the dialog script's reply (jokes, name, colour, ...) */
+    if (reply[0]) {
+        say(reply);
+        award_evo(EVO_TALK, 1, false);
+    }
 }
 
 /* ------------------------------------------------------------------ the first session (section 6) */
@@ -2827,10 +3115,14 @@ static void egg_hit(void)
     G.egg_wobble = 0.6f;
     plat_sfx(SFX_CRACK);
     if (G.hatch_hits < 3) return;
-    /* hatch */
+    /* hatch right onto top of the center round button! */
     G.s.stage = STAGE_CHOMPLET;
     G.c.R = 6;
     G.c.R_target = stage_radius();
+    G.c.x = 0;
+    G.c.y = perch_floor_y(0, G.c.R_target);
+    G.c.look_x = 0;
+    G.c.look_y = G.c.y;
     plat_sfx(SFX_HATCH);
     for (int i = 0; i < 2; i++)
         prop_add(P_SHELL, i, G.c.x + (i ? 4 : -4), G.c.y, i ? 70 : -70, -60, PF_GRAV | PF_RIM | PF_BOUNCE, 6);
@@ -2851,81 +3143,46 @@ static void egg_hit(void)
     save_now("hatched");
 }
 
-/* eat the caption letter by letter, then later the hints */
+/* Post-hatch welcome & gentle tip */
 static void script_tick(void)
 {
     if (G.script <= 0) return;
     float e = G.t - G.script_t;
     if (G.script == 1) {
-        /* he eats the fallen letters (props_physics); any left after 8 s blow away */
-        if (prop_count(P_LETTER) && e < 10) return;
+        if (prop_count(P_LETTER) && e < 6) return;
         prop_kill_type(P_LETTER);
         say_line(L_HATCH);
+        hint("FEED, PLAY, OR HOLD BOOT!", 6);
         G.script = 2;
         G.script_t = G.t;
         return;
     }
-    if (G.script == 2 && e > 12) {
-        hint("HOLD BOOT. TALK.", 10);
-        G.script = 3;
+    if (G.script == 2 && e > 10) {
+        hint("PRESS PWR FOR EVO & WORDS", 6);
+        G.script = 0;
     }
-    if (G.script == 3 && e > 165 && G.game == GAME_NONE && G.pr == PR_PLAYING) {
-        say("Game.");
-        cue(1.2f, game_cb, GAME_SAYS);
-        G.script = 4;
-    }
-    if (G.script == 4 && (G.s.flags & FLAG_FIRST_DONE)) G.script = 0;
 }
 
 /* ------------------------------------------------------------------ events */
 
 static void button_tap(void)
 {
-    chomp_t *c = &G.c;
     if (G.pr == PR_EGG) { egg_hit(); return; }
-    if (G.pr == PR_ASLEEP || G.pr == PR_DOZING) { handled(); wake_up(false, false, "BOOT"); return; }
+    if (G.pr == PR_ASLEEP || G.pr == PR_DOZING) { handled(); wake_up(true, true, "BOOT"); return; }
     handled();
-    if (G.panel == PANEL_HELP) { plat_sfx(SFX_BLIP); help_next(); return; }   /* BOOT turns the page too */
+    if (menu_is_full(G.panel)) { pwr_cycle_menu(); return; }
+    if (G.panel != PANEL_CLOSED) { G.panel = PANEL_CLOSED; plat_sfx(SFX_BLIP); return; }
     if (minigame_event(&(game_ev_t){.type = EV_BOOT_TAP})) return;
-    if (extras_antic_react(0, c->x, c->y)) return;
-    if (G.popcorn_until > G.t) { pop_kernels(); return; }
-    if (G.pending_food >= 0 && G.p[G.pending_food].alive && G.p[G.pending_food].sub == F_PANCAKE &&
-        (G.p[G.pending_food].flags & PF_STICK)) {
-        toss_pancake(G.pending_food);
-        return;
-    }
-    if (c->gum > 0 && c->floaty <= 0) {   /* pump the bubble */
-        c->gum = fminf(1, c->gum + 0.2f);
-        plat_sfx(SFX_PUMP);
-        if (c->gum >= 1) { c->floaty = 8; say_line(L_GUM); hint("TAP ME TO POP!", 6); }
-        return;
-    }
-    if (G.dnp) {   /* "Do not press the button." */
-        G.dnp_count++;
-        plat_sfx(SFX_BOOP);
-        if (G.dnp_count == 3) say_line(L_DNP_STOP);
-        if (G.dnp_count == 6) c->swell = 0.5f, set_mood(MOOD_ANGRY, 3);
-        if (G.dnp_count == 9) c->shiver = 1.2f;
-        if (G.dnp_count >= 10) {
-            G.dnp = false;
-            c->swell = 0;
-            c->shiver = 0;
-            c->zoom = 2.5f;
-            plat_sfx(SFX_POP);
-            cue(2.2f, say_cb, L_DNP_TOLD);
-        }
-        return;
-    }
-    /* a boop from below; quick ones in a row go higher, and the sixth hits the top of the jar */
     G.s.boops++;
     G.ses.boops++;
-    if (extras_boop()) return;
-    chomp_hop(1.0f + 0.15f * (float)(G.combo > 1 ? G.combo - 1 : 0));
+    chomp_hop(1.0f);
     plat_sfx(SFX_BOOP);
-    extras_milestones();
+    set_mood(MOOD_HAPPY, 1.8f);
+    if (!plat_talking()) speak_goal_tip();
+    hint("HOLD BOOT TO TALK!", 4);
 }
 
-static void lights_toggle(void)
+__attribute__((unused)) static void lights_toggle(void)
 {
     G.lights_off = !G.lights_off;
     if (!G.lights_off) G.peekaboo_t = G.t - G.lights_off_t;   /* how long it was dark */
@@ -2971,36 +3228,25 @@ static void handle_event(const game_ev_t *e)
         return;
     case EV_LISTEN_END:
         G.listening = false;
-        G.thinking = e->a != 0;
+        G.thinking = true;
         G.think_until = G.t + 2.5f;
-        if (!e->a) {   /* held in silence: rotate helpful things you could say or do */
-            static const char *const V_TIPS[] = {
-                "SAY: HAVE A SNACK", "SAY: TELL ME A JOKE", "SAY: PLAY A GAME",
-                "SAY: SING A SONG", "SAY: GOOD NIGHT", "SAY: HELP",
-            };
-            hint(V_TIPS[G.tip_idx++ % 6], 5);
-        }
+        /* Always wait for EV_SPEECH (never clobber recognition before MultiNet7/s2i finishes!) */
         return;
     case EV_SPEECH: speech_event(e); return;
     case EV_PWR_TAP:
-        if (G.pr == PR_EGG) { egg_hit(); return; }
-        if (G.pr == PR_ASLEEP) { handled(); wake_up(false, false, "PWR"); return; }
         handled();
-        if (G.panel == PANEL_HELP) { help_close(); plat_hush(); return; }   /* PWR leaves the help */
         if (minigame_event(e)) return;
-        lights_toggle();
+        /* 2nd hardware button cleanly cycles: EVO PATH -> WORDS -> SETUP -> Close */
+        pwr_cycle_menu();
         return;
     case EV_PWR_HOLD:
         if (G.pr == PR_PLAYING) say_line(L_GOING_DARK);
-        save_now("power button");
+        if (G.s.stage > STAGE_EGG) save_now("power button");
         plat_power_off();
         return;
     case EV_HANDLED:
         if (G.pr == PR_EGG) { egg_hit(); return; }
-        if (G.pr == PR_ASLEEP) {
-            if (G.t - G.asleep_since > 60 && G.peek_until < G.t) { handled(); wake_up(false, false, "picked up"); }
-            return;
-        }
+        if (G.pr == PR_ASLEEP) return;
         handled();
         return;
     case EV_JIGGLE:
@@ -3008,17 +3254,13 @@ static void handle_event(const game_ev_t *e)
         if (!awake()) return;
         handled();
         if (minigame_event(e)) return;
-        if (extras_event(e)) return;
-        if (c->bitten > 0) { c->bitten = 0; c->mouth = MOUTH_AUTO; return; }
         if (c->swell > 0.05f) { tap_chomp(); return; }
-        if (G.popcorn_until > G.t) { pop_kernels(); return; }
-        if (c->fire > 0) { c->cool += 0.35f; if (c->cool >= 1) { c->fire = 0; say_line(L_COOLED); } return; }
-        if (G.pending_food >= 0 && G.p[G.pending_food].alive && G.p[G.pending_food].sub == F_PANCAKE) {
-            toss_pancake(G.pending_food);
-            return;
-        }
-        if (G.dust_trial || G.s.dust) { wipe_at(c->x, c->y); return; }
-        face_loosen();
+        if (c->fire > 0) { c->cool += 0.5f; if (c->cool >= 1) { c->fire = 0; say_line(L_COOLED); } return; }
+        if (G.s.dust) { clean_all_mess(); return; }
+        /* Friendly playful giggle & hop (no confusing face-popping!) */
+        chomp_hop(0.9f);
+        set_mood(MOOD_LAUGH, 1.5f);
+        plat_sfx(SFX_BOOP);
         return;
     case EV_SHAKE_START:
         if (G.pr == PR_EGG) { egg_hit(); return; }
@@ -3123,6 +3365,9 @@ static void handle_event(const game_ev_t *e)
             if (G.pr == PR_EGG && v > 0) { G.hatch_hits = 2; egg_hit(); G.script = 0; prop_kill_type(P_LETTER); }
             if (v >= STAGE_KID) { G.first_nap = false; G.s.flags |= FLAG_FIRST_DONE; }   /* past the first session */
             set_stage((stage_t)clampf(v, 0, 4));
+            G.c.R = G.c.R_target;
+            G.c.x = 0;
+            G.c.y = perch_floor_y(0, G.c.R);
             break;
         case SET_NAPS: G.s.naps = (uint8_t)v; break;
         case SET_PIPS: G.s.pips = (uint8_t)v; break;
@@ -3130,7 +3375,12 @@ static void handle_event(const game_ev_t *e)
         case SET_MESS: if (v == 2) uhoh_start(); else uhoh_fail(); break;
         case SET_FOOD: give_prize((food_t)v); break;
         case SET_RESET: new_pet(); G.pr = PR_EGG; G.c.R = 6; G.c.R_target = 6; memset(G.p, 0, sizeof(G.p)); break;
-        case SET_FORM: transform_to(v); break;
+        case SET_FORM:
+            transform_to(v);
+            G.c.R = G.c.R_target;
+            G.c.x = 0;
+            G.c.y = perch_floor_y(0, G.c.R);
+            break;
         case SET_WISH: G.s.wish = (uint8_t)v; break;
         case SET_DUST: G.s.dust = (uint8_t)v; break;
         case SET_PLANT: G.s.plant = (uint8_t)v; if (v) G.s.plant_at = (uint32_t)clock_now(); break;
@@ -3170,10 +3420,11 @@ uint8_t body_colour(void)
     if (c->uhoh > 0) return BODY_PURPLE;
     if (c->queasy > 0) return BODY_GREEN;
     switch (G.s.form) {
+    case FORM_WOBBLER: return BODY_BLUE;    /* Star Champ: electric hero blue */
     case FORM_GREMLIN: return BODY_LIME;
-    case FORM_SOFTIE: return BODY_PINK;
-    case FORM_DUST: return BODY_GREY;
-    default: return BODY_YELLOW;
+    case FORM_SOFTIE:  return BODY_PINK;    /* Sweetie: pastel pink */
+    case FORM_DUST:    return BODY_GREY;
+    default:           return BODY_YELLOW;  /* Baby/Kid/Teen, Chef Chonk, Sir Chomps */
     }
 }
 
@@ -3252,44 +3503,10 @@ static void timers_tick(float dt)
             G.pending_food = -1;
         }
     }
+    if (G.evo_flash_t > 0) G.evo_flash_t = fmaxf(0, G.evo_flash_t - dt);
     if (G.trial && G.t > G.trial_until) G.trial = false;   /* undecided: nothing changes */
-    if (G.panel != PANEL_CLOSED && G.t > G.panel_until && !G.touch.down) G.panel = PANEL_CLOSED;
+    if (G.panel != PANEL_CLOSED && G.t > G.panel_until && !G.touch.down) { G.panel = PANEL_CLOSED; G.reset_confirm = false; }
     if (G.thinking && G.t > G.think_until) G.thinking = false;
-    /* lights off and still for ten seconds: tucked in */
-    if (G.lights_off && G.pr == PR_PLAYING && G.t - G.lights_off_t > 10 && G.t - G.last_input > 10 &&
-        G.timeout_until < G.t && G.game == GAME_NONE)
-        go_asleep(true, "lights off, left still");
-    /* "Do not press the button": now and then, once a session */
-    if (G.pr == PR_PLAYING && !G.dnp && G.s.stage >= STAGE_KID && G.game == GAME_NONE && G.dnp_until == 0 &&
-        G.t - G.pr_since > 60 && irand(20000) == 0) {
-        G.dnp = true;
-        G.dnp_count = 0;
-        G.dnp_until = G.t + 60;
-        say_line(L_DNP);
-        hint("DO NOT TAP BOOT!", 6);
-    }
-    if (G.dnp && G.t > G.dnp_until) G.dnp = false;
-    /* clap / sudden loud noise startle reflex (outside listening & staring contest) */
-    {
-        static float s_prev_mic;
-        float lv = plat_mic_level();
-        if (G.pr == PR_PLAYING && !G.listening && G.game == GAME_NONE && !G.party && G.panel == PANEL_CLOSED &&
-            G.s.stage >= STAGE_CHOMPLET && G.t > G.startle_cool && !plat_talking() && lv > 0.76f && s_prev_mic < 0.40f) {
-            G.startle_cool = G.t + 8.0f;
-            G.startle_until = G.t + 6.0f;
-            chomp_hop(1.2f);
-            c->shiver = 0.8f;
-            set_mood(MOOD_SCARED, 2.5f);
-            plat_sfx(SFX_SQUEAK);
-            say_line(L_CLAP_SCARE);
-            hint("STROKE ME TO CALM!", 5);
-        }
-        s_prev_mic = lv;
-    }
-    /* the Shh wish: ten seconds of nobody touching anything while he is awake */
-    if (G.s.wish == WISH_SHH && G.pr == PR_PLAYING && G.t - G.last_input > 10 && G.t - G.handled_at < PLAYING_S)
-        wish_check(WISH_SHH);
-    /* game proposal when bored is part of the ask (section 10) */
     if (G.cable_check < G.t) {
         G.cable_check = G.t + 2;
         bool cab = plat_on_cable();
@@ -3319,7 +3536,6 @@ void game_tick(float t, float dt, const game_motion_t *m)
         props_physics(dt);
     }
     timers_tick(dt);
-    if (G.pr != PR_PAUSE) extras_tick(dt);
     if (awake()) {
         ask_tick();
         mess_tick(dt);
@@ -3328,7 +3544,7 @@ void game_tick(float t, float dt, const game_motion_t *m)
     }
     plant_tick();
     G.save_acc += dt;
-    if (G.save_acc > 300 && awake()) { G.save_acc = 0; save_now("periodic"); }
+    if (G.save_acc > 180 && awake()) { G.save_acc = 0; save_now("periodic"); }
     /* the gaze: googly while moving, otherwise looking around */
     chomp_t *c = &G.c;
     float sp = hypotf(c->vx, c->vy);
@@ -3356,19 +3572,17 @@ void game_tick(float t, float dt, const game_motion_t *m)
 
 int game_frame_ms(void)
 {
-    if (G.pr == PR_ASLEEP && G.peek_until < G.t && G.t - G.asleep_since > DIM_SLEEP_S) return 200;
     if (G.pr == PR_PAUSE) return 200;
+    if (G.pr == PR_ASLEEP && G.peek_until < G.t && G.t - G.asleep_since > DIM_SLEEP_S) return 33;
     return 16;
 }
 
 static uint8_t brightness_raw(void)
 {
+    if (menu_is_full(G.panel)) return 230;
     if (G.pr == PR_PAUSE) return 0;
-    if (G.pr == PR_ASLEEP) {
-        if (G.peek_until > G.t) return 50;
-        return G.t - G.asleep_since > DIM_SLEEP_S ? 0 : 70;
-    }
-    if (G.pr == PR_POTTERING) return 140;
+    if (G.pr == PR_ASLEEP) return 150;   /* cozy dim night while napping so WAKE button stays readable */
+    if (G.pr == PR_POTTERING) return 165;
     return 230;
 }
 
@@ -3380,13 +3594,13 @@ void game_status(char *buf, int n)
 {
     static const char *const PR[] = {"egg", "playing", "pottering", "dozing", "asleep", "pause"};
     snprintf(buf, n,
-             "%s stage %d form %d naps %d pips %d | tummy %d fun %d zip %d mess %d | bond %d manners %d round %d | "
-             "wish %d plant %d dust %d pantry %d,%d,%d | game %d ask %d | sound %s | chomp (%.0f,%.0f) R %.0f face %d%s%s",
-             PR[G.pr], G.s.stage, G.s.form, G.s.naps, G.s.pips, G.s.tummy, G.s.fun, G.s.zip, G.s.mess, G.s.bond,
-             G.s.manners, G.s.roundness, G.s.wish, G.s.plant, G.s.dust, G.s.pantry[0] == F_NONE ? -1 : G.s.pantry[0],
-             G.s.pantry[1] == F_NONE ? -1 : G.s.pantry[1], G.s.pantry[2] == F_NONE ? -1 : G.s.pantry[2], G.game, G.ask,
+             "%s stage %d form %d evo %d/%d paths %d,%d,%d,%d | tummy %d fun %d zip %d mess %d | "
+             "panel %d game %d ask %d | sound %s | chomp (%.0f,%.0f) R %.0f",
+             PR[G.pr], G.s.stage, G.s.form, G.s.evo_xp, evo_need_for_stage(G.s.stage),
+             G.s.path_pts[0], G.s.path_pts[1], G.s.path_pts[2], G.s.path_pts[3],
+             G.s.tummy, G.s.fun, G.s.zip, G.s.mess, (int)G.panel, G.game, G.ask,
              G.volume_mode == 0 ? "off" : G.volume_mode == 1 ? "quiet" : "loud",
-             G.c.x, G.c.y, G.c.R, G.c.face, G.lights_off ? " dark" : "", G.party ? " party" : "");
+             G.c.x, G.c.y, G.c.R);
 }
 
 void game_init(void)
@@ -3423,8 +3637,13 @@ void game_init(void)
             G.s.plant_at = 0;
         }
         if (gap > DUST_GAP_S && G.s.stage >= STAGE_KID) G.s.dust = 1;
+        G.s.wish = 0;   /* v2.0 replaces opaque wishes with clear action goals */
+        if (G.s.stage == STAGE_GROWN && G.s.form == FORM_NONE) {
+            G.s.form = (uint8_t)evo_form_for_path(evo_leading_path());
+            G.s.hat = form_hat_of(G.s.form);
+        }
         G.volume_mode = G.s.volume_mode;
-        G.lights_off = (G.s.flags & FLAG_LIGHTS_OFF) != 0;
+        G.lights_off = false;
     } else {
         plat_log("no saved pet (%u bytes): a new egg", (unsigned)n);
         new_pet();
@@ -3436,31 +3655,19 @@ void game_init(void)
     G.c.sq_nx = 0;
     G.c.sq_ny = 1;
     G.c.R = G.c.R_target = stage_radius();
-    G.c.y = 20;
+    G.c.x = 0;
+    G.c.y = (G.s.stage == STAGE_EGG) ? 4.0f : perch_floor_y(0, G.c.R);
+    G.c.look_x = 0;
+    G.c.look_y = G.c.y;
     G.handled_at = 0;
-    G.ask_cooldown = 30;
+    G.ask_cooldown = 18;
     if (G.s.stage == STAGE_EGG) {
         G.pr = PR_EGG;
-        G.c.x = 0;
-        G.c.y = 8;
-        const char *cap = "POKE ME";
-        int len = (int)strlen(cap);
-        for (int i = 0; i < len; i++) {
-            if (cap[i] == ' ') continue;
-            prop_add(P_LETTER, cap[i], (i - (len - 1) / 2.0f) * 8, -22, 0, 0, 0, 0);
-        }
-    } else if (ok && (G.s.flags & FLAG_ASLEEP)) {
-        /* he was asleep: restore silently, still asleep */
-        G.pr = PR_ASLEEP;
-        G.asleep_since = -DIM_SLEEP_S - 1;
-        G.sleep_began_empty = G.s.zip == 0;
-        G.next_peek = PEEK_FIRST_S;
-        set_mood(MOOD_SLEEPY, 1e9f);
     } else {
         G.pr = PR_PLAYING;
         G.first_nap = !(G.s.flags & FLAG_FIRST_DONE);
     }
-    G.kevin_mode = irand(5);
-    G.next_uhoh_play = 300;
+    G.kevin_mode = 2;   /* keep scene clean and uncluttered */
+    G.next_uhoh_play = 120;
     extras_init();
 }

@@ -39,6 +39,7 @@ static const char *TAG = "net_esp";
 
 typedef enum {
     CMD_CONNECT_AND_SYNC = 1,
+    CMD_USER_JOIN,
     CMD_SYNC,
     CMD_INSTALL,
     CMD_AP_START,
@@ -50,6 +51,8 @@ typedef enum {
 typedef struct {
     net_cmd_type_t type;
     lib_game_t     game;
+    char           ssid[33];
+    char           pass[65];
 } net_cmd_t;
 
 static EventGroupHandle_t s_ev;
@@ -61,7 +64,10 @@ static int                s_retry_n;
 static volatile bool      s_ap_active;
 static TaskHandle_t       s_dns_task;
 static lib_wifi_ap_t      s_scan_aps[LIB_MAX_SCAN];
+static uint8_t            s_scan_ch[LIB_MAX_SCAN];
 static int                s_scan_n;
+static char               s_last_ch_ssid[33];
+static uint8_t            s_last_ch;
 
 static cartlib_net_t      s_cfg;
 static lib_net_status_t   s_st;
@@ -72,6 +78,10 @@ static volatile bool      s_waiting_sta;
 static volatile bool      s_scanning;
 static volatile bool      s_stopping;
 static volatile uint8_t   s_last_disc_reason;
+static volatile uint32_t  s_conn_gen;
+static volatile uint32_t  s_active_gen;
+static volatile uint8_t   s_pinned_ch;
+static volatile bool      s_bad_pass_sticky;
 
 static void push_status(void)
 {
@@ -93,13 +103,27 @@ static void refresh_slot_info(void)
     lib_on_slot(&sl);
 }
 
+static uint8_t lookup_hint_channel(const char *ssid)
+{
+    if (!ssid || !ssid[0]) return 0;
+    for (int i = 0; i < s_scan_n; i++) {
+        if (!strcmp(s_scan_aps[i].ssid, ssid) && s_scan_ch[i] >= 1 && s_scan_ch[i] <= 13)
+            return s_scan_ch[i];
+    }
+    if (s_last_ch >= 1 && s_last_ch <= 13 && !strcmp(s_last_ch_ssid, ssid))
+        return s_last_ch;
+    return 0;
+}
+
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
     if (s_stopping) return;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        if (!s_ap_active && !s_scanning && s_cfg.ssid[0]) esp_wifi_connect();
+        if (!s_ap_active && !s_scanning && s_cfg.ssid[0] && s_active_gen == s_conn_gen)
+            esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (s_active_gen != s_conn_gen) return; /* Superseded by a newer user join */
         wifi_event_sta_disconnected_t *disc = (wifi_event_sta_disconnected_t *)data;
         uint8_t reason = disc ? disc->reason : 0;
         s_last_disc_reason = reason;
@@ -109,7 +133,20 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             xEventGroupSetBits(s_ev, WIFI_FAIL_BIT);
             return;
         }
-        int max_retries = (reason == WIFI_REASON_NO_AP_FOUND) ? 1 : 3;
+        if (s_pinned_ch != 0) {
+            /* Channel hint failed (e.g. AP moved channel): widen immediately to all-channel scan */
+            s_pinned_ch = 0;
+            wifi_config_t cur = {0};
+            if (esp_wifi_get_config(WIFI_IF_STA, &cur) == ESP_OK) {
+                cur.sta.channel = 0;
+                cur.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+                esp_wifi_set_config(WIFI_IF_STA, &cur);
+            }
+        }
+        bool auth_fail = (reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+                          reason == WIFI_REASON_HANDSHAKE_TIMEOUT || reason == WIFI_REASON_MIC_FAILURE ||
+                          reason == WIFI_REASON_ASSOC_FAIL);
+        int max_retries = (reason == WIFI_REASON_NO_AP_FOUND || auth_fail) ? 1 : 2;
         ESP_LOGW(TAG, "Wi-Fi disconnected from '%s' (reason=%u, retry=%d/%d)",
                  s_cfg.ssid, (unsigned)reason, s_retry_n, max_retries);
         if (s_cfg.ssid[0] && s_retry_n < max_retries) {
@@ -121,8 +158,7 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             s_st.wifi = WIFI_ERROR;
             if (reason == WIFI_REASON_NO_AP_FOUND) {
                 snprintf(s_st.err, sizeof(s_st.err), "NO AP FOUND");
-            } else if (reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
-                       reason == WIFI_REASON_HANDSHAKE_TIMEOUT || reason == WIFI_REASON_ASSOC_FAIL) {
+            } else if (auth_fail) {
                 snprintf(s_st.err, sizeof(s_st.err), "BAD PASSWORD");
             } else {
                 snprintf(s_st.err, sizeof(s_st.err), "WIFI ERR %u", (unsigned)reason);
@@ -131,13 +167,20 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             xEventGroupSetBits(s_ev, WIFI_FAIL_BIT);
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        if (s_active_gen != s_conn_gen) return; /* Ignore stale DHCP IP from superseded Wi-Fi */
         ip_event_got_ip_t *ev = (ip_event_got_ip_t *)data;
         snprintf(s_st.ip, sizeof(s_st.ip), IPSTR, IP2STR(&ev->ip_info.ip));
+        wifi_ap_record_t ap = {0};
+        if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK && ap.primary >= 1 && ap.primary <= 13) {
+            snprintf(s_last_ch_ssid, sizeof(s_last_ch_ssid), "%.32s", s_cfg.ssid);
+            s_last_ch = ap.primary;
+        }
         s_retry_n = 0;
         s_last_disc_reason = 0;
+        s_bad_pass_sticky = false;
         s_st.wifi = WIFI_CONNECTED;
         s_st.err[0] = '\0';
-        ESP_LOGI(TAG, "Wi-Fi connected to '%s'! IP=%s", s_cfg.ssid, s_st.ip);
+        ESP_LOGI(TAG, "Wi-Fi connected to '%s'! IP=%s (ch=%u)", s_cfg.ssid, s_st.ip, (unsigned)s_last_ch);
         push_status();
         xEventGroupSetBits(s_ev, WIFI_CONNECTED_BIT);
         /* If Wi-Fi reconnected asynchronously outside start_sta_and_sync, trigger immediate sync! */
@@ -379,7 +422,7 @@ static void post_device_checkin(const char *base_url)
 
 static void do_sync(bool silent)
 {
-    if (s_st.wifi != WIFI_CONNECTED) return;
+    if (s_st.wifi != WIFI_CONNECTED || s_active_gen != s_conn_gen) return;
     s_last_sync_us = esp_timer_get_time();
     if (!silent) {
         s_st.syncing = true;
@@ -390,21 +433,26 @@ static void do_sync(bool silent)
     if (s_cfg.server_url[0]) {
         ok = fetch_catalog_from(s_cfg.server_url);
     }
+    if (s_active_gen != s_conn_gen) {
+        s_st.syncing = false;
+        return;
+    }
     /* Never silently overwrite the user's configured default server URL in NVS;
      * use explicit FIND LAN IP or Setup Portal to switch to a custom local IP. */
-    if (!ok && !net_esp_is_default_server(s_cfg.server_url)) {
+    if (!ok && !net_esp_is_default_server(s_cfg.server_url) && uxQueueMessagesWaiting(s_cmd_q) == 0) {
         ok = fetch_catalog_from(CARTLIB_DEFAULT_SERVER);
     }
     s_st.syncing = false;
+    if (s_active_gen != s_conn_gen) return;
     if (ok) {
         s_st.synced = true;
         s_st.err[0] = '\0';
-        post_device_checkin(s_cfg.server_url);
+        if (uxQueueMessagesWaiting(s_cmd_q) == 0) post_device_checkin(s_cfg.server_url);
     } else if (!silent) {
         s_st.synced = false;
         snprintf(s_st.err, sizeof(s_st.err), "HOST OFFLINE");
     }
-    push_status();
+    if (s_active_gen == s_conn_gen) push_status();
 }
 
 /* Capture authoritative X-Cart-Sha256 & X-Cart-Version headers from the download response */
@@ -700,6 +748,7 @@ static void run_wifi_scan_internal(bool ensure_sta_started)
                 s_scan_aps[out_n].rssi   = recs[i].rssi;
                 s_scan_aps[out_n].locked = (recs[i].authmode != WIFI_AUTH_OPEN);
                 s_scan_aps[out_n].saved  = cartlib_wifi_lookup(ssid, NULL, 0);
+                s_scan_ch[out_n]         = recs[i].primary;
                 out_n++;
             }
         }
@@ -711,7 +760,8 @@ static void run_wifi_scan_internal(bool ensure_sta_started)
     lib_on_wifi_scan(s_scan_aps, s_scan_n);
     ESP_LOGI(TAG, "wifi scan complete: %d networks found", s_scan_n);
     s_scanning = false;
-    if (was_connected && !s_ap_active && s_cfg.ssid[0]) {
+    if (was_connected && !s_ap_active && s_cfg.ssid[0] &&
+        s_active_gen == s_conn_gen && uxQueueMessagesWaiting(s_cmd_q) == 0) {
         s_retry_n = 0;
         esp_wifi_connect();
     }
@@ -925,29 +975,38 @@ static bool try_connect_sta_once(const char *ssid, const char *pass, int timeout
 {
     if (!ssid || !ssid[0] || s_stopping) return false;
 
+    uint32_t my_gen = s_conn_gen;
+    s_active_gen = my_gen;
+
     s_scanning = true;
     esp_wifi_disconnect();
     esp_wifi_stop();
-    vTaskDelay(pdMS_TO_TICKS(60));
+    vTaskDelay(pdMS_TO_TICKS(40));
     s_scanning = false;
 
+    if (s_conn_gen != my_gen || s_stopping) return false;
+
+    uint8_t hint_ch = lookup_hint_channel(ssid);
     wifi_config_t sta = {0};
     snprintf((char *)sta.sta.ssid, sizeof(sta.sta.ssid), "%.31s", ssid);
     snprintf((char *)sta.sta.password, sizeof(sta.sta.password), "%.63s", pass ? pass : "");
-    sta.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    sta.sta.channel = hint_ch;
+    sta.sta.scan_method = (hint_ch > 0) ? WIFI_FAST_SCAN : WIFI_ALL_CHANNEL_SCAN;
     sta.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-    sta.sta.threshold.authmode = (pass && pass[0]) ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
+    sta.sta.threshold.authmode = (pass && pass[0]) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;
     sta.sta.pmf_cfg.capable = true;
     sta.sta.pmf_cfg.required = false;
 
+    s_pinned_ch = hint_ch;
     s_retry_n = 0;
     s_last_disc_reason = 0;
     xEventGroupClearBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
     s_st.wifi = WIFI_CONNECTING;
+    s_st.ip[0] = '\0';
     s_st.err[0] = '\0';
     push_status();
 
-    ESP_LOGI(TAG, "Joining Wi-Fi '%s'...", ssid);
+    ESP_LOGI(TAG, "Joining Wi-Fi '%s' (ch=%u, fast=%d)...", ssid, (unsigned)hint_ch, hint_ch > 0 ? 1 : 0);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
     ESP_ERROR_CHECK(esp_wifi_start());
@@ -958,30 +1017,30 @@ static bool try_connect_sta_once(const char *ssid, const char *pass, int timeout
     EventBits_t bits = 0;
     while (waited < timeout_ms && !s_stopping) {
         /* Yield immediately if user tapped PICK WIFI NET / PHONE SETUP AP / manual wifi */
-        if (uxQueueMessagesWaiting(s_cmd_q) > 0) {
+        if (s_conn_gen != my_gen || uxQueueMessagesWaiting(s_cmd_q) > 0) {
             ESP_LOGI(TAG, "Wi-Fi connect preempted by user command");
             break;
         }
         bits = xEventGroupWaitBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
-                                   pdFALSE, pdFALSE, pdMS_TO_TICKS(250));
+                                   pdFALSE, pdFALSE, pdMS_TO_TICKS(100));
         if (bits & (WIFI_CONNECTED_BIT | WIFI_FAIL_BIT)) break;
-        waited += 250;
+        waited += 100;
     }
     s_waiting_sta = false;
 
-    if (bits & WIFI_CONNECTED_BIT) {
+    if ((bits & WIFI_CONNECTED_BIT) && s_conn_gen == my_gen) {
         return true;
     }
 
     /* Cleanly cancel connecting state so future scans / retries NEVER hit ESP_ERR_WIFI_STATE! */
     s_scanning = true;
     esp_wifi_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(60));
+    vTaskDelay(pdMS_TO_TICKS(40));
     s_scanning = false;
     return false;
 }
 
-static void start_sta_and_sync(void)
+static void start_sta_and_sync(bool user_initiated)
 {
     if (s_httpd) { httpd_stop(s_httpd); s_httpd = NULL; }
     s_ap_active = false;
@@ -996,16 +1055,30 @@ static void start_sta_and_sync(void)
     }
 
     if (try_connect_sta_once(s_cfg.ssid, s_cfg.pass, 10000)) {
+        if (user_initiated) {
+            /* Persist verified SSID + password to NVS only after association & DHCP succeed */
+            cartlib_set_net(&s_cfg);
+        }
         do_sync(false);
         return;
     }
-    if (s_stopping || uxQueueMessagesWaiting(s_cmd_q) > 0) return;
+    if (s_stopping || s_active_gen != s_conn_gen || uxQueueMessagesWaiting(s_cmd_q) > 0) return;
+
+    if (user_initiated) {
+        /* Explicit user join failed: surface the exact failure cleanly instead of silently
+         * flipping green onto an older saved Wi-Fi or overwriting NVS with a typo'd password! */
+        if (!strcmp(s_st.err, "BAD PASSWORD")) s_bad_pass_sticky = true;
+        s_st.wifi = WIFI_ERROR;
+        if (!s_st.err[0]) snprintf(s_st.err, sizeof(s_st.err), "WIFI TIMEOUT");
+        push_status();
+        return;
+    }
 
     /* Primary SSID was unreachable (e.g. hotspot off or moved locations after wake):
      * scan nearby 2.4 GHz APs and auto-fallback to the strongest known saved network in NVS! */
     ESP_LOGI(TAG, "Primary Wi-Fi '%s' unreachable; scanning for any saved known network...", s_cfg.ssid);
     run_wifi_scan_internal(true);
-    if (s_stopping || uxQueueMessagesWaiting(s_cmd_q) > 0) return;
+    if (s_stopping || s_active_gen != s_conn_gen || uxQueueMessagesWaiting(s_cmd_q) > 0) return;
 
     int best_i = -1;
     int best_rssi = -127;
@@ -1046,7 +1119,7 @@ static void net_task(void *arg)
     push_status();
 
     if (s_cfg.ssid[0]) {
-        start_sta_and_sync();
+        start_sta_and_sync(false);
     }
 
     net_cmd_t cmd;
@@ -1060,21 +1133,29 @@ static void net_task(void *arg)
                     if (now - s_last_sync_us >= interval) {
                         do_sync(s_st.synced);
                     }
-                } else if (s_cfg.ssid[0] && (now - s_last_wifi_try_us >= AUTO_WIFI_RETRY_US)) {
-                    start_sta_and_sync();
+                } else if (s_cfg.ssid[0] && !s_bad_pass_sticky &&
+                           (now - s_last_wifi_try_us >= AUTO_WIFI_RETRY_US)) {
+                    start_sta_and_sync(false);
                 }
             }
             continue;
         }
         switch (cmd.type) {
-        case CMD_CONNECT_AND_SYNC: start_sta_and_sync(); break;
+        case CMD_CONNECT_AND_SYNC: start_sta_and_sync(false); break;
+        case CMD_USER_JOIN:
+            s_bad_pass_sticky = false;
+            snprintf(s_cfg.ssid, sizeof(s_cfg.ssid), "%.32s", cmd.ssid);
+            snprintf(s_cfg.pass, sizeof(s_cfg.pass), "%.64s", cmd.pass);
+            start_sta_and_sync(true);
+            break;
         case CMD_SYNC:
+            s_bad_pass_sticky = false;
             if (s_st.wifi == WIFI_CONNECTED) do_sync(false);
-            else start_sta_and_sync();
+            else start_sta_and_sync(false);
             break;
         case CMD_INSTALL:          do_install(&cmd.game); break;
         case CMD_AP_START:         start_ap_portal(); break;
-        case CMD_AP_STOP:          start_sta_and_sync(); break;
+        case CMD_AP_STOP:          s_bad_pass_sticky = false; start_sta_and_sync(false); break;
         case CMD_SCAN:
             if (s_ap_active) {
                 run_wifi_scan_internal(false);
@@ -1083,7 +1164,7 @@ static void net_task(void *arg)
             }
             break;
         case CMD_FIND_LAN: {
-            if (s_st.wifi != WIFI_CONNECTED) { start_sta_and_sync(); break; }
+            if (s_st.wifi != WIFI_CONNECTED) { start_sta_and_sync(false); break; }
             char found[96] = {0};
             if (discover_server_udp(found, sizeof(found))) {
                 snprintf(s_cfg.server_url, sizeof(s_cfg.server_url), "%s", found);
@@ -1164,10 +1245,16 @@ void net_esp_ap_stop(void)
 
 void net_esp_set_wifi(const char *ssid, const char *pass)
 {
-    snprintf(s_cfg.ssid, sizeof(s_cfg.ssid), "%.32s", ssid ? ssid : "");
-    snprintf(s_cfg.pass, sizeof(s_cfg.pass), "%.64s", pass ? pass : "");
-    cartlib_set_net(&s_cfg);
-    net_cmd_t c = {.type = CMD_CONNECT_AND_SYNC};
+    /* Bump connection generation immediately so any late GOT_IP / DISCONNECTED event
+     * from a prior Wi-Fi connection is ignored before CMD_USER_JOIN starts! */
+    s_conn_gen++;
+    s_bad_pass_sticky = false;
+    s_st.wifi = WIFI_CONNECTING;
+    s_st.ip[0] = '\0';
+    s_st.err[0] = '\0';
+    net_cmd_t c = {.type = CMD_USER_JOIN};
+    snprintf(c.ssid, sizeof(c.ssid), "%.32s", ssid ? ssid : "");
+    snprintf(c.pass, sizeof(c.pass), "%.64s", pass ? pass : "");
     if (s_cmd_q) xQueueSend(s_cmd_q, &c, 0);
 }
 

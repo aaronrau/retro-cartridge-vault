@@ -25,9 +25,8 @@ const char *minigame_name(minigame_t g)
 bool minigame_unlocked(minigame_t g)
 {
     switch (g) {
-    case GAME_SAYS: case GAME_STARE: case GAME_RAIN: case GAME_STATUE: return true;
-    case GAME_ALPHA: return (G.s.foods_found >> F_SODA) & 1;
-    case GAME_LR: case GAME_SEEK: return G.s.naps >= 3 || G.s.stage >= STAGE_TEEN;
+    case GAME_LR: case GAME_RAIN: case GAME_SAYS: return true;
+    case GAME_STARE: case GAME_STATUE: case GAME_SEEK: case GAME_ALPHA: return true;
     default: return false;
     }
 }
@@ -37,14 +36,11 @@ static void next_round(int arg);
 void minigame_start(minigame_t g)
 {
     if (G.game != GAME_NONE || G.pr == PR_ASLEEP || G.s.stage < STAGE_CHOMPLET) return;
-    if (g == GAME_NONE) {   /* pick the next unlocked game */
-        for (int k = 0; k < GAME_COUNT; k++) {
-            minigame_t c = (minigame_t)(1 + (s_rotate++ % (GAME_COUNT - 1)));
-            if (minigame_unlocked(c)) { g = c; break; }
-        }
-        if (G.script == 4 || !(G.s.flags & 0x01)) g = GAME_SAYS;   /* the first game is always Chomp says */
+    if (g == GAME_NONE) {   /* rotate cleanly across the 3 classic Tamagotchi games */
+        static const minigame_t CORE[3] = {GAME_LR, GAME_RAIN, GAME_SAYS};
+        g = CORE[s_rotate++ % 3];
     }
-    if (!minigame_unlocked(g)) g = GAME_SAYS;
+    if (!minigame_unlocked(g)) g = GAME_LR;
     plat_log("game: %s", minigame_name(g));
     G.game = g;
     G.game_t = 0;
@@ -57,9 +53,9 @@ void minigame_start(minigame_t g)
     G.c.lean = 0;
     switch (g) {
     case GAME_SAYS:
-        say_line(L_SAYS_START);
+        say("Chomp says! Tap, tilt, or press boot.");
         show_hint("DO WHAT CHOMP SAYS!", 4);
-        G.game_window = G.s.stage == STAGE_CHOMPLET ? 3.2f : 2.6f;
+        G.game_window = 3.2f;
         break;
     case GAME_STARE:
         say("Staring contest. Hold still. Stay quiet.");
@@ -67,9 +63,9 @@ void minigame_start(minigame_t g)
         G.game_until = 12;
         break;
     case GAME_RAIN:
-        say("Snack rain. Tilt to catch. Dodge socks.");
-        show_hint("TILT! DODGE SOCKS!", 5);
-        G.game_until = 30;
+        say("Snack catch! Tilt or drag to catch treats.");
+        show_hint("CATCH SNACKS! DODGE SOCKS", 5);
+        G.game_until = 18;
         break;
     case GAME_ALPHA:
         G.c.swell = 1;
@@ -79,7 +75,7 @@ void minigame_start(minigame_t g)
         show_hint("TAP ME TO BURP A-Z!", 6);
         break;
     case GAME_LR:
-        say_line(L_LR_START);
+        say("Guess left or right! Tap a side.");
         show_hint("TAP LEFT OR RIGHT!", 5);
         break;
     case GAME_STATUE:
@@ -99,7 +95,7 @@ void minigame_start(minigame_t g)
         break;
     default: break;
     }
-    if (g == GAME_SAYS || g == GAME_LR) cue(2.2f, next_round, 0);
+    if (g == GAME_SAYS || g == GAME_LR) cue(1.8f, next_round, 0);
     else G.game_state = 1;
 }
 
@@ -114,59 +110,54 @@ void minigame_stop(bool won)
     if (g == GAME_SEEK) G.lights_off = false;
     if (g == GAME_ALPHA) G.c.swell = 0;
     plat_log("game over: %s score %d miss %d -> %s", minigame_name(g), G.game_score, G.game_miss, won ? "won" : "lost");
-    touched_need(1, won ? 40 : 25);   /* any game fills Fun */
+    touched_need(1, won ? 40 : 25);   /* any game fills Happy */
     if (won) {
-        static const food_t P[] = {F_SODA, F_CHILI, F_PANCAKE, F_GUM, F_ICE, F_LEMON, F_CANDY, F_POPCORN, F_BROCCOLI};
-        food_t f = (G.s.foods_found >> F_SODA) & 1 ? P[irand(9)] : F_SODA;   /* the first prize is a soda */
-        give_prize(f);
+        for (int k = 0; k < 5; k++)
+            prop_add(P_STAR, 0, G.c.x + frand() * 24 - 12, G.c.y - G.c.R, frand() * 24 - 12, -22, PF_FLOAT, 1.4f);
         plat_sfx(SFX_TADA);
-        say_line(L_GAME_WIN);
-        G.panel = PANEL_FOOD;   /* show where it went */
-        G.panel_until = G.t + 4;
+        say("You win! Fun game!");
+        award_evo(EVO_PLAY, 1, true);
     } else {
         plat_sfx(SFX_RASPBERRY);
-        say_line(L_GAME_LOSE);
+        say("Good try! Play again soon.");
+        if (G.game_round > 0 || G.game_score > 0) award_evo(EVO_PLAY, 1, false);
     }
     extern void minigame_wish_hook(void);
     minigame_wish_hook();
 }
-
-static int verbs_allowed(void) { return G.s.stage == STAGE_CHOMPLET ? 3 : V_COUNT; }
 
 static void next_round(int arg)
 {
     (void)arg;
     if (G.game == GAME_NONE) return;
     if (G.game == GAME_SAYS) {
-        int rounds = G.s.stage == STAGE_CHOMPLET ? 5 : 10;
-        if (G.game_round >= rounds || G.game_miss >= 3) {
-            /* the very first game cannot be lost: its prize is the soda */
-            minigame_stop(G.game_score * 2 >= rounds || !(G.s.flags & FLAG_FIRST_DONE));
+        int rounds = 4;
+        if (G.game_round >= rounds || G.game_miss >= 2) {
+            minigame_stop(G.game_score >= 2);
             return;
         }
         G.game_round++;
+        static const int SIMPLE_V[3] = {V_TAP, V_TILT, V_BOOP};
         int v;
-        do v = irand(verbs_allowed()); while (v == s_last_verb);
+        do v = SIMPLE_V[irand(3)]; while (v == s_last_verb);
         s_last_verb = v;
-        s_trap = G.s.stage >= STAGE_KID && G.game_round > 3 && irand(6) == 0 && v == V_TAP;
+        s_trap = false;
         G.game_verb = v;
-        if (s_trap) say("Do not tap.");
-        else if (!s_tripped && G.game_window < 1.8f && irand(2) == 0) { s_tripped = true; say_line(L_SAYS_TRIP); G.game_verb = -1; }
-        else say(VERB_SAY[v]);
-        G.pict = 100 + (G.game_verb < 0 ? V_JIGGLE : v);
-        G.pict_until = G.t + G.game_window + 1;
+        say(VERB_SAY[v]);
+        G.pict = 100 + v;
+        G.pict_until = G.t + G.game_window + 0.8f;
         G.game_t = 0;
         G.game_state = 1;
         s_base_gx = G.m.gx;
         s_base_gy = G.m.gy;
     } else if (G.game == GAME_LR) {
-        if (G.game_round >= 5) { minigame_stop(G.game_score >= 3); return; }
+        if (G.game_round >= 3) { minigame_stop(G.game_score >= 2); return; }
         G.game_round++;
         G.game_verb = -1;   /* the player's guess: -1 none, 0 left, 1 right */
         G.game_t = 0;
         G.game_state = 1;
         set_mood(MOOD_SHUT, 3);
-        say(G.game_round == 1 ? "Guess. Tap a side." : "Again.");
+        say(G.game_round == 1 ? "Left or right?" : "Next guess!");
     }
 }
 
@@ -229,7 +220,7 @@ bool minigame_event(const game_ev_t *e)
         case EV_TOUCH_UP: case EV_TOUCH_MOVE: return true;
         case EV_JIGGLE: case EV_SHAKE_START: says_answer(V_JIGGLE); return true;
         case EV_BOOT_TAP: says_answer(V_BOOP); return true;
-        case EV_PWR_TAP: says_answer(V_LIGHTS); G.lights_off = false; return true;
+        case EV_PWR_TAP: minigame_stop(G.game_score >= 2); return true;
         case EV_SHAKE_END: case EV_FLIP: return true;
         default: return false;
         }
@@ -241,11 +232,19 @@ bool minigame_event(const game_ev_t *e)
         }
         return e->type == EV_TOUCH_UP || e->type == EV_TOUCH_MOVE || e->type == EV_SHAKE_END;
     case GAME_RAIN:
-        return e->type == EV_TOUCH_DOWN || e->type == EV_TOUCH_UP || e->type == EV_TOUCH_MOVE;
+        if (e->type == EV_TOUCH_DOWN || e->type == EV_TOUCH_MOVE) {
+            /* Allow direct touch steering left/right on a desk as well as gyro tilt! */
+            float tx = e->x - LC;
+            G.c.vx += (tx - G.c.x) * 4.5f;
+            return true;
+        }
+        if (e->type == EV_PWR_TAP) { minigame_stop(G.game_score >= 5); return true; }
+        return e->type == EV_TOUCH_UP;
     case GAME_ALPHA:
         return false;   /* burps are fired by tapping him, as with any soda */
     case GAME_LR:
         if (e->type == EV_TOUCH_DOWN) { lr_guess(e->x >= LC); return true; }
+        if (e->type == EV_PWR_TAP) { minigame_stop(G.game_score >= 2); return true; }
         return e->type == EV_TOUCH_UP || e->type == EV_TOUCH_MOVE;
     case GAME_STATUE:
         if (e->type == EV_BOOT_TAP || (e->type == EV_TOUCH_DOWN)) {
@@ -324,17 +323,18 @@ void minigame_tick(float dt)
     case GAME_RAIN: {
         float gi = hypotf(G.m.gx, G.m.gy);
         float ux = gi > 0.3f ? -G.m.gx / gi : 0, uy = gi > 0.3f ? -G.m.gy / gi : -1;
-        if (irand(40) == 0) {
-            float side = frand() * 100 - 50;
+        if (irand(24) == 0) {
+            float side = frand() * 92 - 46;
             /* spawn across the "top" (against gravity) */
-            float sx = ux * 60 + -uy * side, sy = uy * 60 + ux * side;
-            bool sock = irand(6) == 0;
-            prop_add(sock ? P_SOCK : P_FOOD, F_DOTS, sx, sy, -ux * 30, -uy * 30, PF_GRAV | PF_SPLAT, 6);
+            float sx = ux * 58 + -uy * side, sy = uy * 58 + ux * side;
+            bool sock = irand(5) == 0;
+            prop_add(sock ? P_SOCK : P_FOOD, sock ? 0 : (irand(2) ? F_FRUIT : F_DOTS),
+                     sx, sy, -ux * 34, -uy * 34, PF_GRAV | PF_SPLAT, 6);
         }
         for (int i = 0; i < MAXP; i++) {
             prop_t *p = &G.p[i];
             if (!p->alive || (p->type != P_FOOD && p->type != P_SOCK) || p->life == 0) continue;
-            if (chomp_hit(p->x, p->y, 2)) {
+            if (chomp_hit(p->x, p->y, 3)) {
                 if (p->type == P_SOCK) { G.game_miss++; plat_sfx(SFX_BAD); set_mood(MOOD_SAD, 0.8f); }
                 else { G.game_score++; plat_sfx(SFX_CRUNCH); set_mouth(MOUTH_CHEW, 0.4f); }
                 prop_kill(i);
@@ -342,7 +342,7 @@ void minigame_tick(float dt)
         }
         if (G.game_t > G.game_until) {
             for (int i = 0; i < MAXP; i++) if (G.p[i].alive && G.p[i].life > 0 && (G.p[i].type == P_FOOD || G.p[i].type == P_SOCK)) prop_kill(i);
-            minigame_stop(G.game_score >= 8);
+            minigame_stop(G.game_score >= 5);
         }
         break;
     }
@@ -411,16 +411,31 @@ void minigame_tick(float dt)
 void minigame_draw(const band_t *B)
 {
     if (G.game == GAME_NONE) return;
-    char b[16];
-    int y = G.c.y > 0 ? 14 : 134;
+    char b[24];
+    int y = 14;
     switch (G.game) {
     case GAME_SAYS:
-    case GAME_RAIN:
+        snprintf(b, sizeof(b), "SAYS %d/4", G.game_score);
+        draw_text(B, b, LC - text_width(b) / 2, y, C_GOLD);
+        break;
+    case GAME_RAIN: {
+        int left = (int)(G.game_until - G.game_t + 0.99f);
+        if (left < 0) left = 0;
+        snprintf(b, sizeof(b), "CATCH %d  %dS", G.game_score, left);
+        draw_text(B, b, LC - text_width(b) / 2, y, C_GOLD);
+        break;
+    }
     case GAME_LR:
+        snprintf(b, sizeof(b), "GUESS %d/3", G.game_score);
+        draw_text(B, b, LC - text_width(b) / 2, y, C_GOLD);
+        if (G.game_state == 1) {
+            draw_text(B, "<L", 18, LC - 3, C_CYAN);
+            draw_text(B, "R>", LW - 30, LC - 3, C_CYAN);
+        }
+        break;
     case GAME_SEEK:
         snprintf(b, sizeof(b), "%d", G.game_score);
         draw_text(B, b, LC - text_width(b) / 2, y, C_GOLD);
-        for (int i = 0; i < G.game_miss && i < 3; i++) fill_circle(B, LC + 14 + i * 5, y + 3, 1, C_RED);
         break;
     case GAME_ALPHA:
         if (G.burp_letter > 0) {

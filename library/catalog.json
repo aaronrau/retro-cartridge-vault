@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.2.10",
+  "library_version": "1.2.13",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -19,7 +19,7 @@
       "is_new_update": true,
       "size": 787968,
       "sha256": "cc88829f496fcdbbf0eb892e576cd4d314ba468f452fe0d66d79915d49a043b9",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
         "SUNNY FOREST WILDLIFE",
@@ -119,7 +119,7 @@
       "is_new_update": true,
       "size": 747088,
       "sha256": "c0658088300b3df9b11d6988752843d7c0d943ac1133faaa768976041a3a851d",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "PIXEL ART ARCADE KARTS",
         "HOLD PWR = POWER OFF",
@@ -193,7 +193,7 @@
       "is_new_update": true,
       "size": 757280,
       "sha256": "f8420163c04f699942b75c203cdfa1648e82de8183621e87e4e005086cc67af9",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "ISO 3D CITY + OUTFITS",
         "HOLD PWR = POWER OFF",
@@ -259,7 +259,7 @@
       "is_new_update": true,
       "size": 776544,
       "sha256": "42f5881f01c7be12d304d66129bc3be1bcbf4978b42173b9014c4d57eb63e9b7",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "2.5D HD-2D JRPG",
         "HOLD PWR = POWER OFF",
@@ -315,30 +315,38 @@
       "genre": "PET 1P VOICE",
       "players": "1P Voice",
       "project_dir": "games/virtual-pet/chomp",
-      "version": "1.3.1",
+      "version": "2.0.0",
       "shell": 4,
       "icon": 4,
       "shell_hex": "#f6862a",
       "shell_dark": "#a64810",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 762576,
-      "sha256": "6de5b62e545f72476b9c346eed2deec3ea9208209720b4a6e44f59b3ec48bcfe",
-      "updated_at": "2026-12-13",
+      "size": 749648,
+      "sha256": "7e90c8d89d94401e1bdbb24fc4cd9d21aa9eb58521e821aaa59da7e2a4cdc194",
+      "updated_at": "2026-12-14",
       "device_notes": [
+        "3-BTN TAMAGOTCHI EVO",
         "HOLD PWR = POWER OFF",
         "20+ FUNNY ANTICS",
         "ALWAYS GIVES CLUES",
-        "GREEN SOUP FIXED",
-        "RETRO LIBRARY LINK"
+        "GREEN SOUP FIXED"
       ],
       "whats_new": [
+        "Classic Tamagotchi redesign: 3 clear bottom buttons (FEED, PLAY, CARE), 2nd button (PWR) for Evolution Path & Voice Words menu, 4 visually distinct Adult forms (Chef Chonk, Star Champ, Sweetie, Sir Chomps), and spoken word coaching when Chomp does not catch what you said.",
         "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
         "Unified Retro Cartridge Library support preserving Chomp's MultiNet7 speech model & pet save",
-        "Fixed green suspicious food stuck scenarios with clear spoken hints on what to do next",
-        "20+ funny new visitors, magic tricks, cloud checks, and helpful contextual clues"
+        "Fixed green suspicious food stuck scenarios with clear spoken hints on what to do next"
       ],
       "history": [
+        {
+          "version": "2.0.0",
+          "date": "2026-12-14",
+          "title": "Update v2.0.0",
+          "changes": [
+            "Classic Tamagotchi redesign: 3 clear bottom buttons (FEED, PLAY, CARE), 2nd button (PWR) for Evolution Path & Voice Words menu, 4 visually distinct Adult forms (Chef Chonk, Star Champ, Sweetie, Sir Chomps), and spoken word coaching when Chomp does not catch what you said."
+          ]
+        },
         {
           "version": "1.3.1",
           "date": "2026-12-12",
@@ -383,7 +391,7 @@
       "is_new_update": true,
       "size": 704032,
       "sha256": "c7192f333d6b93af969bfea7efa0f426def0d711d29b56f255c51597485b055c",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "HOLD PWR = POWER OFF",
         "4 HEROES+TAXI+BOTS",
@@ -451,7 +459,7 @@
       "is_new_update": true,
       "size": 767104,
       "sha256": "f914b5d4af9748d53074b20fb3d2e3f7030cd5da5f980fc1ab219d4330b65f11",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "GYRO MOVE+TAP ATK+MAP",
         "FIXED AMOLED COLORS",
@@ -518,7 +526,7 @@
       "is_new_update": true,
       "size": 757648,
       "sha256": "8e8b323aec3dc1eb1b37da8bd6d6c3d20688037358259a5baadddb6957e18218",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "RETRO PIXEL STARSHIPS",
         "4 ASYMMETRIC SHIPS",
@@ -569,7 +577,7 @@
       "is_new_update": true,
       "size": 745696,
       "sha256": "b64d6d0ee58f8bae1d81d2d9a1bfbd323ca7f35b9d339772a0d1d1e5002732b3",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "ISO 3D STEALTH PUZZLE",
         "7 ESCALATING HEISTS",
@@ -611,7 +619,7 @@
       "is_new_update": true,
       "size": 911456,
       "sha256": "41b02caefe20cafa567e0315fc3735138b3854b7de9ca0ce3258d585ad6bdddc",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
         "12 ANIME COMEDY EPS",
@@ -662,7 +670,7 @@
       "is_new_update": true,
       "size": 513280,
       "sha256": "08f6406f054a2b3bc79dde91457288eda5f603a701e5a1a639cdfcb756c31572",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "64X64 COLORMAP+DUALCPU",
         "CUSTOM 232X232 3D HD",
@@ -713,7 +721,7 @@
       "is_new_update": true,
       "size": 494288,
       "sha256": "80b9ba122ed6f9cb6ba84af0ffe988b579ec24cc6e2bab4ac69ae97901272bf1",
-      "updated_at": "2026-12-13",
+      "updated_at": "2026-12-14",
       "device_notes": [
         "2X LARGER SHARP UI TEX",
         "NATIVE 464X464 RGB565",
@@ -749,6 +757,6 @@
       ]
     }
   ],
-  "library_size": 1006320,
-  "library_sha256": "19cde7bf7b9bf5975950792291d95199d02f3db7ac522e5d48aa97d2a8654470"
+  "library_size": 1008128,
+  "library_sha256": "cf58874ee5f1fd05bd8fb9bc789d2fc939232adb90c380c80e3039da6692cc63"
 }

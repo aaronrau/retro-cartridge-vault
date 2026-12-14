@@ -7,6 +7,28 @@
 
 lib_state_t L;
 
+/* Full 95-character printable ASCII (32..126) on-device circular Wi-Fi password keyboard!
+ * Page 0 (LOW): a-z, _, BS | Page 1 (CAP): A-Z, -, BS
+ * Page 2 (123): 0-9 + common symbols | Page 3 (SYM): remaining ASCII symbols + Space (' ') */
+const char LIB_KB_KEYS[LIB_KB_PAGES][28] = {
+    { 'a','b','c','d','e','f','g',
+      'h','i','j','k','l','m','n',
+      'o','p','q','r','s','t','u',
+      'v','w','x','y','z','_','\b' },
+    { 'A','B','C','D','E','F','G',
+      'H','I','J','K','L','M','N',
+      'O','P','Q','R','S','T','U',
+      'V','W','X','Y','Z','-','\b' },
+    { '1','2','3','4','5','6','7',
+      '8','9','0','!','@','#','$',
+      '%','^','&','*','(',')','+',
+      '.',',','?','/',':','=','\b' },
+    { '~','`','\'','"',';','<','>',
+      '[',']','{','}','\\','|','/',
+      '-','_','!','@','#','$','%',
+      '^','&','*','.',',',' ','\b' },
+};
+
 #define QLEN 24
 static lib_ev_t s_q[QLEN];
 static int s_qh, s_qt;
@@ -159,6 +181,23 @@ static void trigger_primary_action(void)
     plat_net_install(g);
 }
 
+static void start_wifi_join(const char *ssid, const char *pass, const char *title)
+{
+    sfx(SFX_OK);
+    plat_lock();
+    L.joining_wifi = true;
+    /* Flip UI immediately out of any stale GREEN/RED state on the very next frame */
+    L.net.wifi = WIFI_CONNECTING;
+    L.net.ip[0] = '\0';
+    L.net.err[0] = '\0';
+    snprintf(L.net.ssid, sizeof(L.net.ssid), "%.32s", ssid ? ssid : "");
+    lib_banner(title ? title : "JOINING...", L.net.ssid, 2.2f);
+    L.mode = MODE_SHELF;
+    L.mode_t = 0;
+    plat_unlock();
+    plat_net_connect_wifi(ssid, pass);
+}
+
 static void handle_tap(float x, float y)
 {
     if (L.mode == MODE_DARK) {
@@ -285,6 +324,7 @@ static void handle_tap(float x, float y)
         } else if (y >= 65 && y < 85) {
             L.mode = MODE_AP_SETUP;
             L.mode_t = 0;
+            L.banner_t = 0;
             sfx(SFX_OK);
             plat_net_ap_start();
         } else if (y >= 85 && y < 106) {
@@ -317,21 +357,13 @@ static void handle_tap(float x, float y)
                 const lib_wifi_ap_t *ap = &L.scan_aps[idx];
                 bool failed_this = (L.net.wifi == WIFI_ERROR && !strcmp(L.net.ssid, ap->ssid));
                 if (!ap->locked) {
-                    sfx(SFX_OK);
-                    lib_banner("JOINING...", ap->ssid, 2.0f);
-                    L.mode = MODE_SHELF;
-                    L.mode_t = 0;
-                    plat_net_connect_wifi(ap->ssid, "");
+                    start_wifi_join(ap->ssid, "", "JOINING...");
                     return;
                 }
                 if (ap->saved && !failed_this) {
                     char saved_pass[65] = {0};
                     if (plat_wifi_lookup(ap->ssid, saved_pass, (int)sizeof(saved_pass))) {
-                        sfx(SFX_OK);
-                        lib_banner("JOIN SAVED", ap->ssid, 2.0f);
-                        L.mode = MODE_SHELF;
-                        L.mode_t = 0;
-                        plat_net_connect_wifi(ap->ssid, saved_pass);
+                        start_wifi_join(ap->ssid, saved_pass, "JOIN SAVED");
                         return;
                     }
                 }
@@ -372,25 +404,11 @@ static void handle_tap(float x, float y)
     }
 
     if (L.mode == MODE_KEYB) {
-        static const char KB_KEYS[3][28] = {
-            { 'a','b','c','d','e','f','g',
-              'h','i','j','k','l','m','n',
-              'o','p','q','r','s','t','u',
-              'v','w','x','y','z','_','\b' },
-            { 'A','B','C','D','E','F','G',
-              'H','I','J','K','L','M','N',
-              'O','P','Q','R','S','T','U',
-              'V','W','X','Y','Z','-','\b' },
-            { '1','2','3','4','5','6','7',
-              '8','9','0','!','@','#','$',
-              '%','^','&','*','(',')','+',
-              '.',',','?','/',':','=','\b' },
-        };
         if (y >= 44 && y < 108 && x >= 14 && x < 141) {
             int col = (int)((x - 15.0f) / 18.0f);
             int row = (int)((y - 44.0f) / 16.0f);
             if (col >= 0 && col < 7 && row >= 0 && row < 4) {
-                char ch = KB_KEYS[L.kb_page % 3][row * 7 + col];
+                char ch = LIB_KB_KEYS[L.kb_page % LIB_KB_PAGES][row * 7 + col];
                 if (ch == '\b') {
                     if (L.kb_len > 0) {
                         L.kb_pass[--L.kb_len] = '\0';
@@ -406,14 +424,10 @@ static void handle_tap(float x, float y)
         }
         if (y >= 109) {
             if (x < 60) {
-                L.kb_page = (uint8_t)((L.kb_page + 1) % 3);
+                L.kb_page = (uint8_t)((L.kb_page + 1) % LIB_KB_PAGES);
                 sfx(SFX_TICK);
             } else if (x < 97) {
-                sfx(SFX_OK);
-                lib_banner("JOINING...", L.kb_ssid, 2.0f);
-                L.mode = MODE_SHELF;
-                L.mode_t = 0;
-                plat_net_connect_wifi(L.kb_ssid, L.kb_pass);
+                start_wifi_join(L.kb_ssid, L.kb_pass, "JOINING...");
             } else {
                 L.mode = MODE_WIFI_SCAN;
                 L.mode_t = 0;
@@ -577,6 +591,7 @@ void lib_on_slot(const lib_slot_t *slot)
 
 void lib_on_net_status(const lib_net_status_t *st)
 {
+    int play_sfx = -1;
     plat_lock();
     if (st) {
         lib_inst_st_t old_ist = L.net.inst_st;
@@ -595,10 +610,23 @@ void lib_on_net_status(const lib_net_status_t *st)
         if (L.mode == MODE_AP_SETUP && st->wifi == WIFI_CONNECTED) {
             L.mode = MODE_SHELF;
             L.mode_t = 0;
+            L.joining_wifi = false;
             lib_banner("WIFI READY!", st->ssid, 1.8f);
+            play_sfx = SFX_OK;
+        } else if (L.joining_wifi) {
+            if (st->wifi == WIFI_CONNECTED) {
+                L.joining_wifi = false;
+                lib_banner("WIFI ONLINE!", st->ssid[0] ? st->ssid : st->ip, 1.8f);
+                play_sfx = SFX_OK;
+            } else if (st->wifi == WIFI_ERROR) {
+                L.joining_wifi = false;
+                lib_banner("WIFI FAILED", st->err[0] ? st->err : "RETRY", 2.6f);
+                play_sfx = SFX_ERR;
+            }
         }
     }
     plat_unlock();
+    if (play_sfx >= 0) sfx((sfx_t)play_sfx);
 }
 
 void lib_on_install_progress(lib_inst_st_t st, uint32_t done, uint32_t total, const char *msg)
@@ -712,7 +740,7 @@ static void drain_events(void)
                 L.scan_page = (L.scan_page + 1) % pages;
                 sfx(SFX_TICK);
             } else if (L.mode == MODE_KEYB) {
-                L.kb_page = (uint8_t)((L.kb_page + 1) % 3);
+                L.kb_page = (uint8_t)((L.kb_page + 1) % LIB_KB_PAGES);
                 sfx(SFX_TICK);
             } else if (L.mode == MODE_CONFIRM || L.mode == MODE_INFO || L.mode == MODE_WIFI) {
                 L.mode = MODE_SHELF; L.mode_t = 0; sfx(SFX_BACK);

@@ -32,6 +32,7 @@ typedef struct {
     uint16_t         save_mask;  /* bit i = 1 if games[i] has persistent saved data in flash */
     bool             initial_synced; /* true once first remote catalog sync has landed */
     bool             manual_sync_pending; /* true when user pressed PWR to trigger an immediate sync */
+    bool             joining_wifi;   /* true while an explicit user Wi-Fi join is in progress */
 
     lib_slot_t       slot;       /* currently flashed game in ota_0 / ota_1 */
     lib_net_status_t net;
@@ -44,7 +45,7 @@ typedef struct {
     char             kb_ssid[33];
     char             kb_pass[65];
     int              kb_len;
-    uint8_t          kb_page;    /* 0=abc, 1=ABC, 2=123 */
+    uint8_t          kb_page;    /* 0=LOW, 1=CAP, 2=123, 3=SYM (covers all 95 printable ASCII chars) */
 
     bool             touch;
     float            tx0, ty0, tx, ty;
@@ -63,6 +64,9 @@ typedef struct {
 } lib_state_t;
 
 extern lib_state_t L;
+
+#define LIB_KB_PAGES 4
+extern const char LIB_KB_KEYS[LIB_KB_PAGES][28];
 
 /* Helpers */
 int  lib_cmp_ver(const char *a, const char *b);

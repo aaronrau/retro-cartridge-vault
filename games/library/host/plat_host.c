@@ -67,16 +67,28 @@ void plat_net_scan(void)
     lib_on_wifi_scan(aps, 5);
 }
 
+bool host_defer_wifi_join = false;
+static char s_pending_ssid[33];
+
+void host_complete_wifi_join(bool ok, const char *err_msg)
+{
+    lib_net_status_t st = {0};
+    st.wifi = ok ? WIFI_CONNECTED : WIFI_ERROR;
+    st.synced = ok;
+    snprintf(st.ssid, sizeof(st.ssid), "%.32s", s_pending_ssid);
+    if (ok) snprintf(st.ip, sizeof(st.ip), "192.168.1.99");
+    else snprintf(st.err, sizeof(st.err), "%.31s", err_msg ? err_msg : "BAD PASSWORD");
+    snprintf(st.server_url, sizeof(st.server_url), "https://retro-cartridge-vault.vercel.app");
+    lib_on_net_status(&st);
+}
+
 void plat_net_connect_wifi(const char *ssid, const char *pass)
 {
     plat_log("joining Wi-Fi '%s' (pass len=%d)", ssid ? ssid : "", pass ? (int)strlen(pass) : 0);
-    lib_net_status_t st = {0};
-    st.wifi = WIFI_CONNECTED;
-    st.synced = true;
-    snprintf(st.ssid, sizeof(st.ssid), "%.32s", ssid ? ssid : "");
-    snprintf(st.ip, sizeof(st.ip), "192.168.1.99");
-    snprintf(st.server_url, sizeof(st.server_url), "https://retro-cartridge-vault.vercel.app");
-    lib_on_net_status(&st);
+    snprintf(s_pending_ssid, sizeof(s_pending_ssid), "%.32s", ssid ? ssid : "");
+    if (!host_defer_wifi_join) {
+        host_complete_wifi_join(true, NULL);
+    }
 }
 
 bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n)
