@@ -53,6 +53,9 @@ games/story/isekai/host/save.bin
 games/shooter/novawing/host/nw-sim
 games/shooter/novawing/host/out/
 games/shooter/novawing/host/save.bin
+games/sim/botanica/host/bt-sim
+games/sim/botanica/host/out/
+games/sim/botanica/host/save.bin
 games/library/host/lib-sim
 games/library/host/out/
 

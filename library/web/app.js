@@ -202,7 +202,26 @@ const ICONS_SVG = [
     "BBcBBBKYYKBBcBBB",
     "bbbbBBBBBBBBbbbb",
   ], "b"),
-  // 11: Fallback Star
+  // 11: Botanica 3D (Lush Sunlit Potted Plant in Terracotta Planter + Water Drop)
+  pxIconSvg([
+    "cccccccccccYYccc",
+    "ccKKKcccccYYYYcc",
+    "cKGGGKccKKcYYccc",
+    "cKGgGGKKGGKccccc",
+    "ccKGGgKGGgKccKcc",
+    "cccKggKGgKccKcKc",
+    "ccKKKggKKccKWcKc",
+    ".KGGgKggKKccKKcc",
+    ".KGGgKgKGGKccccc",
+    "..KKKgKgGGKccccc",
+    "..KOOOOOOOOOK...",
+    "..KOOOoOOOOOK...",
+    "...KOOoOOOOK....",
+    "...KOOoOOOOK....",
+    "....KOOOOOK.....",
+    "...KKKKKKKKK....",
+  ], "c"),
+  // 12: Fallback Star
   `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
     <rect x="6" y="2" width="4" height="12" fill="#ffd63e"/>
     <rect x="2" y="6" width="12" height="4" fill="#ffd63e"/>

@@ -10,6 +10,7 @@
 #   factory  1.5 MB  (0x3D0000)  Permanent Retro Cartridge Game Library OS (never overwritten)
 #   ota_0    1.5 MB  (0x550000)  Installable Game Cartridge Slot A
 #   ota_1    1.5 MB  (0x6D0000)  Installable Game Cartridge Slot B (atomic rollback-safe swap)
+#   flora     64 KB  (0xF50000)  Botanica 3D living plant save log (with NVS OTA fallback)
 #   nova      64 KB  (0xF60000)  Nova Wing 3D save log (with NVS OTA fallback on older boards)
 #   isekai    64 KB  (0xF70000)  Isekai Hero save log (with NVS OTA fallback on older boards)
 #   heist     64 KB  (0xF80000)  Night Heist save log (with NVS OTA fallback on older boards)
@@ -29,6 +30,7 @@ pet,      data, 0x41,    0x3C0000, 0x010000,
 factory,  app,  factory, 0x3D0000, 0x180000,
 ota_0,    app,  ota_0,   0x550000, 0x180000,
 ota_1,    app,  ota_1,   0x6D0000, 0x180000,
+flora,    data, 0x4C,    0xF50000, 0x010000,
 nova,     data, 0x4B,    0xF60000, 0x010000,
 isekai,   data, 0x4A,    0xF70000, 0x010000,
 heist,    data, 0x49,    0xF80000, 0x010000,

@@ -97,7 +97,8 @@ static void seed_offline_slot_entry(void)
     else if (!strcmp(g->id, "nightheist")){ g->shell = 5; g->icon = 8; }
     else if (!strcmp(g->id, "isekai"))    { g->shell = 1; g->icon = 9; }
     else if (!strcmp(g->id, "novawing"))  { g->shell = 2; g->icon = 10; }
-    else                                  { g->shell = 7; g->icon = 11; }
+    else if (!strcmp(g->id, "botanica"))  { g->shell = 3; g->icon = 11; }
+    else                                  { g->shell = 7; g->icon = 12; }
     snprintf(g->notes[0], sizeof(g->notes[0]), "OFFLINE CARTRIDGE");
     snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD TOUCH: WIFI");
     g->note_n = 2;

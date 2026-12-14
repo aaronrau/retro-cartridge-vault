@@ -31,7 +31,8 @@ case "$TARGET" in
     nightheist) GAME="games/stealth/nightheist" ;;
     isekai)     GAME="games/story/isekai" ;;
     novawing)   GAME="games/shooter/novawing" ;;
-    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing]"; exit 1 ;;
+    botanica)   GAME="games/sim/botanica" ;;
+    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica]"; exit 1 ;;
 esac
 
 PORT="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${MAC}-if00"

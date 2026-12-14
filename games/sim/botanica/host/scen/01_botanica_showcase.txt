@@ -1,0 +1,77 @@
+# BOTANICA 3D — Full Visual Showcase & Verification Scenario (Native 464x464 RGB565)
+
+# 1. Title screen showcasing sunlit Monstera in Florentine Terracotta
+set species 0
+set pot 0
+set studio 0
+set growth 62
+set water 82
+set yaw 22
+set pitch 21
+tick 0.25
+shot 01_title_monstera
+
+# 2. Enter live garden & tap the plant directly to trigger arcing 3D water stream & wet soil!
+set action 5
+set growth 85
+set water 76
+set yaw 28
+set pitch 22
+tap 232 240
+tick 0.32
+shot 02_monstera_watering
+
+# 3. Full Bloom Sakura Bonsai in high-gloss Celadon ceramic pot under Golden Hour sunset!
+set species 1
+set pot 1
+set studio 1
+set growth 100
+set water 88
+set yaw 34
+set pitch 20
+set action 3
+tick 0.35
+shot 03_sakura_golden_hour
+
+# 4. Full Bloom Golden Sunflower in architectural fluted Obsidian + Brass pot (Zen Conservatory)
+set species 2
+set pot 2
+set studio 2
+set growth 100
+set water 90
+set yaw 12
+set pitch 18
+tick 0.25
+shot 04_sunflower_obsidian
+
+# 5. Full Bloom Moon Orchid in Scandinavian Porcelain pot on walnut stand (Evening Grow Lamp)
+set species 3
+set pot 3
+set studio 3
+set growth 100
+set water 86
+set yaw 18
+set pitch 21
+set action 2
+tick 0.25
+shot 05_orchid_growlamp
+
+# 6. Gyroscope Tilt Overhead Inspection looking down into pot rim, moist granular soil & rosette!
+set species 0
+set pot 1
+set studio 0
+set growth 95
+set water 95
+set yaw 42
+set pitch 52
+tilt 0.35 0.55 0.0
+tick 0.45
+shot 06_gyro_overhead
+
+# 7. Botanical Studio Frosted-Glass Menu Overlay
+tilt 0.0 0.0 0.0
+set yaw 25
+set pitch 22
+set action 4
+tick 0.20
+shot 07_studio_menu

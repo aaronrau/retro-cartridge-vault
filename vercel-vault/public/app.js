@@ -199,6 +199,26 @@ const ICONS_SVG = [
     "BBcBBBKYYKBBcBBB",
     "bbbbBBBBBBBBbbbb",
   ], "b"),
+  // 11: Botanica 3D (Lush Sunlit Potted Plant in Terracotta Planter + Water Drop)
+  pxIconSvg([
+    "cccccccccccYYccc",
+    "ccKKKcccccYYYYcc",
+    "cKGGGKccKKcYYccc",
+    "cKGgGGKKGGKccccc",
+    "ccKGGgKGGgKccKcc",
+    "cccKggKGgKccKcKc",
+    "ccKKKggKKccKWcKc",
+    ".KGGgKggKKccKKcc",
+    ".KGGgKgKGGKccccc",
+    "..KKKgKgGGKccccc",
+    "..KOOOOOOOOOK...",
+    "..KOOOoOOOOOK...",
+    "...KOOoOOOOK....",
+    "...KOOoOOOOK....",
+    "....KOOOOOK.....",
+    "...KKKKKKKKK....",
+  ], "c"),
+  // 12: Fallback Star
   `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
     <rect x="6" y="2" width="4" height="12" fill="#ffd63e"/>
     <rect x="2" y="6" width="12" height="4" fill="#ffd63e"/>
@@ -868,6 +888,14 @@ const HERO_SCREENS = [
     img: "/previews/novawing.png",
     dl: "/api/games/novawing.bin",
     dlLabel: "DOWNLOAD NOVA WING .BIN",
+  },
+  {
+    id: "botanica",
+    title: "BOTANICA 3D v1.0.0",
+    sub: "Native 464x464 16-Bit True-Color 3D Living Potted Plant Studio: Tap to Water, 6-Axis Gyro Tilt-Orbit Camera, 4 Realistic 3D Species (Monstera, Sakura, Sunflower, Orchid) & 4 Designer Planters!",
+    img: "/previews/botanica.png",
+    dl: "/api/games/botanica.bin",
+    dlLabel: "DOWNLOAD BOTANICA 3D .BIN",
   },
 ];
 

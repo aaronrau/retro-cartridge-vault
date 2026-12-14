@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.2.9",
+  "library_version": "1.2.10",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -696,8 +696,59 @@
           ]
         }
       ]
+    },
+    {
+      "id": "botanica",
+      "name": "Botanica 3D",
+      "tagline": "Native 464x464 16-bit high-color 3D living potted plant studio: tap to water, care & grow 4 realistic 3D species in designer planters with 6-axis gyro tilt-orbit camera!",
+      "genre": "3D BOTANY SIM",
+      "players": "1P 3D 464P",
+      "project_dir": "games/sim/botanica",
+      "version": "1.0.1",
+      "shell": 3,
+      "icon": 11,
+      "shell_hex": "#2ea85a",
+      "shell_dark": "#165c32",
+      "accent_hex": "#72e8a4",
+      "is_new_update": true,
+      "size": 494288,
+      "sha256": "80b9ba122ed6f9cb6ba84af0ffe988b579ec24cc6e2bab4ac69ae97901272bf1",
+      "updated_at": "2026-12-13",
+      "device_notes": [
+        "2X LARGER SHARP UI TEX",
+        "NATIVE 464X464 RGB565",
+        "6-AXIS GYRO 3D ORBIT",
+        "4 3D SPECIES + 4 POTS",
+        "TAP TO WATER & GROW"
+      ],
+      "whats_new": [
+        "Upgraded all Botanica 3D title, HUD, toast, and Botanical Studio menu text to 2x-3x larger smooth anti-aliased typography for effortless readability on the 1.75-inch 464x464 AMOLED.",
+        "Initial release! Pushing the Waveshare ESP32-S3-Touch-AMOLED-1.75C to true 1:1 native 464x464 16-bit RGB565 high-color (zero pixel upscaling!) on a custom dual-core PBR-inspired 3D software engine with 2x2 sub-bit dithering, Blinn-Phong specular lighting, subsurface leaf translucency, and analytical per-pixel leaf veins!",
+        "Real 6-axis QMI8658 gyroscope + accelerometer 3D camera fusion: tilt to orbit around your potted plant, look down into moist granular soil & river pebbles, twist your wrist for 360-degree turntable inspection, and watch flexible leaves & petals sway with live spring inertia!",
+        "Tap directly on the pot to pour arcing 3D water droplets with splash ripples and real-time soil moisture darkening, plus Sunlight studio themes (Morning Sunroom, Golden Hour, Zen Conservatory, Grow Lamp), Organic Nutrients, Morning Mist & Pruning!"
+      ],
+      "history": [
+        {
+          "version": "1.0.1",
+          "date": "2026-12-13",
+          "title": "Update v1.0.1",
+          "changes": [
+            "Upgraded all Botanica 3D title, HUD, toast, and Botanical Studio menu text to 2x-3x larger smooth anti-aliased typography for effortless readability on the 1.75-inch 464x464 AMOLED."
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-13",
+          "title": "Initial Release \u2014 Native 464x464 16-Bit 3D Living Botanical Studio",
+          "changes": [
+            "True 1:1 native 464x464 RGB565 dual-core 3D engine with 3-point studio Blinn-Phong lighting, leaf subsurface scattering, procedural analytical veins, moisture-reactive soil, beveled 3D pedestal tabletop with real-time AO + cast shadow, and translucent frosted-glass HUD",
+            "6-axis QMI8658 gyroscope & accelerometer 3D tilt-orbit camera + spring-damped stem sway physics + touch-drag 360-degree inspection",
+            "Tap-to-water arcing 3D droplets, 4 botanical care actions (Water, Sun/Light, Nutrients, Mist/Prune), 4 persistent 3D species (Monstera, Sakura Bonsai, Golden Sunflower, Moon Orchid), and 4 designer 3D planters"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 1005792,
-  "library_sha256": "fad7b03fc188a2e96aec8069ace63f09d0813b57267a9ec48a897ae3526ce1af"
+  "library_size": 1006320,
+  "library_sha256": "19cde7bf7b9bf5975950792291d95199d02f3db7ac522e5d48aa97d2a8654470"
 }
