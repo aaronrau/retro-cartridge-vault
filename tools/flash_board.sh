@@ -28,7 +28,10 @@ case "$TARGET" in
     gigawatt)  GAME="games/platformer/gigawatt" ;;
     cryptrush) GAME="games/dungeon/cryptrush" ;;
     warpdrift) GAME="games/space/warpdrift" ;;
-    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift]"; exit 1 ;;
+    nightheist) GAME="games/stealth/nightheist" ;;
+    isekai)     GAME="games/story/isekai" ;;
+    novawing)   GAME="games/shooter/novawing" ;;
+    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing]"; exit 1 ;;
 esac
 
 PORT="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${MAC}-if00"

@@ -1,0 +1,53 @@
+# Night Heist Scenario 2: Security puzzles across Houses, Lofts, Manor, Penthouse, Museum & Vault!
+# Level 2: Mapleside House — flip Laser Breaker #1!
+level 1
+wait 0.2
+snap l2_house
+warp 5.5 7.5
+action
+wait 0.4
+expect switch1 == 1
+
+# Level 3: Collector's Loft — Modern slate loft + CCTV + Jade Pedestal!
+level 2
+wait 0.3
+warp 2.5 2.5
+snap l3_loft
+
+# Level 4: Mayor's Manor — Grand Marble Estate!
+level 3
+wait 0.3
+warp 6.5 9.5
+snap l4_manor
+
+# Level 5: Clockwork Suite — Blueprint Minimap!
+level 4
+wait 0.3
+warp 7.5 8.5
+snap l5_suite
+map
+wait 0.1
+snap blueprint
+map
+
+# Level 6: Starlight Museum — Sanctum Pedestal!
+level 5
+wait 0.3
+warp 12.5 2.5
+snap l6_museum
+
+# Level 7: Obsidian Citadel Vault — Finale Diamond Chamber + EMP Jammer!
+level 6
+addcash 2000
+shop
+tap 77 80
+wait 0.1
+expect emp == 1
+level 6
+wait 0.3
+warp 7.5 2.8
+action
+wait 0.1
+snap l7_vault_emp
+
+sheet 02_security_puzzles.png 4

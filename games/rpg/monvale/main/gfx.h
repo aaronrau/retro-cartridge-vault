@@ -59,9 +59,9 @@ enum {
     P_COUNT
 };
 
-_Static_assert(P_COUNT <= P_BANK_STRIDE, "Base palette exceeds 80-color HD-2D bank stride!");
+_Static_assert(P_COUNT == 82, "Base palette count must match mv_art_palette[0..81]!");
 
-/* Full 256-entry RGB565 LUT: Base (0..79) + Shadow Bank (80..159) + Warm Bloom Bank (160..239) */
+/* Full 256-entry RGB565 LUT: Base (0..81) + 174 Studio Anime Pixel-Art Colors (82..255) */
 extern uint16_t gfx_palette[256];
 
 static inline int gfx_maxi(int a, int b) { return a > b ? a : b; }
@@ -91,11 +91,15 @@ void fill_circle(const band_t *B, int cx, int cy, int r, uint8_t c);
 void fill_oval(const band_t *B, int cx, int cy, int rx, int ry, uint8_t c);
 void ring_circle(const band_t *B, int cx, int cy, int r, uint8_t c);
 void draw_box(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t edge);
+void draw_pill(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t edge, uint8_t hi);
+void draw_manga_card(const band_t *B, int x, int y, int w, int h, uint8_t accent);
 void draw_bar(const band_t *B, int x, int y, int w, int h, float frac, uint8_t c, uint8_t bg);
 void blit_img(const band_t *B, const uint8_t *img, int w, int h, int x, int y, int scale, bool flip, uint8_t tint);
 void blit_img_half(const band_t *B, const uint8_t *img, int w, int h, int x, int y, bool flip, uint8_t tint);
 void blit8(const band_t *B, int x, int y, const uint8_t *rows, int w, int h, uint8_t c);
 void draw_text(const band_t *B, const char *t, int x, int y, uint8_t c, int scale);
+void draw_text_outline(const band_t *B, const char *t, int x, int y, uint8_t c, uint8_t out_c, int scale);
+void draw_label_outline(const band_t *B, const char *t, int y, uint8_t c, uint8_t out_c, int scale);
 int  text_width(const char *t, int scale);
 void draw_label(const band_t *B, const char *t, int y, uint8_t c, int scale);
 void ring_draw(const band_t *B, const uint8_t *seg_col);

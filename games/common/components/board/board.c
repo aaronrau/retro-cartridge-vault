@@ -14,6 +14,7 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "esp_sleep.h"
 
 static const char *TAG = "board";
@@ -47,12 +48,16 @@ static esp_err_t pmu_write(uint8_t reg, uint8_t val)
     return i2c_master_transmit(s_pmu, buf, 2, 100);
 }
 
-static esp_err_t pmu_init(void)
+static esp_err_t pmu_init_speed(uint32_t hz)
 {
+    if (s_pmu) {
+        i2c_master_bus_rm_device(s_pmu);
+        s_pmu = NULL;
+    }
     i2c_device_config_t dev = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = AXP2101_ADDR,
-        .scl_speed_hz = 400000,
+        .scl_speed_hz = hz,
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(s_i2c, &dev, &s_pmu), TAG, "add PMU");
 
@@ -61,8 +66,8 @@ static esp_err_t pmu_init(void)
     pmu_read(AXP2101_REG_DC_ONOFF, &dc);
     pmu_read(AXP2101_REG_LDO_ONOFF, &ldo);
     pmu_read(AXP2101_REG_ALDO1_V, &v);
-    ESP_LOGI(TAG, "AXP2101 id=0x%02X DCDC=0x%02X LDO=0x%02X ALDO1=%d mV",
-             id, dc, ldo, 500 + (v & 0x1F) * 100);
+    ESP_LOGI(TAG, "AXP2101 id=0x%02X DCDC=0x%02X LDO=0x%02X ALDO1=%d mV (@ %lu Hz)",
+             id, dc, ldo, 500 + (v & 0x1F) * 100, (unsigned long)hz);
 
     /* ALDO1 = 3.3 V powers the mic ADC and the DAC's analog side. DCDC1 must stay on. */
     ESP_RETURN_ON_ERROR(pmu_write(AXP2101_REG_ALDO1_V, (v & 0xE0) | ((3300 - 500) / 100)), TAG, "ALDO1 V");
@@ -79,7 +84,62 @@ static esp_err_t pmu_init(void)
         uint8_t want = (uint8_t)((key & ~0x0Fu) | 0x0Cu);
         if (key != want) pmu_write(0x27, want);
     }
+    /* Enable AXP2101 VBAT + VBUS ADC (reg 0x30 bits 0,2) and battery detection (reg 0x68 bit 0)
+     * so live battery percentage & voltage are immediately readable without blocking. */
+    uint8_t adc = 0, det = 0;
+    if (pmu_read(0x30, &adc) == ESP_OK && (adc & 0x05u) != 0x05u) {
+        pmu_write(0x30, (uint8_t)(adc | 0x05u));
+    }
+    if (pmu_read(0x68, &det) == ESP_OK && !(det & 0x01u)) {
+        pmu_write(0x68, (uint8_t)(det | 0x01u));
+    }
     return ESP_OK;
+}
+
+static void i2c_bus_recover(void)
+{
+    /* Release RTC pad isolation from deep sleep and bit-bang 9 SCL recovery clocks + STOP
+     * so any slave left holding SDA low after a reset/sleep releases the shared I2C bus. */
+    rtc_gpio_deinit(PIN_I2C_SCL);
+    rtc_gpio_deinit(PIN_I2C_SDA);
+    gpio_config_t io = {
+        .pin_bit_mask = (1ULL << PIN_I2C_SCL) | (1ULL << PIN_I2C_SDA),
+        .mode = GPIO_MODE_INPUT_OUTPUT_OD,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+    };
+    gpio_config(&io);
+    gpio_set_level(PIN_I2C_SCL, 1);
+    gpio_set_level(PIN_I2C_SDA, 1);
+    esp_rom_delay_us(50);
+    int scl0 = gpio_get_level(PIN_I2C_SCL), sda0 = gpio_get_level(PIN_I2C_SDA);
+    for (int i = 0; i < 16; i++) {
+        gpio_set_level(PIN_I2C_SCL, 0);
+        esp_rom_delay_us(15);
+        gpio_set_level(PIN_I2C_SCL, 1);
+        esp_rom_delay_us(15);
+    }
+    /* Generate clean STOP condition: SDA low -> SCL high -> SDA high */
+    gpio_set_level(PIN_I2C_SDA, 0);
+    esp_rom_delay_us(15);
+    gpio_set_level(PIN_I2C_SCL, 1);
+    esp_rom_delay_us(15);
+    gpio_set_level(PIN_I2C_SDA, 1);
+    esp_rom_delay_us(50);
+    int scl1 = gpio_get_level(PIN_I2C_SCL), sda1 = gpio_get_level(PIN_I2C_SDA);
+    ESP_LOGI(TAG, "I2C bus recover: before SCL=%d SDA=%d -> after SCL=%d SDA=%d", scl0, sda0, scl1, sda1);
+}
+
+static esp_err_t pmu_init(void)
+{
+    if (pmu_init_speed(100000) == ESP_OK) return ESP_OK;
+    ESP_LOGW(TAG, "PMU 100 kHz failed; retrying recovery @ 25 kHz then 10 kHz to restore ALDO1...");
+    if (pmu_init_speed(25000) == ESP_OK || pmu_init_speed(10000) == ESP_OK) {
+        vTaskDelay(pdMS_TO_TICKS(30)); /* let ALDO1 rail stabilize */
+        pmu_init_speed(100000);
+        return ESP_OK;
+    }
+    return ESP_FAIL;
 }
 
 bool board_on_cable(void)
@@ -88,10 +148,50 @@ bool board_on_cable(void)
     return s_pmu && pmu_read(0x00, &st) == ESP_OK && (st & 0x20);
 }
 
+bool board_battery_read(board_battery_t *out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    out->percent = -1;
+    if (!s_pmu) return false;
+
+    uint8_t st1 = 0, st2 = 0, pct = 0xFF, bh = 0, bl = 0;
+    if (pmu_read(0x00, &st1) != ESP_OK || pmu_read(0x01, &st2) != ESP_OK) {
+        return false;
+    }
+    pmu_read(0xA4, &pct);
+    pmu_read(0x34, &bh);
+    pmu_read(0x35, &bl);
+
+    out->valid = true;
+    out->usb = (st1 & 0x20u) != 0;
+    out->present = (st1 & 0x08u) != 0;
+    out->charging = out->present && (((st2 >> 5) & 0x03u) == 1u);
+    out->mv = out->present ? (((int)(bh & 0x3Fu) << 8) | bl) : 0;
+
+    if (out->present) {
+        int p = (pct <= 100u) ? (int)pct : -1;
+        /* Fallback to LiPo voltage estimate if fuel gauge has not initialized yet */
+        if (p < 0 || (p == 0 && out->mv >= 3400)) {
+            if (out->mv > 0) {
+                p = (out->mv - 3300) * 100 / (4150 - 3300);
+                if (p < 0) p = 0;
+                if (p > 100) p = 100;
+            } else {
+                p = 0;
+            }
+        }
+        out->percent = p;
+    }
+    return true;
+}
+
 /* ---------------------------------------------------------------- init */
 
 esp_err_t board_init(void)
 {
+    i2c_bus_recover();
+
     i2c_master_bus_config_t bus = {
         .clk_source = I2C_CLK_SRC_DEFAULT,
         .i2c_port = I2C_NUM_0,
@@ -102,6 +202,12 @@ esp_err_t board_init(void)
     };
     ESP_RETURN_ON_ERROR(i2c_new_master_bus(&bus, &s_i2c), TAG, "i2c bus");
 
+    /* Wake AXP2101 & restore ALDO1 FIRST before probing other I2C peripherals! */
+    esp_err_t pmu_err = pmu_init();
+    if (pmu_err != ESP_OK) {
+        ESP_LOGE(TAG, "PMU unreachable on I2C (continuing so display/USB stay responsive!)");
+    }
+
     char found[128] = "";
     for (uint8_t a = 0x08; a < 0x78; a++) {
         if (i2c_master_probe(s_i2c, a, 20) == ESP_OK) {
@@ -110,8 +216,6 @@ esp_err_t board_init(void)
         }
     }
     ESP_LOGI(TAG, "I2C devices:%s", found[0] ? found : " none");
-
-    ESP_RETURN_ON_ERROR(pmu_init(), TAG, "pmu");
 
     /* Release RTC pad mux if waking from USB deep-sleep EXT0 wakeup on PIN_PWR_BTN */
     rtc_gpio_deinit(PIN_PWR_BTN);
@@ -331,14 +435,10 @@ void board_power_off(void)
     if (s_panel) esp_lcd_panel_disp_on_off(s_panel, false);
     if (s_lcd_io) esp_lcd_panel_io_tx_param(s_lcd_io, (0x02 << 24) | (0x10 << 8), NULL, 0);
 
-    /* 2. Mute speaker amplifier & disable analog audio LDO rail */
+    /* 2. Mute speaker amplifier (NEVER turn off ALDO1 before deep sleep — it shares the I2C bus rail!) */
     if (s_spk) esp_codec_dev_set_out_vol(s_spk, 0);
     gpio_set_level(PIN_PA_EN, 0);
     if (s_pmu) {
-        uint8_t ldo = 0;
-        if (pmu_read(AXP2101_REG_LDO_ONOFF, &ldo) == ESP_OK) {
-            pmu_write(AXP2101_REG_LDO_ONOFF, (uint8_t)(ldo & ~0x01u));
-        }
         /* Guarantee quick 128 ms PWR press turns the watch right back on */
         uint8_t key = 0;
         if (pmu_read(0x27, &key) == ESP_OK) {

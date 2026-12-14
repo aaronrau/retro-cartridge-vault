@@ -56,8 +56,8 @@ static void shot_dump(void)
     usb_serial_jtag_write_bytes("\n", 1, portMAX_DELAY);
     b64_lines("SHOT", buf, LW * LH);
     b64_lines("PAL", (const uint8_t *)gfx_palette, 256 * 2);
-    printf("SHOT END %d %d\n", LW, LH);
-    fflush(stdout);
+    static const char END_LINE[] = "SHOT END 155 155\n";
+    usb_serial_jtag_write_bytes(END_LINE, sizeof(END_LINE) - 1, portMAX_DELAY);
     esp_log_level_set("*", ESP_LOG_INFO);
     esp_log_level_set("NimBLE", ESP_LOG_WARN);
     free(buf);

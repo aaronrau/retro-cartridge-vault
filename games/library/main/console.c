@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "board.h"
 #include "cartlib.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
@@ -80,6 +81,10 @@ static void run(char *line)
         ESP_LOGI(TAG, "%s", st);
     } else if (!strcmp(line, "ver")) {
         ESP_LOGI(TAG, "library v%s", cartlib_running_version());
+    } else if (!strcmp(line, "power")) {
+        board_power_log();
+    } else if (!strcmp(line, "scan")) {
+        net_esp_request_scan();
     } else if (!strcmp(line, "sync")) {
         lib_post_simple(EV_NET_SYNC, 0, 0);
     } else if (!strcmp(line, "play")) {

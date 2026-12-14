@@ -57,6 +57,9 @@ typedef struct {
     float            banner_t;
 
     uint8_t          sound; /* 0=OFF, 1=LOW, 2=ON */
+
+    plat_battery_t   bat;
+    float            bat_poll_t;
 } lib_state_t;
 
 extern lib_state_t L;

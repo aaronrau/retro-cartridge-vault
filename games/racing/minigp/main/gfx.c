@@ -5,52 +5,7 @@
 #include <string.h>
 #include "pixfont.h"
 
-#define RGB(r, g, b) (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
-
-const uint16_t gfx_palette[P_COUNT] = {
-    [P_BG] = RGB(0, 0, 0),
-    /* roads & surfaces */
-    [P_ROAD] = RGB(62, 66, 78),       [P_ROAD_DK] = RGB(48, 52, 62),
-    [P_LINE_W] = RGB(236, 240, 248),  [P_LINE_Y] = RGB(255, 212, 48),
-    [P_CURB_R] = RGB(232, 48, 48),    [P_CURB_W] = RGB(242, 242, 248),
-    [P_DIRT] = RGB(178, 120, 62),     [P_DIRT_DK] = RGB(144, 92, 44),
-    [P_SAND] = RGB(232, 194, 118),    [P_SAND_DK] = RGB(204, 162, 86),
-    [P_MUD] = RGB(96, 62, 34),        [P_MUD_DK] = RGB(70, 44, 22),
-    [P_GRASS] = RGB(52, 146, 58),     [P_GRASS_DK] = RGB(36, 112, 44),  [P_GRASS_HI] = RGB(98, 188, 78),
-    [P_SNOW] = RGB(214, 232, 246),    [P_SNOW_DK] = RGB(174, 198, 222),
-    [P_ICE] = RGB(104, 198, 246),     [P_ICE_HI] = RGB(176, 236, 255),
-    [P_NEON_RD] = RGB(30, 32, 52),    [P_NEON_DK] = RGB(22, 22, 38),
-    [P_NEON_C] = RGB(36, 242, 255),   [P_NEON_M] = RGB(255, 58, 214),
-    [P_WATER] = RGB(22, 68, 162),     [P_WATER_HI] = RGB(84, 152, 242), [P_WATER_DK] = RGB(14, 42, 108),
-    [P_ROCK] = RGB(132, 92, 74),      [P_ROCK_HI] = RGB(174, 128, 104), [P_ROCK_DK] = RGB(84, 54, 44),
-    [P_PINE] = RGB(30, 116, 58),      [P_PINE_DK] = RGB(18, 76, 38),    [P_PINE_HI] = RGB(76, 164, 92),
-    [P_WOOD] = RGB(138, 92, 52),      [P_WOOD_DK] = RGB(96, 62, 32),
-    [P_BOOST] = RGB(255, 164, 18),    [P_BOOST_HI] = RGB(255, 246, 112),
-    [P_OIL] = RGB(24, 24, 34),        [P_OIL_HI] = RGB(102, 76, 148),
-    [P_SHADOW] = RGB(16, 18, 26),
-    /* karts: main, shade */
-    [P_KART + 0] = RGB(242, 46, 46),   RGB(154, 20, 26),    /* KC_RED: Zipster */
-    [P_KART + 2] = RGB(38, 214, 238),  RGB(18, 120, 152),   /* KC_CYAN: Apex GT */
-    [P_KART + 4] = RGB(250, 136, 28),  RGB(172, 76, 14),    /* KC_ORANGE: Dune Bug */
-    [P_KART + 6] = RGB(178, 74, 244),  RGB(102, 36, 154),   /* KC_PURPLE: Drift X */
-    [P_KART + 8] = RGB(252, 214, 40),  RGB(176, 132, 14),   /* KC_YELLOW: Tanker */
-    [P_KART + 10] = RGB(68, 224, 92),  RGB(32, 132, 48),    /* KC_GREEN: 6th racer */
-    [P_TIRE] = RGB(18, 18, 24),       [P_HELMET] = RGB(248, 248, 255),
-    [P_VISOR] = RGB(34, 58, 108),     [P_WHEEL_HI] = RGB(116, 120, 134),
-    /* items & FX */
-    [P_FIRE] = RGB(255, 128, 16),     [P_FIRE_HI] = RGB(255, 244, 128),
-    [P_SMOKE] = RGB(136, 140, 152),   [P_SMOKE_HI] = RGB(210, 214, 224),
-    [P_SPARK_B] = RGB(64, 188, 255),  [P_SPARK_G] = RGB(255, 218, 44),  [P_SPARK_W] = RGB(255, 255, 255),
-    [P_ITEM_BG] = RGB(248, 198, 32),  [P_ITEM_HI] = RGB(255, 244, 154), [P_ZAP] = RGB(128, 240, 255),
-    /* UI & HUD */
-    [P_WHITE] = RGB(255, 255, 255),   [P_GREY] = RGB(154, 160, 176),    [P_DGREY] = RGB(76, 82, 98),
-    [P_DARK] = RGB(22, 26, 42),
-    [P_PANEL] = RGB(18, 24, 48),      [P_PANEL_HI] = RGB(44, 58, 114),  [P_PANEL_EDGE] = RGB(112, 136, 216),
-    [P_GOLD] = RGB(255, 212, 44),     [P_GOLD_DK] = RGB(148, 96, 12),
-    [P_SILVER] = RGB(212, 222, 236),  [P_BRONZE] = RGB(218, 132, 68),
-    [P_GREEN] = RGB(74, 242, 116),    [P_RED] = RGB(255, 74, 68),
-    [P_CYAN] = RGB(68, 236, 246),     [P_CYAN_DK] = RGB(24, 118, 138),  [P_MAGENTA] = RGB(246, 86, 224),
-};
+/* 256-color RGB565 palette mg_art_palette[256] lives in mg_art_data.c (base P_BG..P_MAGENTA + 174 art colors). */
 
 uint8_t gfx_xa[LH], gfx_xb[LH];
 static uint8_t s_ring_xa[LH], s_ring_xb[LH];
@@ -157,6 +112,25 @@ void draw_box(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t
     }
 }
 
+void draw_pill(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t hi, uint8_t edge)
+{
+    if (w < 4 || h < 4 || y >= B->y1 || y + h + 1 <= B->y0) return;
+    /* Crisp bottom drop shadow */
+    hspan(B, y + h, x + 2, x + w - 1, P_SHADOW);
+    /* Top & bottom chamfered borders */
+    hspan(B, y, x + 1, x + w - 1, edge);
+    hspan(B, y + h - 1, x + 1, x + w - 1, edge);
+    /* Interior rows with cel-shaded top highlight bevel */
+    int ya = gfx_maxi(B->y0, y + 1);
+    int yb = gfx_mini(B->y1, y + h - 1);
+    for (int yy = ya; yy < yb; yy++) {
+        uint8_t c = (yy == y + 1 && hi) ? hi : fill;
+        hspan(B, yy, x + 1, x + w - 1, c);
+        pset(B, x, yy, edge);
+        pset(B, x + w - 1, yy, edge);
+    }
+}
+
 void blit8(const band_t *B, int x, int y, const uint8_t *rows, int w, int h, uint8_t c)
 {
     if (y >= B->y1 || y + h <= B->y0) return;
@@ -186,6 +160,17 @@ void draw_text(const band_t *B, const char *t, int x, int y, uint8_t c, int scal
     }
 }
 
+void draw_text_outline(const band_t *B, const char *t, int x, int y, uint8_t c, uint8_t out, int scale)
+{
+    if (y - 1 >= B->y1 || y + PIXFONT_H * scale + 2 <= B->y0) return;
+    draw_text(B, t, x - 1, y,     out, scale);
+    draw_text(B, t, x + 1, y,     out, scale);
+    draw_text(B, t, x,     y - 1, out, scale);
+    draw_text(B, t, x,     y + 1, out, scale);
+    draw_text(B, t, x + 1, y + 1, out, scale);
+    draw_text(B, t, x,     y,     c,   scale);
+}
+
 int text_width(const char *t, int scale)
 {
     int n = (int)strlen(t);
@@ -198,6 +183,13 @@ void draw_label(const band_t *B, const char *t, int y, uint8_t c, int scale)
     int x = LC - text_width(t, scale) / 2;
     draw_text(B, t, x + 1, y + 1, P_BG, scale);
     draw_text(B, t, x, y, c, scale);
+}
+
+void draw_label_outline(const band_t *B, const char *t, int y, uint8_t c, uint8_t out, int scale)
+{
+    if (y - 1 >= B->y1 || y + PIXFONT_H * scale + 2 <= B->y0) return;
+    int x = LC - text_width(t, scale) / 2;
+    draw_text_outline(B, t, x, y, c, out, scale);
 }
 
 void ring_draw(const band_t *B, const uint8_t *seg_col)

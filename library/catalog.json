@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.2.4",
+  "library_version": "1.2.9",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -10,30 +10,38 @@
       "genre": "RPG 1-2P BLE",
       "players": "1-2P BLE",
       "project_dir": "games/rpg/monvale",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "shell": 0,
       "icon": 0,
       "shell_hex": "#e83e44",
       "shell_dark": "#921a24",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 714944,
-      "sha256": "513ab1ff6cf860ca5678aa0a44c34bc81218ec14e2ebeabec75dd4752220db84",
-      "updated_at": "2026-12-12",
+      "size": 787968,
+      "sha256": "cc88829f496fcdbbf0eb892e576cd4d314ba468f452fe0d66d79915d49a043b9",
+      "updated_at": "2026-12-13",
       "device_notes": [
+        "16-BIT PIXEL ART ANIME",
         "SUNNY FOREST WILDLIFE",
         "32X32 HD-2D MONSTERS",
         "2D-HD JRPG OVERHAUL",
-        "HOLD PWR = POWER OFF",
-        "64 BIT-PACKED MONS"
+        "HOLD PWR = POWER OFF"
       ],
       "whats_new": [
+        "Complete 256-color 16-bit Japanese pixel-art anime overhaul! All 64 monsters upgraded to 40x40 pixel-art anime sprites with elemental hue palettes, 5 illustrated biome battle & sanctuary arenas, Y-sorted anime woodland trees, turquoise healing fountain, glowing lanterns, anime Hero Tamer, cream manga HP cards & cel-shaded UI.",
         "Sunny Forest Wilderness Adventure Overhaul! Replaced dark twilight shading and heavy edge vignette with a bright, vibrant sunlit emerald forest palette, swaying wildflowers, fluttering colorful butterflies, a lively bouncing following partner creature right behind your Hero on the trail, a cozy flowering forest Camp glade with sparkling Healing Fountain, plus cheerful daytime skies, fluffy drifting clouds, oval grassy battle pads, warm cream HP cards, and sunny nature windows in the 64-Creature Dex!",
         "Upgraded all 64 Monster Vale creatures to native handcrafted 32x32 HD-2D pixel-art sprites (4x the pixel detail!) across 16 sculpted fantasy archetypes (Fox, Axolotl, Dino, Raptor, Runic Golem, Phantom, Dragon, Serpent, Stag, Wolf, Rhino, Owl, Slime, Scarab Crab, Mystic Moth & Paladin Knight) with multi-tone shading, detailed trait accessories, living idle breathing & mythic star auras!",
-        "2D-HD JRPG Adventure overhaul! Real-time 3-bank atmospheric lighting (volumetric diagonal sunbeams, flickering Sanctuary lanterns, tilt-shift depth-of-field vignette & floating particles), handcrafted 16x16 JRPG pixel-art Hero, P2 & named NPC characters with stride animation, 2.5D layered tiles & cinematic parallax Battle Stages!",
-        "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!"
+        "2D-HD JRPG Adventure overhaul! Real-time 3-bank atmospheric lighting (volumetric diagonal sunbeams, flickering Sanctuary lanterns, tilt-shift depth-of-field vignette & floating particles), handcrafted 16x16 JRPG pixel-art Hero, P2 & named NPC characters with stride animation, 2.5D layered tiles & cinematic parallax Battle Stages!"
       ],
       "history": [
+        {
+          "version": "2.4.0",
+          "date": "2026-12-13",
+          "title": "Update v2.4.0",
+          "changes": [
+            "Complete 256-color 16-bit Japanese pixel-art anime overhaul! All 64 monsters upgraded to 40x40 pixel-art anime sprites with elemental hue palettes, 5 illustrated biome battle & sanctuary arenas, Y-sorted anime woodland trees, turquoise healing fountain, glowing lanterns, anime Hero Tamer, cream manga HP cards & cel-shaded UI."
+          ]
+        },
         {
           "version": "2.3.0",
           "date": "2026-12-12",
@@ -102,30 +110,38 @@
       "genre": "RACER 1-2P BLE",
       "players": "1-2P BLE",
       "project_dir": "games/racing/minigp",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "shell": 1,
       "icon": 1,
       "shell_hex": "#f2bf26",
       "shell_dark": "#a6750c",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 711648,
-      "sha256": "a8a96bd13f25732b550b2d1c5f46c6c05119903b287bf12803a33eb4cbf81b87",
-      "updated_at": "2026-12-12",
+      "size": 747088,
+      "sha256": "c0658088300b3df9b11d6988752843d7c0d943ac1133faaa768976041a3a851d",
+      "updated_at": "2026-12-13",
       "device_notes": [
+        "PIXEL ART ARCADE KARTS",
         "HOLD PWR = POWER OFF",
         "HOLD PWR = LIBRARY",
         "GYRO STEER DEFAULT",
-        "5 KARTS 4 TERRAINS",
-        "TURBO ROCKETS & ZAP"
+        "5 KARTS 4 TERRAINS"
       ],
       "whats_new": [
+        "256-color 16-bit Japanese pixel-art anime arcade kart overhaul: sunlit Grand Prix title, spotlight turntable pit-lane garage, 5 hero 3/4 showcase karts with chibi drivers, supersampled 360-degree rotated top-down racing karts with boost flames & drift sparks, pixel-art scenery, glowing mystery cubes & homing rockets.",
         "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
         "Hold PWR (1.5s) anywhere in Mini GP to save and return straight to the Retro Cartridge Library",
-        "Unified Retro Cartridge Library support with Settings -> LIBRARY button and BOOT+PWR shortcut",
-        "Gyroscope wheel steering enabled by default with drift boost sparks and 5 power-up items"
+        "Unified Retro Cartridge Library support with Settings -> LIBRARY button and BOOT+PWR shortcut"
       ],
       "history": [
+        {
+          "version": "1.2.0",
+          "date": "2026-12-13",
+          "title": "Update v1.2.0",
+          "changes": [
+            "256-color 16-bit Japanese pixel-art anime arcade kart overhaul: sunlit Grand Prix title, spotlight turntable pit-lane garage, 5 hero 3/4 showcase karts with chibi drivers, supersampled 360-degree rotated top-down racing karts with boost flames & drift sparks, pixel-art scenery, glowing mystery cubes & homing rockets."
+          ]
+        },
         {
           "version": "1.1.2",
           "date": "2026-12-12",
@@ -175,9 +191,9 @@
       "shell_dark": "#1a4498",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 756800,
-      "sha256": "a38065805afe44edd06a2a11459bfffe6caae01b673699a3911693a134741c5f",
-      "updated_at": "2026-12-12",
+      "size": 757280,
+      "sha256": "f8420163c04f699942b75c203cdfa1648e82de8183621e87e4e005086cc67af9",
+      "updated_at": "2026-12-13",
       "device_notes": [
         "ISO 3D CITY + OUTFITS",
         "HOLD PWR = POWER OFF",
@@ -241,9 +257,9 @@
       "shell_dark": "#1a6e3c",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 776048,
-      "sha256": "c71b789352a07c0b78a4f06895b304b2029947906c672a436d05d71c7b5d25c5",
-      "updated_at": "2026-12-12",
+      "size": 776544,
+      "sha256": "42f5881f01c7be12d304d66129bc3be1bcbf4978b42173b9014c4d57eb63e9b7",
+      "updated_at": "2026-12-13",
       "device_notes": [
         "2.5D HD-2D JRPG",
         "HOLD PWR = POWER OFF",
@@ -306,9 +322,9 @@
       "shell_dark": "#a64810",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 762032,
-      "sha256": "4f110feeaed6ea9c2602c6e4817de62e81b0274957d4bf997a4c42a6d8188aa4",
-      "updated_at": "2026-12-12",
+      "size": 762576,
+      "sha256": "6de5b62e545f72476b9c346eed2deec3ea9208209720b4a6e44f59b3ec48bcfe",
+      "updated_at": "2026-12-13",
       "device_notes": [
         "HOLD PWR = POWER OFF",
         "20+ FUNNY ANTICS",
@@ -365,9 +381,9 @@
       "shell_dark": "#582296",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 703552,
-      "sha256": "4517e25c3777f50fb96800ce4c9d065301a5d9a23119534629fbc74b65eec74c",
-      "updated_at": "2026-12-12",
+      "size": 704032,
+      "sha256": "c7192f333d6b93af969bfea7efa0f426def0d711d29b56f255c51597485b055c",
+      "updated_at": "2026-12-13",
       "device_notes": [
         "HOLD PWR = POWER OFF",
         "4 HEROES+TAXI+BOTS",
@@ -433,9 +449,9 @@
       "shell_dark": "#126c5e",
       "accent_hex": "#ffd438",
       "is_new_update": true,
-      "size": 766624,
-      "sha256": "b0c5599c7ed541c94784f0403034653eeddf24c8a327b9d70799f64ca55106b4",
-      "updated_at": "2026-12-12",
+      "size": 767104,
+      "sha256": "f914b5d4af9748d53074b20fb3d2e3f7030cd5da5f980fc1ab219d4330b65f11",
+      "updated_at": "2026-12-13",
       "device_notes": [
         "GYRO MOVE+TAP ATK+MAP",
         "FIXED AMOLED COLORS",
@@ -500,9 +516,9 @@
       "shell_dark": "#147696",
       "accent_hex": "#ffd42a",
       "is_new_update": true,
-      "size": 757104,
-      "sha256": "a670207a9195fb8d1bd221f85dcab2b5155083cd6abc1035d15f392afd0c4ed6",
-      "updated_at": "2026-12-12",
+      "size": 757648,
+      "sha256": "8e8b323aec3dc1eb1b37da8bd6d6c3d20688037358259a5baadddb6957e18218",
+      "updated_at": "2026-12-13",
       "device_notes": [
         "RETRO PIXEL STARSHIPS",
         "4 ASYMMETRIC SHIPS",
@@ -536,8 +552,152 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nightheist",
+      "name": "Night Heist",
+      "tagline": "Isometric 3D retro stealth burglary puzzle: break into 7 escalating homes, mansions, museums & vaults, search furniture, cut lasers & escape!",
+      "genre": "STEALTH 1-2P",
+      "players": "1-2P BLE",
+      "project_dir": "games/stealth/nightheist",
+      "version": "1.0.0",
+      "shell": 5,
+      "icon": 8,
+      "shell_hex": "#9b52f2",
+      "shell_dark": "#4e2286",
+      "accent_hex": "#ffd63e",
+      "is_new_update": true,
+      "size": 745696,
+      "sha256": "b64d6d0ee58f8bae1d81d2d9a1bfbd323ca7f35b9d339772a0d1d1e5002732b3",
+      "updated_at": "2026-12-13",
+      "device_notes": [
+        "ISO 3D STEALTH PUZZLE",
+        "7 ESCALATING HEISTS",
+        "SEARCH SAFES + KEYS",
+        "LASERS, CCTV + EMP",
+        "HIDEOUT GEAR + CO-OP"
+      ],
+      "whats_new": [
+        "Initial release! Isometric 3D retro stealth-burglary puzzle with 7 handcrafted escalating buildings: Oak St. Cottage, Mapleside House, Collector Loft, Mayor's Manor, Clockwork Suite, Starlight Museum & Obsidian Vault!",
+        "Search 3D dressers, desks, bookcases, safes & velvet pedestals for keys and bonus valuables, flip security breaker switches to disable lasers & sweeping CCTV cameras, hide in shadow alcoves, and escape with the Mission Target!",
+        "Earn 1-3 Stars (Target, Ghost Zero-Alert, Clean Sweep) to unlock bigger high-security targets and upgrade Soft Boots, Pro Lockpicks, EMP Jammer & Stealth Cloak in your Hideout, plus 2P BLE Co-Op Heist & Architectural Blueprint Map!"
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-12",
+          "title": "Initial Release \u2014 Isometric 3D Stealth Burglary Puzzle",
+          "changes": [
+            "7 escalating isometric buildings (10x10 suburban bungalow up to 16x16 high-security Obsidian Citadel Vault) with 4 distinct architectural 3D wall themes and automatic foreground cutaway",
+            "Interactive furniture searching, Brass Key & Blue Keycard locks, breaker-switch security puzzles, pulsing lasers, sweeping CCTV cones, pressure-plate floor alarms & patrolling guards",
+            "Hideout Gear Shop progression (Soft Boots, Pro Lockpicks, EMP Jammer, Stealth Cloak), Blueprint Minimap, persistent flash/NVS career save & 2P BLE Co-Op partner burglary"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "isekai",
+      "name": "Hero Story",
+      "tagline": "16-bit pixel-art anime comedy adventure: 12 hand-illustrated episodes of split-second dodges, golden skillet parries, Crimson Dragon bosses & slapstick fail gags!",
+      "genre": "ANIME STORY",
+      "players": "1-2P BLE",
+      "project_dir": "games/story/isekai",
+      "version": "1.1.0",
+      "shell": 1,
+      "icon": 9,
+      "shell_hex": "#ffb822",
+      "shell_dark": "#a86a08",
+      "accent_hex": "#fa56a4",
+      "is_new_update": true,
+      "size": 911456,
+      "sha256": "41b02caefe20cafa567e0315fc3735138b3854b7de9ca0ce3258d585ad6bdddc",
+      "updated_at": "2026-12-13",
+      "device_notes": [
+        "16-BIT PIXEL ART ANIME",
+        "12 ANIME COMEDY EPS",
+        "FLASH REFLEX QTE!",
+        "12 SLAPSTICK GAGS",
+        "GOLDEN SKILLET PARRY"
+      ],
+      "whats_new": [
+        "Complete 256-color 16-bit Japanese pixel-art anime overhaul! Renamed to Hero Story with 11 illustrated anime backgrounds, 28 expressive anime character, villain and slapstick fail gag sprites, roaring dragon fire breath, drifting sakura petals, cream manga speech bubbles, and new Hero & Dragon cartridge icon.",
+        "Initial release! Interactive anime comedy adventure across 12 hand-animated episodes: dodge the Turbo Ramen Truck, drag Useless Goddess Lumi through the portal, survive the Flying Cabbage Stampede, out-sip the Combat Maid Ninja, limbo the Disco Lasers & parry the Mecha-Dragon's Hyper-Sneeze!",
+        "Classic flashing reflex timing with snappy swipe or 1-tap directional cues, circular countdown tension rim, radial manga speedlines, expressive Hero Kenji & Goddess Lumi reactions, and 2-hit climax boss combos!",
+        "Miss a beat to unlock all 12 custom animated Slapstick Fail Gags in the Fail Gag Reel (Cone of Destiny, Polka-Dot Boxers, Jello Jazz Hands, Lava Spa Day, Electric Golden Afro & more!), earn Rank S to unlock Turbo 2X Mode, or team up in 2P BLE Duo Co-Op!"
+      ],
+      "history": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-13",
+          "title": "Update v1.1.0",
+          "changes": [
+            "Complete 256-color 16-bit Japanese pixel-art anime overhaul! Renamed to Hero Story with 11 illustrated anime backgrounds, 28 expressive anime character, villain and slapstick fail gag sprites, roaring dragon fire breath, drifting sakura petals, cream manga speech bubbles, and new Hero & Dragon cartridge icon."
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-12",
+          "title": "Initial Release \u2014 Interactive Anime Isekai Comedy",
+          "changes": [
+            "12 animated anime comedy episodes spanning 4 story chapters with custom backgrounds, manga speedlines, comic SFX pops & expressive cel-shaded Hero Kenji + Goddess Lumi sprites",
+            "12 unique animated slapstick fail cutscenes collectible in the persistent Fail Gag Reel Gallery, plus Episode Select, S/A/B/C Rank grading & unlockable Turbo 2X Reflex Mode",
+            "Watch-native swipe/zone-tap/BOOT controls, upbeat anime chiptune soundtrack, dedicated isekai save partition with NVS fallback, and 2P BLE Duo Co-Op save/sync bonuses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "novawing",
+      "name": "Nova Wing",
+      "tagline": "Custom high-def 232x232 software 3D rail-shooter: 16-bit Z-buffer, Gouraud + specular lighting, 4 planetary sectors, articulated 3D bosses, barrel rolls & lock-on torpedoes!",
+      "genre": "3D HD SHOOTER",
+      "players": "1P 3D HD",
+      "project_dir": "games/shooter/novawing",
+      "version": "1.1.0",
+      "shell": 2,
+      "icon": 10,
+      "shell_hex": "#3a86f2",
+      "shell_dark": "#1a4498",
+      "accent_hex": "#40e0ec",
+      "is_new_update": true,
+      "size": 513280,
+      "sha256": "08f6406f054a2b3bc79dde91457288eda5f603a701e5a1a639cdfcb756c31572",
+      "updated_at": "2026-12-13",
+      "device_notes": [
+        "64X64 COLORMAP+DUALCPU",
+        "CUSTOM 232X232 3D HD",
+        "16-BIT Z-BUF+PERSP UV",
+        "4 SECTORS + 4 BOSSES",
+        "2X TAP: BARREL ROLL!"
+      ],
+      "whats_new": [
+        "Major v1.1.0 3D HD Engine Overhaul! Implemented classic 90s shooter COLORMAP[34][256] depth-diminishing lighting with 32 full-bright emissive colors, 14 procedural 64x64 full-color sci-fi & nature textures (weathered aerospace titanium, cobalt/gold ace wings, sapphire canopy, dreadnought warship armor, volcanic basalt lava veins, orbital cyber monoliths & cratered asteroids), 64x64 perspective floor flats, 256x96 painted cylindrical SKY panoramas, 16-pixel perspective-correct UV sub-span interpolation, riveted STBAR cockpit HUD, and Dual-Core ESP32-S3 parallel band rendering!",
+        "Initial release! Built on a brand-new custom 232x232 (2x upscaled to 464x464!) fixed-point 3D software engine with an L1-cache 16-bit perspective-exact inverse-Z strip buffer, Sutherland-Hodgman near-plane clipping, Gouraud shading with Blinn-Phong specular highlights, 2x2 ordered Bayer dithering & perspective-scanned 3D oceans, molten lava canyons and orbital trenches!",
+        "Pilot the 69-triangle swept-delta NOVA-X Interceptor across 4 planetary sectors (Valkyrie Ocean, Titan Belt, Solaris Caldera & Hyperion Trench), fly through Golden Boost Rings, upgrade to Hyper Twin & Triple Plasma lasers, and dismantle 4 towering articulated multi-part 3D Bosses!",
+        "Watch-native controls: QMI8658 Gyro flight + instant touch-drag steering, dual 3D depth-projected targeting reticles, double-tap 360-degree Barrel Roll laser deflection, hold-to-charge homing lock-on torpedoes, Turbo Boost, Nova Bombs, retro synth soundtrack & SAM wingman radio comms!"
+      ],
+      "history": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-13",
+          "title": "Update v1.1.0",
+          "changes": [
+            "Major 3D HD graphics overhaul! Added 12 procedural 32x32 UV surface textures (aerospace hull seams, gold wing stripes, reflective sapphire canopy, cratered asteroids, stratified alpine cliffs, truss mega-arches & dreadnought warship armor), billowy volumetric clouds, panoramic horizon skylines, tapered plasma lances, multi-puff spark explosions, sculpted 97-tri NOVA-X & Dreadnought Bosses, plus Dual-Core ESP32-S3 parallel 3D rendering!"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-13",
+          "title": "Initial Release \u2014 High-Def 232x232 Software 3D Rail-Shooter",
+          "changes": [
+            "Custom 232x232 (464x464 2x AMOLED) fixed-point 3D engine: 16-bit inverse-Z strip buffer, 16x16 dynamic material-ramp palette, Gouraud + specular + Bayer dithering, zero per-frame malloc & chord-clipped SIMD QSPI streaming",
+            "12 parametric CAD 3D meshes including the 69-triangle NOVA-X starfighter, Crimson Viper drones, Aero Frigates, faceted asteroids, coastal mountains, canyon arches, golden boost rings & articulated multi-part bosses",
+            "4 distinct planetary sectors (Valkyrie Ocean, Titan Belt, Solaris Caldera, Hyperion Trench) with 4 multi-part bosses, dual 3D reticles, Barrel Roll laser deflect, Lock-On Charge Torpedoes, Turbo Boost & Nova Bombs"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 998544,
-  "library_sha256": "d7bf63066704b4c339c6c153b3d23a7a2451055d0e24dcca433d2304e09a2924"
+  "library_size": 1005792,
+  "library_sha256": "fad7b03fc188a2e96aec8069ace63f09d0813b57267a9ec48a897ae3526ce1af"
 }

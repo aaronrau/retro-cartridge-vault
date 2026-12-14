@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "audio.h"
+#include "board.h"
 #include "cartlib.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -43,5 +44,31 @@ bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n)
 
 bool plat_has_save(const char *game_id) { return cartlib_has_save(game_id); }
 void plat_wipe_save(const char *game_id) { cartlib_wipe_save(game_id); }
-void plat_power_off(void) { cartlib_power_off(); }
+void plat_power_off(void)
+{
+    net_esp_prepare_sleep();
+    cartlib_power_off();
+}
 const char *plat_os_version(void) { return cartlib_running_version(); }
+
+bool plat_battery_read(plat_battery_t *out)
+{
+    if (!out) return false;
+    board_battery_t b;
+    if (!board_battery_read(&b)) {
+        out->valid = false;
+        out->present = false;
+        out->usb = false;
+        out->charging = false;
+        out->percent = -1;
+        out->mv = 0;
+        return false;
+    }
+    out->valid = b.valid;
+    out->present = b.present;
+    out->usb = b.usb;
+    out->charging = b.charging;
+    out->percent = b.percent;
+    out->mv = b.mv;
+    return true;
+}

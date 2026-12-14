@@ -388,7 +388,10 @@ static const save_map_t SAVE_MAP[] = {
     {"chomp",     "pet",  0x31544550u}, /* PET1 */
     {"gigawatt",  "giga",  0x31474947u}, /* GIG1 */
     {"cryptrush", "crypt", 0x31505243u}, /* CRP1 */
-    {"warpdrift", "warp",  0x31505257u}, /* WRP1 */
+    {"warpdrift",  "warp",  0x31505257u}, /* WRP1 */
+    {"nightheist", "heist",  0x31545348u}, /* HST1 */
+    {"isekai",     "isekai", 0x314B5349u}, /* ISK1 */
+    {"novawing",   "nova",   0x31564F4Eu}, /* NOV1 */
 };
 
 static const save_map_t *find_save_map(const char *game_id)
@@ -417,7 +420,9 @@ bool cartlib_has_save(const char *game_id)
         return false;
     }
     /* NVS fallback for games installed via Wi-Fi OTA onto boards with older partition tables */
-    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") || !strcmp(game_id, "warpdrift")) &&
+    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") ||
+         !strcmp(game_id, "warpdrift") || !strcmp(game_id, "nightheist") ||
+         !strcmp(game_id, "isekai") || !strcmp(game_id, "novawing")) &&
         ensure_nvs() == ESP_OK) {
         nvs_handle_t h;
         if (nvs_open(m->part_name, NVS_READONLY, &h) == ESP_OK) {
@@ -441,7 +446,9 @@ esp_err_t cartlib_wipe_save(const char *game_id)
                  p->label, game_id, (unsigned long)(p->size / 1024));
         return esp_partition_erase_range(p, 0, p->size);
     }
-    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") || !strcmp(game_id, "warpdrift")) &&
+    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") ||
+         !strcmp(game_id, "warpdrift") || !strcmp(game_id, "nightheist") ||
+         !strcmp(game_id, "isekai") || !strcmp(game_id, "novawing")) &&
         ensure_nvs() == ESP_OK) {
         nvs_handle_t h;
         if (nvs_open(m->part_name, NVS_READWRITE, &h) == ESP_OK) {

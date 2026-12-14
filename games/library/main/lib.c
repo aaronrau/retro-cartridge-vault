@@ -93,8 +93,11 @@ static void seed_offline_slot_entry(void)
     else if (!strcmp(g->id, "chomp"))    { g->shell = 4; g->icon = 4; }
     else if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
     else if (!strcmp(g->id, "cryptrush")){ g->shell = 6; g->icon = 6; }
-    else if (!strcmp(g->id, "warpdrift")){ g->shell = 7; g->icon = 7; }
-    else                                 { g->shell = 7; g->icon = 8; }
+    else if (!strcmp(g->id, "warpdrift")) { g->shell = 7; g->icon = 7; }
+    else if (!strcmp(g->id, "nightheist")){ g->shell = 5; g->icon = 8; }
+    else if (!strcmp(g->id, "isekai"))    { g->shell = 1; g->icon = 9; }
+    else if (!strcmp(g->id, "novawing"))  { g->shell = 2; g->icon = 10; }
+    else                                  { g->shell = 7; g->icon = 11; }
     snprintf(g->notes[0], sizeof(g->notes[0]), "OFFLINE CARTRIDGE");
     snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD TOUCH: WIFI");
     g->note_n = 2;
@@ -436,6 +439,8 @@ void lib_init(void)
     L.mode = MODE_SHELF;
     L.sound = 2;
     plat_set_volume_mode(L.sound);
+    plat_battery_read(&L.bat);
+    L.bat_poll_t = 0.25f; /* quick re-read once AXP2101 ADC settles on cold boot */
 }
 
 void lib_post(const lib_ev_t *e)
@@ -789,6 +794,11 @@ void lib_tick(float t, float dt)
     L.t = t;
     L.mode_t += dt;
     if (L.banner_t > 0) L.banner_t = fmaxf(0, L.banner_t - dt);
+    L.bat_poll_t -= dt;
+    if (L.bat_poll_t <= 0.0f) {
+        plat_battery_read(&L.bat);
+        L.bat_poll_t = 4.0f;
+    }
     if (!L.dragging_shelf) {
         float target = (float)L.cur;
         float diff = target - L.scroll;
@@ -826,8 +836,17 @@ void lib_status(char *buf, int n)
     static const char *const WN[] = {"OFF", "CONN", "ONLINE", "AP", "ERR"};
     const char *cur_id = (L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].id : "none";
     const char *cur_ver = (L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].ver : "0";
+    char bstr[28] = "-";
+    if (L.bat.valid) {
+        if (L.bat.present && L.bat.percent >= 0) {
+            snprintf(bstr, sizeof(bstr), "%d%%(%dmV%s)", L.bat.percent, L.bat.mv,
+                     L.bat.charging ? ",CHG" : (L.bat.usb ? ",USB" : ""));
+        } else if (L.bat.usb) {
+            snprintf(bstr, sizeof(bstr), "USB");
+        }
+    }
     snprintf(buf, (size_t)n,
-             "mode=%s wifi=%s ip=%s srv=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu",
+             "mode=%s wifi=%s ip=%s srv=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu bat=%s",
              L.mode < 9 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
@@ -839,5 +858,6 @@ void lib_status(char *buf, int n)
              L.slot.valid ? L.slot.ver : "0",
              (int)L.net.inst_st,
              (unsigned long)L.net.inst_done,
-             (unsigned long)L.net.inst_total);
+             (unsigned long)L.net.inst_total,
+             bstr);
 }

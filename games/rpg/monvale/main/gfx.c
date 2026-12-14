@@ -1,5 +1,6 @@
 // Monster Vale 3-bank HD-2D JRPG lighting palette and 8-bit band drawing primitives (see gfx.h).
 #include "gfx.h"
+#include "mv_art_data.h"
 
 #include <math.h>
 #include <string.h>
@@ -114,24 +115,10 @@ static uint8_t clamp_u8(int v) { return v < 0 ? 0 : (v > 255 ? 255 : (uint8_t)v)
 
 static void build_hd2d_palettes(void)
 {
-    memset(gfx_palette, 0, sizeof(gfx_palette));
-    for (int i = 0; i < P_COUNT; i++) {
-        int r = BASE_RGB[i].r, g = BASE_RGB[i].g, b = BASE_RGB[i].b;
-        /* Bank 0: Base rich fantasy colors */
-        gfx_palette[i] = RGB565(r, g, b);
-
-        /* Bank 1: Gentle sunlit forest canopy shade (light & fresh, never dark/muddy!) */
-        int sr = clamp_u8((r * 76) / 100 + 8);
-        int sg = clamp_u8((g * 82) / 100 + 12);
-        int sb = clamp_u8((b * 84) / 100 + 12);
-        gfx_palette[i + P_SHADE_OFF] = (i == P_BG) ? 0 : RGB565(sr, sg, sb);
-
-        /* Bank 2: Bright Sun-Dappled Meadow Gold & Sparkling Daylight Highlights */
-        int wr = clamp_u8((r * 78 + 255 * 22) / 100 + 16);
-        int wg = clamp_u8((g * 80 + 244 * 20) / 100 + 14);
-        int wb = clamp_u8((b * 82 + 168 * 18) / 100 + 6);
-        gfx_palette[i + P_WARM_OFF] = (i == P_BG) ? 0 : RGB565(wr, wg, wb);
-    }
+    /* Load full unified 256-color pixel-art anime RGB565 palette (0..81 base UI + 82..255 anime art) */
+    memcpy(gfx_palette, mv_art_palette, sizeof(gfx_palette));
+    (void)BASE_RGB;
+    (void)clamp_u8;
 }
 
 void gfx_init(void)
@@ -242,6 +229,30 @@ void draw_box(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t
     }
 }
 
+/* Rounded cel-shaded anime JRPG button pill with ink outline, drop shadow & top sheen */
+void draw_pill(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t edge, uint8_t hi)
+{
+    if (w < 4 || h < 4 || y >= B->y1 + 2 || y + h + 2 <= B->y0) return;
+    fill_rect(B, x + 2, y + 2, w - 2, h - 1, P_INK);
+    fill_rect(B, x + 1, y,     w - 2, h,     P_INK);
+    fill_rect(B, x,     y + 1, w,     h - 2, P_INK);
+    fill_rect(B, x + 1, y + 1, w - 2, h - 2, edge);
+    fill_rect(B, x + 2, y + 2, w - 4, h - 4, fill);
+    if (h >= 8) fill_rect(B, x + 3, y + 2, w - 6, 1, hi);
+}
+
+/* Crisp warm cream-paper anime RPG battle/status card with dark ink rim & elemental accent */
+void draw_manga_card(const band_t *B, int x, int y, int w, int h, uint8_t accent)
+{
+    if (w < 6 || h < 6 || y >= B->y1 + 2 || y + h + 2 <= B->y0) return;
+    fill_rect(B, x + 2, y + 2, w - 2, h - 1, P_INK);
+    fill_rect(B, x + 1, y,     w - 2, h,     P_INK);
+    fill_rect(B, x,     y + 1, w,     h - 2, P_INK);
+    fill_rect(B, x + 1, y + 1, w - 2, h - 2, accent);
+    fill_rect(B, x + 2, y + 2, w - 4, h - 4, P_CREAM);
+    fill_rect(B, x + 3, y + 2, w - 6, 1,     P_WHITE);
+}
+
 void draw_bar(const band_t *B, int x, int y, int w, int h, float frac, uint8_t c, uint8_t bg)
 {
     if (y >= B->y1 || y + h <= B->y0) return;
@@ -323,12 +334,27 @@ int text_width(const char *t, int scale)
     return n ? (n * PIXFONT_ADV - 1) * scale : 0;
 }
 
+void draw_text_outline(const band_t *B, const char *t, int x, int y, uint8_t c, uint8_t out_c, int scale)
+{
+    if (y - 1 >= B->y1 || y + PIXFONT_H * scale + 1 <= B->y0) return;
+    draw_text(B, t, x - 1, y,     out_c, scale);
+    draw_text(B, t, x + 1, y,     out_c, scale);
+    draw_text(B, t, x,     y - 1, out_c, scale);
+    draw_text(B, t, x,     y + 1, out_c, scale);
+    draw_text(B, t, x,     y,     c,     scale);
+}
+
+void draw_label_outline(const band_t *B, const char *t, int y, uint8_t c, uint8_t out_c, int scale)
+{
+    int x = LC - text_width(t, scale) / 2;
+    draw_text_outline(B, t, x, y, c, out_c, scale);
+}
+
 void draw_label(const band_t *B, const char *t, int y, uint8_t c, int scale)
 {
     if (y >= B->y1 + 1 || y + PIXFONT_H * scale + 1 <= B->y0) return;
     int x = LC - text_width(t, scale) / 2;
-    draw_text(B, t, x + 1, y + 1, P_BG, scale);
-    draw_text(B, t, x, y, c, scale);
+    draw_text_outline(B, t, x, y, c, P_INK, scale);
 }
 
 void ring_draw(const band_t *B, const uint8_t *seg_col)

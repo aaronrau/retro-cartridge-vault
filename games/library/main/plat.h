@@ -42,3 +42,14 @@ void plat_wipe_save(const char *game_id);
 void plat_power_off(void);
 /* Running Library OS version string (from esp_app_desc_t) */
 const char *plat_os_version(void);
+
+typedef struct {
+    bool valid;     /* true if battery telemetry is available */
+    bool present;   /* battery physically present */
+    bool usb;       /* USB VBUS power present */
+    bool charging;  /* actively charging */
+    int  percent;   /* 0..100 when present, -1 otherwise */
+    int  mv;        /* battery voltage in mV */
+} plat_battery_t;
+
+bool plat_battery_read(plat_battery_t *out);

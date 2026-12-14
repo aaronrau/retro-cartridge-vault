@@ -61,7 +61,7 @@ static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 9) {
+    switch (icon % 12) {
     case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
         static const char *const MV_ICON[16] = {
             "..KK.....KK.....",
@@ -186,6 +186,72 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
         blit_icon16(B, ox, oy, WD_ICON);
         break;
     }
+    case 8: { /* NIGHT HEIST: Masked Midnight Burglar + Sparkling Crown Diamond */
+        static const char *const NH_ICON[16] = {
+            "bbbbbbbbbbbbbbbb",
+            "bbKKKKKKbbbbWbbb",
+            "bKDDDDDDKbbWcWbb",
+            "bKDDDDDDKbcWWWcb",
+            "bKCCCCCCKbcWcWcb",
+            "bKWKKKKWKbbcccbb",
+            "bKCCCCCCKbbbcbbb",
+            "bbKCCCCKbbbbbbbb",
+            "bKKKKKKKKbbYYbbb",
+            "KDSWWWWSDKbYYbbb",
+            "KDDDDDDDDKbyybbb",
+            "KDSWWWWSDKbbbbbb",
+            "KDDDDDDDDKbbbbbb",
+            "bKKKKKKKKbbbbbbb",
+            "bbbbbbbbbbbbbbbb",
+            "bbbbbbbbbbbbbbbb",
+        };
+        blit_icon16(B, ox, oy, NH_ICON);
+        break;
+    }
+    case 9: { /* HERO STORY: Pixel-Art Anime Hero + Crimson Dragon */
+        static const char *const HS_ICON[16] = {
+            "ccccccccYccYcccc",
+            "cccccccKRYKYKccc",
+            "ccccccKRRRRRRKcc",
+            "cccccKRRRYWRRRKc",
+            "cccccKRRRRRRRRRK",
+            "cKbKccKKOORRRrRK",
+            "KbbbKccKWWKRRrRK",
+            "KCCCbKccKKKRRrrK",
+            "KCCKCKcYccKRYYRK",
+            "KCCCCKYYccKRYyRK",
+            "cKKKKKYWccKRRRRK",
+            "KRKBBKYKcccKRRKc",
+            "KRKBBKKccccKRRKc",
+            "cKKbbKccccccKKcc",
+            "GGKKKKGGGGGGGGGG",
+            "gGGGGgGGGGGGGGGg",
+        };
+        blit_icon16(B, ox, oy, HS_ICON);
+        break;
+    }
+    case 10: { /* NOVA WING: High-Def 3D Swept-Delta Starfighter over Valkyrie Ocean */
+        static const char *const NW_ICON[16] = {
+            "bbbbbbbKKbbbbYYb",
+            "bbbbbbKWWKbbYYYb",
+            "bbGbbbKWWKbbbYYb",
+            "bbGbbKWWWWKbbGbb",
+            "bbGbbKWccWKbbGbb",
+            "bbbbbKWccWKbbbbb",
+            "bbbbKKWSSWKKbbbb",
+            "bbbKBBWWWWBBKbbb",
+            "bbKBBBWWWWBBBKbb",
+            "bKWWBBWWWWBBWWKb",
+            "KWWWBBWSSWBBWWWK",
+            "KSSKKBWKKWBKKSSK",
+            "KKKKKKYOOYKKKKKK",
+            "BBBBbKKOYKKbBBBB",
+            "BBcBBBKYYKBBcBBB",
+            "bbbbBBBBBBBBbbbb",
+        };
+        blit_icon16(B, ox, oy, NW_ICON);
+        break;
+    }
     default: /* GENERIC RETRO GAME STAR */
         fill_rect(B, ox + 6, oy + 2, 4, 12, P_GOLD);
         fill_rect(B, ox + 2, oy + 6, 12, 4, P_GOLD);
@@ -270,7 +336,7 @@ static void draw_shelf(const band_t *B)
     else snprintf(hdr, sizeof(hdr), "WIFI");
     int hw = text_width(hdr, 1);
     int pw = hw + 14;
-    if (pw > 64) pw = 64;
+    if (pw > 76) pw = 76;
     int px = LC - pw / 2;
     draw_box(B, px, 11, pw, 13, P_PANEL, (L.net.wifi == WIFI_CONNECTED) ? P_PANEL_EDGE : P_GOLD);
     fill_rect(B, px + 4, 15, 4, 5, wcol);
@@ -335,11 +401,75 @@ static void draw_shelf(const band_t *B)
         }
     }
 
-    /* Small Library OS version label at bottom of circular dial */
+    /* Compact bottom footer: smaller 3x5 OS version + live pixel battery indicator */
     {
+        const int fy = 135; /* battery icon y=135..141 (h=7), 3x5 text y=136..140 (h=5) */
         char osv[20];
-        snprintf(osv, sizeof(osv), "OS V%.10s", plat_os_version());
-        draw_label(B, osv, 135, P_GREY, 1);
+        snprintf(osv, sizeof(osv), "V%.10s", plat_os_version());
+        int vw = tiny_text_width(osv);
+
+        bool show_bat = L.bat.valid && (L.bat.present || L.bat.usb);
+        char btxt[16] = "";
+        int bw_icon = show_bat ? 13 : 0;
+        int bw_txt = 0;
+        if (show_bat) {
+            if (L.bat.present && L.bat.percent >= 0) {
+                int pct = L.bat.percent > 100 ? 100 : L.bat.percent;
+                snprintf(btxt, sizeof(btxt), "%d%%", pct);
+            } else {
+                snprintf(btxt, sizeof(btxt), "USB");
+            }
+            bw_txt = tiny_text_width(btxt);
+        }
+
+        int total_w = vw + (show_bat ? (6 + bw_icon + 2 + bw_txt) : 0);
+        int x0 = LC - total_w / 2;
+
+        /* Smaller crisp 3x5 OS version on left */
+        draw_tiny_text(B, osv, x0, fy + 1, P_GREY);
+
+        if (show_bat) {
+            /* Subtle vertical dot divider */
+            fill_rect(B, x0 + vw + 2, fy + 2, 1, 3, P_DGREY);
+
+            int bx = x0 + vw + 6;
+            bool low = L.bat.present && L.bat.percent >= 0 && L.bat.percent <= 20 && !L.bat.charging;
+            uint8_t edge = L.bat.charging ? P_GOLD
+                         : low ? (D.blink ? P_RED : P_GREY)
+                         : (!L.bat.present && L.bat.usb) ? P_CYAN : P_GREY;
+
+            /* 11x7 battery shell + 2x3 positive terminal nub on right */
+            draw_box(B, bx, fy, 11, 7, P_INK, edge);
+            fill_rect(B, bx + 11, fy + 2, 2, 3, edge);
+
+            if (L.bat.present && L.bat.percent >= 0) {
+                int cols = (L.bat.percent * 7 + 50) / 100;
+                if (L.bat.percent > 0 && cols == 0) cols = 1;
+                if (cols > 7) cols = 7;
+                uint8_t fill_c = L.bat.charging ? P_GREEN
+                               : (L.bat.percent > 50) ? P_GREEN
+                               : (L.bat.percent > 20) ? P_GOLD : P_RED;
+                if (cols > 0) fill_rect(B, bx + 2, fy + 2, cols, 3, fill_c);
+
+                /* Crisp 3x5 golden lightning bolt overlaid when actively charging */
+                if (L.bat.charging) {
+                    uint8_t bolt_c = D.blink ? P_WHITE : P_GOLD;
+                    fill_rect(B, bx + 5, fy + 1, 1, 1, bolt_c);
+                    fill_rect(B, bx + 4, fy + 2, 2, 1, bolt_c);
+                    fill_rect(B, bx + 4, fy + 3, 3, 1, bolt_c);
+                    fill_rect(B, bx + 5, fy + 4, 2, 1, bolt_c);
+                    fill_rect(B, bx + 5, fy + 5, 1, 1, bolt_c);
+                }
+            } else if (L.bat.usb) {
+                /* USB power with no battery: cyan plug bar */
+                fill_rect(B, bx + 2, fy + 2, 7, 3, P_CYAN);
+            }
+
+            uint8_t tcol = L.bat.charging ? P_GOLD
+                         : low ? P_RED
+                         : (!L.bat.present && L.bat.usb) ? P_CYAN : P_CREAM;
+            draw_tiny_text(B, btxt, bx + bw_icon + 2, fy + 1, tcol);
+        }
     }
 }
 

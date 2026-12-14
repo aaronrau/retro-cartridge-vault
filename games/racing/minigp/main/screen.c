@@ -198,8 +198,9 @@ static void screen_task(void *arg)
 
 esp_err_t screen_start(void)
 {
+    gfx_init();
     s_free = xSemaphoreCreateCounting(2, 2);
-    for (int i = 0; i < P_COUNT; i++) s_lut[i] = (uint16_t)((gfx_palette[i] >> 8) | (gfx_palette[i] << 8));
+    for (int i = 0; i < 256; i++) s_lut[i] = (uint16_t)((gfx_palette[i] >> 8) | (gfx_palette[i] << 8));
     size_t bytes = LCD_W * TILE_SCR * sizeof(uint16_t);
     for (int i = 0; i < 2; i++) {
         s_buf[i] = heap_caps_aligned_alloc(16, bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
@@ -208,7 +209,6 @@ esp_err_t screen_start(void)
             return ESP_ERR_NO_MEM;
         }
     }
-    gfx_init();
     esp_err_t err = board_display_init(bytes, on_flush_done, NULL);
     if (err != ESP_OK) return err;
     board_display_brightness(0);

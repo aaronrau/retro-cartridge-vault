@@ -13,6 +13,7 @@ extern bool host_installing;
 extern int  host_sync_count;
 extern int  host_poweroff_count;
 extern lib_game_t host_inst_game;
+extern void host_set_battery(int pct, bool charging, bool usb, bool present);
 
 #define MAX_SNAPS 16
 static uint8_t s_snaps[MAX_SNAPS][LW * LH];
@@ -292,30 +293,34 @@ int main(int argc, char **argv)
         if (!strstr(st, "mode=SHELF") || host_sync_count != before_sync + 1) fails++;
 
         /* (c) New game arrives via Upload Studio -> auto-sync glides smoothly to GigaWatt! */
+        host_set_battery(68, true, true, true);
         lib_on_catalog(g8, 6);
-        step_time(2.5);
+        step_time(4.2);
         lib_status(st, sizeof(st));
-        if (!strstr(st, "games=6") || !strstr(st, "cur=5:gigawatt")) fails++;
+        if (!strstr(st, "games=6") || !strstr(st, "cur=5:gigawatt") || !strstr(st, "bat=68%")) fails++;
         snap("12_shelf_gigawatt");
 
         /* (d) All 8 games sync (adds Crypt Rush icon=6 & Warp Drift icon=7) -> glides to Crypt Rush! */
+        host_set_battery(14, false, false, true);
         lib_on_catalog(g8, 8);
-        step_time(2.5);
+        step_time(4.2);
         lib_status(st, sizeof(st));
-        if (!strstr(st, "games=8") || !strstr(st, "cur=6:cryptrush")) fails++;
+        if (!strstr(st, "games=8") || !strstr(st, "cur=6:cryptrush") || !strstr(st, "bat=14%")) fails++;
         snap("13_shelf_cryptrush");
 
         /* (e) Step to Warp Drift (cur=7, icon=7) and wrap to Monster Vale (cur=0, icon=0) */
+        host_set_battery(100, false, true, true);
         lib_post_simple(EV_BOOT_UP, 0, 0);
-        step_time(1.0);
+        step_time(4.2);
         lib_status(st, sizeof(st));
-        if (!strstr(st, "cur=7:warpdrift")) fails++;
+        if (!strstr(st, "cur=7:warpdrift") || !strstr(st, "bat=100%")) fails++;
         snap("14_shelf_warpdrift");
 
+        host_set_battery(-1, false, true, false);
         lib_post_simple(EV_BOOT_UP, 0, 0); /* wraps 7 -> 0 Monster Vale */
-        step_time(1.5);
+        step_time(4.2);
         lib_status(st, sizeof(st));
-        if (!strstr(st, "cur=0:monvale")) fails++;
+        if (!strstr(st, "cur=0:monvale") || !strstr(st, "bat=USB")) fails++;
         snap("15_shelf_monvale_v220");
     }
     /* Touch-hold 1.0s -> opens WIFI setup */

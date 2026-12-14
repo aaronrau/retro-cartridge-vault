@@ -5,7 +5,7 @@ MAIN := ../main
 PIX8 := ../../../common/components/pix8
 CFLAGS ?= -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
           -fsanitize=address,undefined -fno-omit-frame-pointer
-GAME := $(MAIN)/game.c $(MAIN)/track.c $(MAIN)/race.c $(MAIN)/mp.c $(MAIN)/help.c $(MAIN)/draw.c $(MAIN)/gfx.c $(PIX8)/pixfont.c
+GAME := $(MAIN)/game.c $(MAIN)/track.c $(MAIN)/race.c $(MAIN)/mp.c $(MAIN)/help.c $(MAIN)/draw.c $(MAIN)/gfx.c $(MAIN)/mg_art_data.c $(PIX8)/pixfont.c
 
 all: mg-sim
 

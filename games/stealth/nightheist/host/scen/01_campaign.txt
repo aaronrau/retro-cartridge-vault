@@ -1,0 +1,44 @@
+# Night Heist Scenario 1: BFS check of all 7 levels + full Level 1 Cottage Heist progression!
+checklevels
+wait 0.4
+snap title
+tap 77 77
+wait 0.2
+snap select
+tap 100 120
+wait 0.2
+snap brief
+tap 100 120
+wait 0.2
+expect mode == 3
+expect level == 0
+snap cottage_start
+
+# Search Kitchen Desk (8,1) for Brass Key + Silver Cup (5,1)
+warp 7.5 1.5
+action
+wait 0.7
+expect key_y == 1
+warp 5.5 2.0
+action
+wait 0.7
+expect loot == 1
+
+# Unlock Master Bedroom Brass Door (4,3) and crack Safe (3,1) for Gold Watch!
+warp 4.5 3.5
+warp 3.5 3.5
+warp 3.5 2.0
+snap cottage_bedroom
+action
+wait 1.1
+expect target == 1
+snap cottage_stolen
+
+# Escape out front door (1,8) -> Heist Complete + 3 Stars + Level 2 Unlocked!
+warp 1.5 7.9
+wait 0.2
+expect mode == 7
+expect unlocked >= 1
+snap complete
+
+sheet 01_campaign.png 4

@@ -61,5 +61,17 @@ i2c_master_bus_handle_t board_i2c(void);
 void board_power_log(void);
 /** USB power present (AXP2101 VBUS good). */
 bool board_on_cable(void);
+
+typedef struct {
+    bool valid;     /* true if AXP2101 responded on I2C */
+    bool present;   /* battery detected (AXP2101 status1 bit 3) */
+    bool usb;       /* VBUS good (AXP2101 status1 bit 5) */
+    bool charging;  /* battery actively charging (AXP2101 status2 bits 6:5 == 1) */
+    int  percent;   /* 0..100 when present, or -1 if no battery */
+    int  mv;        /* battery voltage in mV (0 if absent) */
+} board_battery_t;
+
+/** Read current AXP2101 battery percent, voltage, USB & charging status (non-blocking). */
+bool board_battery_read(board_battery_t *out);
 /** Cleanly power off the watch (AXP2101 hardware shutdown on battery, deep sleep EXT0 wake on USB). Does not return. */
 void board_power_off(void);

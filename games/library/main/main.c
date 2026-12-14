@@ -21,7 +21,7 @@ void app_main(void)
 
     ESP_ERROR_CHECK(board_init());
     cartlib_init("library");
-    ESP_ERROR_CHECK(board_audio_init());
+    if (board_audio_init() != ESP_OK) ESP_LOGW(TAG, "audio codec unavailable");
     ESP_ERROR_CHECK(audio_init());
     lib_init();
     ESP_ERROR_CHECK(net_esp_start());

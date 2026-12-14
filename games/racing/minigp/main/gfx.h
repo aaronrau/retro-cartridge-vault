@@ -49,7 +49,8 @@ enum {
     P_GREEN, P_RED, P_CYAN, P_CYAN_DK, P_MAGENTA,
     P_COUNT
 };
-extern const uint16_t gfx_palette[P_COUNT];
+extern const uint16_t mg_art_palette[256];
+#define gfx_palette mg_art_palette
 
 /* Kart palette indices (into P_KART pairs) */
 enum { KC_RED, KC_CYAN, KC_ORANGE, KC_PURPLE, KC_YELLOW, KC_GREEN, KC_COUNT };
@@ -70,9 +71,12 @@ void fill_rect(const band_t *B, int x, int y, int w, int h, uint8_t c);
 void fill_circle(const band_t *B, int cx, int cy, int r, uint8_t c);
 void ring_circle(const band_t *B, int cx, int cy, int r, uint8_t c);
 void draw_box(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t edge);
+void draw_pill(const band_t *B, int x, int y, int w, int h, uint8_t fill, uint8_t hi, uint8_t edge);
 void blit8(const band_t *B, int x, int y, const uint8_t *rows, int w, int h, uint8_t c);
 void draw_text(const band_t *B, const char *t, int x, int y, uint8_t c, int scale);
+void draw_text_outline(const band_t *B, const char *t, int x, int y, uint8_t c, uint8_t out, int scale);
 int text_width(const char *t, int scale);
 void draw_label(const band_t *B, const char *t, int y, uint8_t c, int scale);
+void draw_label_outline(const band_t *B, const char *t, int y, uint8_t c, uint8_t out, int scale);
 void ring_draw(const band_t *B, const uint8_t *seg_col);
 int ring_seg(float ang);

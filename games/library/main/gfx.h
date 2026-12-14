@@ -46,5 +46,7 @@ void fill_rect(const band_t *B, int x, int y, int w, int h, uint8_t col);
 int  text_width(const char *s, int scale);
 void draw_text(const band_t *B, const char *s, int x, int y, uint8_t col, int scale);
 void draw_label(const band_t *B, const char *s, int y, uint8_t col, int scale);
+int  tiny_text_width(const char *s);
+void draw_tiny_text(const band_t *B, const char *s, int x, int y, uint8_t col);
 void draw_box(const band_t *B, int x, int y, int w, int h, uint8_t bg, uint8_t edge);
 void draw_btn(const band_t *B, int x, int y, int w, int h, uint8_t bg, uint8_t edge, const char *txt, uint8_t tc);

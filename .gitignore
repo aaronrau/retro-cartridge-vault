@@ -44,6 +44,15 @@ games/dungeon/cryptrush/host/save.bin
 games/space/warpdrift/host/wd-sim
 games/space/warpdrift/host/out/
 games/space/warpdrift/host/save.bin
+games/stealth/nightheist/host/nh-sim
+games/stealth/nightheist/host/out/
+games/stealth/nightheist/host/save.bin
+games/story/isekai/host/ik-sim
+games/story/isekai/host/out/
+games/story/isekai/host/save.bin
+games/shooter/novawing/host/nw-sim
+games/shooter/novawing/host/out/
+games/shooter/novawing/host/save.bin
 games/library/host/lib-sim
 games/library/host/out/
 

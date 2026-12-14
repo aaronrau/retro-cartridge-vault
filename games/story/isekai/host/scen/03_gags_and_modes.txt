@@ -1,0 +1,54 @@
+# Scenario 3: Hilarious Slapstick Fail Gags (Traffic Cone, Boxers, Jello, Electric Afro, Crispy Hero), Gag Gallery, Ep Select & Pause!
+# Ep.1 Fail Gag: Traffic Cone Bonk
+ep 0
+wait 2.6
+act 2
+wait 0.4
+expect phase == 4
+expect gags >= 1
+snap fail_cone
+
+# Ep.2 Fail Gag: Polka-Dot Boxers
+ep 1
+wait 2.6
+act 1
+wait 0.4
+snap fail_boxers
+
+# Ep.6 Fail Gag: Trapped in Berry Jello!
+ep 5
+wait 2.6
+act 1
+wait 0.4
+snap fail_jello
+
+# Ep.7 Fail Gag: Lava Hot-Tub Spa Day!
+ep 6
+wait 2.6
+act 2
+wait 0.4
+snap fail_hottub
+
+# Ep.9 Fail Gag: Electric Golden Afro!
+ep 8
+wait 2.6
+act 1
+wait 0.4
+snap fail_afro
+
+# Ep.11 Fail Gag: Crispy Charred Hero!
+ep 10
+wait 2.6
+act 1
+wait 0.4
+snap fail_crispy
+
+# Open Pause -> Episode Select -> Gag Gallery!
+pwr
+wait 0.1
+snap pause_menu
+tap 77 58
+wait 0.1
+snap ep_select
+
+sheet 03_gags_and_modes.png 4

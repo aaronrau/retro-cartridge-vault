@@ -89,6 +89,70 @@ void draw_label(const band_t *B, const char *s, int y, uint8_t col, int scale)
     draw_text(B, s, LC - w / 2, y, col, scale);
 }
 
+/* Crisp 3x5 micro-pixel font (5x5 for '%') for compact bottom OS version + battery readout */
+static int tiny_glyph(char ch, uint8_t rows[5])
+{
+    static const uint8_t DIG[10][5] = {
+        {7, 5, 5, 5, 7}, /* 0 */
+        {2, 6, 2, 2, 7}, /* 1 */
+        {7, 1, 7, 4, 7}, /* 2 */
+        {7, 1, 7, 1, 7}, /* 3 */
+        {5, 5, 7, 1, 1}, /* 4 */
+        {7, 4, 7, 1, 7}, /* 5 */
+        {7, 4, 7, 5, 7}, /* 6 */
+        {7, 1, 1, 2, 2}, /* 7 */
+        {7, 5, 7, 5, 7}, /* 8 */
+        {7, 5, 7, 1, 7}, /* 9 */
+    };
+    if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
+    if (ch >= '0' && ch <= '9') { memcpy(rows, DIG[ch - '0'], 5); return 3; }
+    switch (ch) {
+    case 'V': { static const uint8_t g[5] = {5, 5, 5, 5, 2}; memcpy(rows, g, 5); return 3; }
+    case 'O': { static const uint8_t g[5] = {7, 5, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case 'S': { static const uint8_t g[5] = {7, 4, 7, 1, 7}; memcpy(rows, g, 5); return 3; }
+    case 'U': { static const uint8_t g[5] = {5, 5, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case 'B': { static const uint8_t g[5] = {6, 5, 6, 5, 6}; memcpy(rows, g, 5); return 3; }
+    case 'C': { static const uint8_t g[5] = {7, 4, 4, 4, 7}; memcpy(rows, g, 5); return 3; }
+    case 'H': { static const uint8_t g[5] = {5, 5, 7, 5, 5}; memcpy(rows, g, 5); return 3; }
+    case 'G': { static const uint8_t g[5] = {7, 4, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case '.': { static const uint8_t g[5] = {0, 0, 0, 0, 1}; memcpy(rows, g, 5); return 1; }
+    case '-': { static const uint8_t g[5] = {0, 0, 7, 0, 0}; memcpy(rows, g, 5); return 3; }
+    case '%': { static const uint8_t g[5] = {0x11, 0x02, 0x04, 0x08, 0x11}; memcpy(rows, g, 5); return 5; }
+    case ' ': { memset(rows, 0, 5); return 2; }
+    default:  { static const uint8_t g[5] = {7, 1, 2, 0, 2}; memcpy(rows, g, 5); return 3; }
+    }
+}
+
+int tiny_text_width(const char *s)
+{
+    if (!s || !*s) return 0;
+    uint8_t rows[5];
+    int w = 0;
+    for (; *s; s++) {
+        w += tiny_glyph(*s, rows);
+        if (s[1]) w += 1;
+    }
+    return w;
+}
+
+void draw_tiny_text(const band_t *B, const char *s, int x, int y, uint8_t col)
+{
+    if (!s || y >= B->y1 || y + 5 <= B->y0) return;
+    uint8_t rows[5];
+    for (; *s; s++) {
+        int gw = tiny_glyph(*s, rows);
+        for (int r = 0; r < 5; r++) {
+            uint8_t bits = rows[r];
+            if (!bits) continue;
+            for (int c = 0; c < gw; c++) {
+                if (bits & (1u << (gw - 1 - c)))
+                    fill_rect(B, x + c, y + r, 1, 1, col);
+            }
+        }
+        x += gw + 1;
+    }
+}
+
 void draw_box(const band_t *B, int x, int y, int w, int h, uint8_t bg, uint8_t edge)
 {
     if (y >= B->y1 || y + h <= B->y0) return;

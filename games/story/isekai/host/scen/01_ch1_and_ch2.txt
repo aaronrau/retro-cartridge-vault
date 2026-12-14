@@ -1,0 +1,51 @@
+# Scenario 1: Title, Chapters 1 & 2 (Ramen Truck, Useless Goddess, Sky Cow, Guild Flex, Cabbages, King Slime)
+wait 0.3
+snap title
+png preview_isekai.png
+
+# Start story -> Ep.1 Ramen Crosswalk!
+tap 100 120
+wait 0.2
+snap ep1_card
+wait 2.5
+expect phase == 2
+snap ep1_qte_truck
+act 1
+wait 0.3
+expect phase == 3
+snap ep1_win_portal
+
+# Ep.2 Useless Goddess
+ep 1
+wait 2.6
+snap ep2_qte_pan
+act 4
+wait 0.3
+expect phase == 3
+
+# Ep.3 Sky Cow
+ep 2
+wait 2.6
+snap ep3_qte_cow
+act 3
+wait 0.3
+expect phase == 3
+
+# Ep.5 Cabbage Stampede
+ep 4
+wait 2.6
+snap ep5_qte_cabbage
+act 5
+wait 0.3
+expect phase == 3
+snap ep5_win_stirfry
+
+# Ep.6 Berry King Slime
+ep 5
+wait 2.6
+snap ep6_qte_slime
+act 4
+wait 0.3
+expect phase == 3
+
+sheet 01_ch1_and_ch2.png 4

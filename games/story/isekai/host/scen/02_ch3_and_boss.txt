@@ -1,0 +1,59 @@
+# Scenario 2: Chapters 3 & 4 (Lava Bridge, Combat Maid, Disco Lasers, Edgelord, Mecha-Dragon Boss, Finale & True Ending!)
+# Ep.7 Lava Bridge
+ep 6
+wait 2.6
+snap ep7_qte_lava
+act 1
+wait 0.3
+expect phase == 3
+
+# Ep.8 Combat Maid Tea
+ep 7
+wait 2.6
+snap ep8_qte_maid
+act 5
+wait 0.3
+expect phase == 3
+
+# Ep.9 Disco Laser Hall
+ep 8
+wait 2.6
+snap ep9_qte_disco
+act 2
+wait 0.3
+expect phase == 3
+
+# Ep.10 Edgelord Knight
+ep 9
+wait 2.6
+snap ep10_qte_edgelord
+act 3
+wait 0.3
+expect phase == 3
+
+# Ep.11 2-Beat Boss: Mecha-Dragon Sneeze -> Shy Chibi Dragon!
+ep 10
+wait 2.6
+snap ep11_qte_beat1
+act 4
+wait 0.2
+expect beat == 1
+snap ep11_qte_beat2
+act 5
+wait 0.3
+expect phase == 3
+snap ep11_win_chibi
+
+# Ep.12 2-Beat Finale -> True Anime Ending + Rank S + Turbo Mode!
+ep 11
+wait 2.6
+act 1
+wait 0.2
+act 5
+wait 2.1
+expect mode == 5
+expect cleared == 1
+expect rank == 4
+snap true_ending
+
+sheet 02_ch3_and_boss.png 4

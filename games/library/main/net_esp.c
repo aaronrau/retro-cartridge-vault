@@ -16,6 +16,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_ota_ops.h"
+#include "esp_sleep.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -68,6 +69,9 @@ static char               s_mac[18];
 static int64_t            s_last_sync_us;
 static int64_t            s_last_wifi_try_us;
 static volatile bool      s_waiting_sta;
+static volatile bool      s_scanning;
+static volatile bool      s_stopping;
+static volatile uint8_t   s_last_disc_reason;
 
 static void push_status(void)
 {
@@ -92,30 +96,48 @@ static void refresh_slot_info(void)
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
+    if (s_stopping) return;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        if (!s_ap_active && s_cfg.ssid[0]) esp_wifi_connect();
+        if (!s_ap_active && !s_scanning && s_cfg.ssid[0]) esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        wifi_event_sta_disconnected_t *disc = (wifi_event_sta_disconnected_t *)data;
+        uint8_t reason = disc ? disc->reason : 0;
+        s_last_disc_reason = reason;
         s_st.ip[0] = '\0';
-        if (!s_ap_active && s_cfg.ssid[0] && s_retry_n < 5) {
+        if (s_scanning || s_ap_active) {
+            /* Intentional disconnect for Wi-Fi scan or SoftAP portal: do NOT auto-reconnect! */
+            xEventGroupSetBits(s_ev, WIFI_FAIL_BIT);
+            return;
+        }
+        int max_retries = (reason == WIFI_REASON_NO_AP_FOUND) ? 1 : 3;
+        ESP_LOGW(TAG, "Wi-Fi disconnected from '%s' (reason=%u, retry=%d/%d)",
+                 s_cfg.ssid, (unsigned)reason, s_retry_n, max_retries);
+        if (s_cfg.ssid[0] && s_retry_n < max_retries) {
             s_retry_n++;
             s_st.wifi = WIFI_CONNECTING;
             push_status();
             esp_wifi_connect();
         } else {
-            if (!s_ap_active) {
-                s_st.wifi = WIFI_ERROR;
-                snprintf(s_st.err, sizeof(s_st.err), "WIFI FAILED");
-                push_status();
+            s_st.wifi = WIFI_ERROR;
+            if (reason == WIFI_REASON_NO_AP_FOUND) {
+                snprintf(s_st.err, sizeof(s_st.err), "NO AP FOUND");
+            } else if (reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+                       reason == WIFI_REASON_HANDSHAKE_TIMEOUT || reason == WIFI_REASON_ASSOC_FAIL) {
+                snprintf(s_st.err, sizeof(s_st.err), "BAD PASSWORD");
+            } else {
+                snprintf(s_st.err, sizeof(s_st.err), "WIFI ERR %u", (unsigned)reason);
             }
+            push_status();
             xEventGroupSetBits(s_ev, WIFI_FAIL_BIT);
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *ev = (ip_event_got_ip_t *)data;
         snprintf(s_st.ip, sizeof(s_st.ip), IPSTR, IP2STR(&ev->ip_info.ip));
         s_retry_n = 0;
+        s_last_disc_reason = 0;
         s_st.wifi = WIFI_CONNECTED;
         s_st.err[0] = '\0';
-        ESP_LOGI(TAG, "Wi-Fi connected! IP=%s", s_st.ip);
+        ESP_LOGI(TAG, "Wi-Fi connected to '%s'! IP=%s", s_cfg.ssid, s_st.ip);
         push_status();
         xEventGroupSetBits(s_ev, WIFI_CONNECTED_BIT);
         /* If Wi-Fi reconnected asynchronously outside start_sta_and_sync, trigger immediate sync! */
@@ -299,10 +321,13 @@ static bool fetch_catalog_from(const char *base_url)
         g->shell = cJSON_IsNumber(jsh) ? (uint8_t)jsh->valueint : (uint8_t)(count & 7);
 
         cJSON *jic = cJSON_GetObjectItem(it, "icon");
-        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 9);
+        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 12);
         if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
         else if (!strcmp(g->id, "cryptrush")) { g->shell = 6; g->icon = 6; }
         else if (!strcmp(g->id, "warpdrift")) { g->shell = 7; g->icon = 7; }
+        else if (!strcmp(g->id, "nightheist")) { g->shell = 5; g->icon = 8; }
+        else if (!strcmp(g->id, "isekai")) { g->shell = 1; g->icon = 9; }
+        else if (!strcmp(g->id, "novawing")) { g->shell = 2; g->icon = 10; }
 
         cJSON *jnotes = cJSON_GetObjectItem(it, "notes");
         g->note_n = 0;
@@ -631,18 +656,32 @@ static void html_esc_attr(char *dst, size_t n, const char *src)
 
 static void run_wifi_scan_internal(bool ensure_sta_started)
 {
-    if (ensure_sta_started) {
-        wifi_mode_t mode = WIFI_MODE_NULL;
-        esp_wifi_get_mode(&mode);
-        if (mode == WIFI_MODE_NULL) {
+    /* Pause any in-flight STA reconnect and cleanly disconnect first so esp_wifi_scan_start()
+     * NEVER fails with ESP_ERR_WIFI_STATE or ESP_ERR_WIFI_NOT_STARTED! */
+    bool was_connected = (s_st.wifi == WIFI_CONNECTED);
+    s_scanning = true;
+    if (!s_ap_active) {
+        if (ensure_sta_started) {
             esp_wifi_set_mode(WIFI_MODE_STA);
             esp_wifi_start();
-            vTaskDelay(pdMS_TO_TICKS(120));
+            esp_wifi_set_ps(WIFI_PS_NONE);
         }
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(150));
+    } else {
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(80));
     }
+
     wifi_scan_config_t sc = {.show_hidden = false};
     esp_wifi_scan_stop();
     esp_err_t err = esp_wifi_scan_start(&sc, true);
+    if (err == ESP_ERR_WIFI_STATE) {
+        /* One clean retry after extra settle delay if driver was mid-transition */
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(250));
+        err = esp_wifi_scan_start(&sc, true);
+    }
     int out_n = 0;
     if (err == ESP_OK) {
         uint16_t count = 20;
@@ -670,6 +709,11 @@ static void run_wifi_scan_internal(bool ensure_sta_started)
     s_scan_n = out_n;
     lib_on_wifi_scan(s_scan_aps, s_scan_n);
     ESP_LOGI(TAG, "wifi scan complete: %d networks found", s_scan_n);
+    s_scanning = false;
+    if (was_connected && !s_ap_active && s_cfg.ssid[0]) {
+        s_retry_n = 0;
+        esp_wifi_connect();
+    }
 }
 
 /* Lightweight UDP :53 Captive Portal DNS responder -> always resolves to 192.168.4.1 */
@@ -876,46 +920,121 @@ static void start_ap_portal(void)
     ESP_LOGI(TAG, "SoftAP captive portal active: join '%s' (auto-popup or http://192.168.4.1)", AP_SSID);
 }
 
+static bool try_connect_sta_once(const char *ssid, const char *pass, int timeout_ms)
+{
+    if (!ssid || !ssid[0] || s_stopping) return false;
+
+    s_scanning = true;
+    esp_wifi_disconnect();
+    esp_wifi_stop();
+    vTaskDelay(pdMS_TO_TICKS(60));
+    s_scanning = false;
+
+    wifi_config_t sta = {0};
+    snprintf((char *)sta.sta.ssid, sizeof(sta.sta.ssid), "%.31s", ssid);
+    snprintf((char *)sta.sta.password, sizeof(sta.sta.password), "%.63s", pass ? pass : "");
+    sta.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    sta.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    sta.sta.threshold.authmode = (pass && pass[0]) ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
+    sta.sta.pmf_cfg.capable = true;
+    sta.sta.pmf_cfg.required = false;
+
+    s_retry_n = 0;
+    s_last_disc_reason = 0;
+    xEventGroupClearBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
+    s_st.wifi = WIFI_CONNECTING;
+    s_st.err[0] = '\0';
+    push_status();
+
+    ESP_LOGI(TAG, "Joining Wi-Fi '%s'...", ssid);
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+    ESP_ERROR_CHECK(esp_wifi_start());
+    esp_wifi_set_ps(WIFI_PS_NONE);
+
+    s_waiting_sta = true;
+    int waited = 0;
+    EventBits_t bits = 0;
+    while (waited < timeout_ms && !s_stopping) {
+        /* Yield immediately if user tapped PICK WIFI NET / PHONE SETUP AP / manual wifi */
+        if (uxQueueMessagesWaiting(s_cmd_q) > 0) {
+            ESP_LOGI(TAG, "Wi-Fi connect preempted by user command");
+            break;
+        }
+        bits = xEventGroupWaitBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
+                                   pdFALSE, pdFALSE, pdMS_TO_TICKS(250));
+        if (bits & (WIFI_CONNECTED_BIT | WIFI_FAIL_BIT)) break;
+        waited += 250;
+    }
+    s_waiting_sta = false;
+
+    if (bits & WIFI_CONNECTED_BIT) {
+        return true;
+    }
+
+    /* Cleanly cancel connecting state so future scans / retries NEVER hit ESP_ERR_WIFI_STATE! */
+    s_scanning = true;
+    esp_wifi_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(60));
+    s_scanning = false;
+    return false;
+}
+
 static void start_sta_and_sync(void)
 {
     if (s_httpd) { httpd_stop(s_httpd); s_httpd = NULL; }
     s_ap_active = false;
-    esp_wifi_stop();
+    s_last_wifi_try_us = esp_timer_get_time();
 
     if (!s_cfg.ssid[0]) {
+        esp_wifi_stop();
         s_st.wifi = WIFI_OFF;
         snprintf(s_st.err, sizeof(s_st.err), "NO WIFI SET");
         push_status();
         return;
     }
 
-    wifi_config_t sta = {0};
-    snprintf((char *)sta.sta.ssid, sizeof(sta.sta.ssid), "%.31s", s_cfg.ssid);
-    snprintf((char *)sta.sta.password, sizeof(sta.sta.password), "%.63s", s_cfg.pass);
-    sta.sta.threshold.authmode = s_cfg.pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
-
-    s_retry_n = 0;
-    xEventGroupClearBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
-    s_st.wifi = WIFI_CONNECTING;
-    s_st.err[0] = '\0';
-    push_status();
-
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
-    ESP_ERROR_CHECK(esp_wifi_start());
-
-    s_last_wifi_try_us = esp_timer_get_time();
-    s_waiting_sta = true;
-    EventBits_t bits = xEventGroupWaitBits(s_ev, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
-                                           pdFALSE, pdFALSE, pdMS_TO_TICKS(12000));
-    s_waiting_sta = false;
-    if (bits & WIFI_CONNECTED_BIT) {
+    if (try_connect_sta_once(s_cfg.ssid, s_cfg.pass, 10000)) {
         do_sync(false);
-    } else {
-        s_st.wifi = WIFI_ERROR;
-        snprintf(s_st.err, sizeof(s_st.err), "WIFI TIMEOUT");
-        push_status();
+        return;
     }
+    if (s_stopping || uxQueueMessagesWaiting(s_cmd_q) > 0) return;
+
+    /* Primary SSID was unreachable (e.g. hotspot off or moved locations after wake):
+     * scan nearby 2.4 GHz APs and auto-fallback to the strongest known saved network in NVS! */
+    ESP_LOGI(TAG, "Primary Wi-Fi '%s' unreachable; scanning for any saved known network...", s_cfg.ssid);
+    run_wifi_scan_internal(true);
+    if (s_stopping || uxQueueMessagesWaiting(s_cmd_q) > 0) return;
+
+    int best_i = -1;
+    int best_rssi = -127;
+    for (int i = 0; i < s_scan_n; i++) {
+        if (!s_scan_aps[i].saved) continue;
+        if (!strcmp(s_scan_aps[i].ssid, s_cfg.ssid)) continue;
+        if (s_scan_aps[i].rssi > best_rssi) {
+            best_rssi = s_scan_aps[i].rssi;
+            best_i = i;
+        }
+    }
+    if (best_i >= 0) {
+        char alt_pass[65] = {0};
+        if (cartlib_wifi_lookup(s_scan_aps[best_i].ssid, alt_pass, sizeof(alt_pass))) {
+            ESP_LOGI(TAG, "Auto-switching to visible saved Wi-Fi '%s' (%d dBm)",
+                     s_scan_aps[best_i].ssid, (int)s_scan_aps[best_i].rssi);
+            snprintf(s_cfg.ssid, sizeof(s_cfg.ssid), "%.32s", s_scan_aps[best_i].ssid);
+            snprintf(s_cfg.pass, sizeof(s_cfg.pass), "%.64s", alt_pass);
+            push_status();
+            if (try_connect_sta_once(s_cfg.ssid, s_cfg.pass, 10000)) {
+                cartlib_set_net(&s_cfg); /* remember this active network as primary MRU */
+                do_sync(false);
+                return;
+            }
+        }
+    }
+
+    s_st.wifi = WIFI_ERROR;
+    if (!s_st.err[0]) snprintf(s_st.err, sizeof(s_st.err), "WIFI TIMEOUT");
+    push_status();
 }
 
 static void net_task(void *arg)
@@ -982,6 +1101,7 @@ static void net_task(void *arg)
 
 esp_err_t net_esp_start(void)
 {
+    ESP_LOGI(TAG, "net_esp_start (wakeup_cause=%d)", (int)esp_sleep_get_wakeup_cause());
     cartlib_device_id(s_mac);
     s_ev = xEventGroupCreate();
     s_cmd_q = xQueueCreate(6, sizeof(net_cmd_t));
@@ -992,11 +1112,28 @@ esp_err_t net_esp_start(void)
 
     wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&wcfg));
+    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi_event, NULL));
 
     xTaskCreatePinnedToCore(net_task, "net_lib", 10240, NULL, 3, NULL, 0);
     return ESP_OK;
+}
+
+void net_esp_prepare_sleep(void)
+{
+    ESP_LOGI(TAG, "Cleanly shutting down Wi-Fi before sleep/power-off...");
+    s_stopping = true;
+    s_ap_active = false;
+    if (s_httpd) {
+        httpd_stop(s_httpd);
+        s_httpd = NULL;
+    }
+    esp_wifi_disconnect();
+    esp_wifi_stop();
+    vTaskDelay(pdMS_TO_TICKS(60));
+    esp_wifi_deinit();
 }
 
 void net_esp_request_sync(void)

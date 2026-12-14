@@ -1,0 +1,33 @@
+# Night Heist Scenario 3: Hideout Gear Shop, Pause Menu, and 2-Player BLE Co-Op Partner!
+tap 77 77
+addcash 1500
+tap 45 120
+wait 0.2
+snap shop_before
+tap 77 42
+tap 77 62
+tap 77 82
+expect boots == 1
+expect emp == 1
+snap shop_after
+
+# Start Level 1 with Bluetooth Partner Burglar (P2) visible in living room!
+level 0
+wait 0.2
+warp 3.5 6.5
+peer 5.5 6.5
+snap coop_p2
+
+# Open Pause menu
+pwr
+wait 0.2
+snap pause_menu
+
+# Capture clean preview PNG of Collector's Loft / Oak St. Cottage action!
+pwr
+level 0
+warp 3.5 6.5
+wait 0.2
+png preview_nightheist.png
+
+sheet 03_coop_and_shop.png 4
