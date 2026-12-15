@@ -56,6 +56,9 @@ games/shooter/novawing/host/save.bin
 games/sim/botanica/host/bt-sim
 games/sim/botanica/host/out/
 games/sim/botanica/host/save.bin
+games/puzzle/discodrop/host/dd-sim
+games/puzzle/discodrop/host/out/
+games/puzzle/discodrop/host/save.bin
 games/library/host/lib-sim
 games/library/host/out/
 

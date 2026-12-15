@@ -11,9 +11,9 @@ typedef enum {
     /* touch, in logical pixels (0..154) */
     EV_TOUCH_DOWN, EV_TOUCH_MOVE, EV_TOUCH_UP,
     /* buttons */
-    EV_BOOT_TAP,        /* pressed and let go within 250 ms (never reaches the recognizer) */
-    EV_LISTEN_START,    /* BOOT held: listening */
-    EV_LISTEN_END,      /* released; a = 1 if any speech energy was heard */
+    EV_BOOT_TAP,        /* pressed and let go within 155 ms (never reaches the recognizer) */
+    EV_LISTEN_START,    /* listening started (a = 1 passive VAD, 0 = manual BOOT hold) */
+    EV_LISTEN_END,      /* finished recording; a = 1 if speech energy was heard */
     EV_SPEECH,          /* a = intent index (-1 = not understood), b = utterance ms; x = peak dBFS */
     EV_PWR_TAP, EV_PWR_HOLD,
     /* motion gestures (motion.c) */
@@ -67,6 +67,8 @@ int game_frame_ms(void);
 uint8_t game_brightness(void);
 /** False while the pet is paused (the recognizer then ignores the button). */
 bool game_wants_listen(void);
+/** True when passive always-on VAD listening should actively listen for commands. */
+bool game_wants_passive(void);
 /** One-line status for the console. */
 void game_status(char *buf, int n);
 /** Intent names -> indices, from the dialog script. Returns -1 if unknown. */

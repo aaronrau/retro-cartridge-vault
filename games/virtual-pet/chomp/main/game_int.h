@@ -11,7 +11,16 @@
 #define MAXP 48         /* props in the jar */
 #define MAXCUE 24       /* scheduled beats */
 
-typedef enum { STAGE_EGG, STAGE_CHOMPLET, STAGE_KID, STAGE_TEEN, STAGE_GROWN } stage_t;
+typedef enum {
+    STAGE_EGG,
+    STAGE_CHOMPLET,
+    STAGE_KID,
+    STAGE_TEEN,
+    STAGE_GROWN,
+    STAGE_ELDER,
+    STAGE_ANCIENT,
+    STAGE_COUNT
+} stage_t;
 typedef enum { FORM_NONE, FORM_SIR, FORM_GREMLIN, FORM_CHONK, FORM_WOBBLER, FORM_SOFTIE, FORM_DUST, FORM_COUNT } form_t;
 typedef enum { F_DOTS, F_SODA, F_CHILI, F_BROCCOLI, F_PANCAKE, F_GUM, F_ICE, F_LEMON, F_CANDY, F_POPCORN, F_FRUIT,
                F_COUNT, F_NONE = 0xFF } food_t;
@@ -131,6 +140,7 @@ _Static_assert(sizeof(pet_save_t) == 256, "save record must be 256 bytes");
 #define FLAG_LIGHTS_OFF 0x02
 #define FLAG_ASLEEP     0x04   /* saved while asleep: restore silently */
 #define FLAG_TUCKED     0x08   /* last sleep was a tuck-in */
+#define FLAG_VOICE_BTN  0x10   /* 0 = AUTO passive always-on voice (default), 1 = manual BOOT button only */
 
 /* once-ever bits */
 #define ONCE_ALPHA_Z   0x01
@@ -260,7 +270,7 @@ typedef struct {
         int ladder;
     } touch;
     float last_input;
-    bool listening;
+    bool listening, listen_passive;
     float listen_t;
     int listen_shakes;
     bool cable;
@@ -428,6 +438,7 @@ typedef struct {
     /* v2.0 Tamagotchi evolution & streamlined UX */
     float evo_cool[4];           /* short per-path anti-spam cooldown (s) */
     float evo_flash_t;           /* evolution sparkle celebration timer */
+    float age_quip_at;           /* next autonomous old-age / senile moment */
     bool  reset_confirm;         /* SETUP tab: tap NEW EGG twice to confirm */
     bool  nap_credit_done;       /* current nap already awarded CARE evo credit */
 } game_t;

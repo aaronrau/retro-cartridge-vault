@@ -322,8 +322,8 @@
       "shell_dark": "#a64810",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 749648,
-      "sha256": "7e90c8d89d94401e1bdbb24fc4cd9d21aa9eb58521e821aaa59da7e2a4cdc194",
+      "size": 756656,
+      "sha256": "d96da3315c7ed25f3be75f0d75f5e8c7a0d661b249698e9b988248e4800c3af0",
       "updated_at": "2026-12-14",
       "device_notes": [
         "3-BTN TAMAGOTCHI EVO",
@@ -755,8 +755,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "discodrop",
+      "name": "Disco Drop",
+      "tagline": "Circular radial Tetris around a 3D spinning chrome disco ball with live 5-voice funky disco music & turntable touch spin!",
+      "genre": "PUZZLE 1P",
+      "players": "1P DISCO",
+      "project_dir": "games/puzzle/discodrop",
+      "version": "1.0.0",
+      "shell": 5,
+      "icon": 12,
+      "shell_hex": "#c03ce8",
+      "shell_dark": "#6d148e",
+      "accent_hex": "#38f5ff",
+      "is_new_update": true,
+      "size": 437616,
+      "sha256": "a819d2940a7feaa8a023ae423f6b7d0bc7c050c8b5b0ad819b55bc3226d8aba2",
+      "updated_at": "2026-12-14",
+      "device_notes": [
+        "CIRCULAR DISCO TETRIS",
+        "5-VOICE FUNK SYNTH",
+        "3D SPIN DISCO BALL",
+        "TURNTABLE TOUCH SPIN",
+        "ON-BEAT FEVER 2X!"
+      ],
+      "whats_new": [
+        "Initial release! Circular 16-sector x 8-ring radial Tetris rendered at crisp 232x232 (464x464 2x AMOLED) with a real-time 3D spinning chrome disco ball, beat-synced spotlight beams, glowing beveled neon arc tetrominoes, and rainbow LED rim equalizers!",
+        "Live 5-voice funky disco music synthesizer (four-on-the-floor kick, offbeat open disco hi-hat, backbeat handclap, 64-step octave-jumping funky bassline, shimmering disco strings, and brassy synth lead) across 3 selectable tracks: Mirror Ball, Boogie Ring & Neon Fever!",
+        "Turntable circular touch controls (drag around the circle to spin pieces, tap to rotate, tap center disco ball or swipe inward to hard-drop SLAM on the beat for +50 Groove & Disco Fever 2X!), plus optional QMI8658 gyro tilt steering and persistent NVS high scores."
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-14",
+          "title": "Initial Release \u2014 Circular Disco Tetris",
+          "changes": [
+            "16-wedge x 8-ring radial polar Tetris with 7-bag randomizer, SRS polar kicks, ghost landing preview, full 360-degree rainbow strobe ring clears, combos & Disco Fever 2X mode",
+            "Real-time 5-voice 122-130 BPM disco music synthesizer with 3 original 4-bar tracks and 13 funky arcade SFX",
+            "Turntable angular drag controls, tap rotate, center disco ball hard-drop slam, on-the-beat drop bonuses & optional gyro spin"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 1008128,
-  "library_sha256": "cf58874ee5f1fd05bd8fb9bc789d2fc939232adb90c380c80e3039da6692cc63"
+  "library_size": 1008448,
+  "library_sha256": "fbfab10c3cc805efac349d9f7f1b440b3ef2fd4988e9f954b6f9bd9ce5cdb28a"
 }

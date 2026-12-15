@@ -21,7 +21,11 @@
 static const char *TAG = "voice";
 
 #define PREROLL_FRAMES 18     /* 18 x 32 ms = 576 ms: pre-roll before button hold engages */
+#define PASSIVE_PRE    10     /* 10 x 32 ms = 320 ms: pre-roll for automatic passive VAD onset */
 #define HOLD_FRAMES    5      /* BOOT held 160 ms = talking (a shorter press is a tap, sense.c) */
+#define VAD_ON_FRAMES  3      /* 96 ms clearly above ambient noise floor triggers passive listen */
+#define VAD_SIL_FRAMES 14     /* 448 ms of silence ends a passive utterance */
+#define VAD_MAX_FRAMES 95     /* 3.0 s max passive utterance (caps constant TV/music) */
 #define BLOW_FRAMES    12     /* 384 ms of loud, unbroken sound with nobody holding BOOT */
 #define BLOW_LEVEL     0.8f   /* about -22 dBFS */
 #define SPEECH_LEVEL   0.28f  /* about -46.5 dBFS: picks up normal arm's-length speaking */
@@ -250,7 +254,9 @@ static void listen_task(void *arg)
     /* 2. Listen. (The game greets.) */
     enum { IDLE, LISTEN, WAIT_RELEASE } st = IDLE;
     int held = 0, released = 0, frames = 0, flush = 0, blow = 0, blow_cool = 0, loud = 0;
-    bool end_posted = false;
+    int vad_on = 0, vad_sil = 0, echo_guard = 25;   /* wait ~800 ms after boot/speech before passive VAD */
+    float noise_lv = 0.20f;
+    bool end_posted = false, passive = false;
     int64_t det_us = 0, det_max = 0, t_release = 0;
     int16_t peak_max = 0;
     esp_codec_dev_handle_t mic = board_mic();
@@ -317,37 +323,71 @@ static void listen_task(void *arg)
             bool busy = audio_busy();
             s_level = busy ? 0 : s_level + (lv - s_level) * 0.5f;
             if (++tick % 30 == 0) console_report_mic_db(lv * 48.0f - 60.0f);
-            /* blowing on the mic: loud and unbroken, nobody holding the button, Chomp quiet */
+            /* blowing on the mic (active when manual button-only mode) */
             if (blow_cool > 0) blow_cool--;
-            blow = !pressed && !busy && lv > BLOW_LEVEL ? blow + 1 : 0;
-            if (blow >= BLOW_FRAMES && !blow_cool) {
-                game_post_simple(EV_BLOW, 0, 0);
-                ESP_LOGI(TAG, "blow");
+            bool allow_passive = game_wants_passive();
+            if (!allow_passive) {
+                blow = !pressed && !busy && lv > BLOW_LEVEL ? blow + 1 : 0;
+                if (blow >= BLOW_FRAMES && !blow_cool) {
+                    game_post_simple(EV_BLOW, 0, 0);
+                    ESP_LOGI(TAG, "blow");
+                    blow = 0;
+                    blow_cool = 60;
+                }
+            } else {
                 blow = 0;
-                blow_cool = 60;
             }
-            memcpy(pre + pre_head * chunk, mono, chunk * sizeof(int16_t));
-            pre_head = (pre_head + 1) % PREROLL_FRAMES;
-            if (pre_count < PREROLL_FRAMES) pre_count++;
+            /* Echo-immunity & adaptive room noise floor for always-on passive listening */
+            if (busy) {
+                echo_guard = 16;   /* 512 ms after Chomp stops speaking so room reverb never self-triggers */
+                vad_on = 0;
+                pre_count = 0;
+            } else {
+                memcpy(pre + pre_head * chunk, mono, chunk * sizeof(int16_t));
+                pre_head = (pre_head + 1) % PREROLL_FRAMES;
+                if (pre_count < PREROLL_FRAMES) pre_count++;
+                if (echo_guard > 0) {
+                    echo_guard--;
+                    vad_on = 0;
+                } else if (!pressed) {
+                    if (lv < noise_lv + 0.12f) noise_lv += (lv - noise_lv) * 0.04f;
+                    if (noise_lv < 0.08f) noise_lv = 0.08f;
+                    if (noise_lv > 0.50f) noise_lv = 0.50f;
+                    float onset = noise_lv + 0.17f;
+                    if (onset < 0.34f) onset = 0.34f;
+                    if (allow_passive && lv > onset) vad_on++;
+                    else vad_on = 0;
+                } else {
+                    vad_on = 0;
+                }
+            }
             if (held == 1) busy_in_hold = busy;
             else if (held > 1) busy_in_hold |= busy;
-            if (held >= HOLD_FRAMES && game_wants_listen()) {       /* a hold, not a tap */
-                /* Chomp was making noise: keep only the frames since the press */
-                if (busy_in_hold && pre_count > held) pre_count = held;
+            bool manual_start = (held >= HOLD_FRAMES && game_wants_listen());
+            bool passive_start = (!manual_start && vad_on >= VAD_ON_FRAMES && allow_passive && !busy && echo_guard == 0);
+            if (manual_start || passive_start) {
+                passive = passive_start;
+                vad_on = 0;
+                vad_sil = 0;
+                int use_pre = pre_count;
+                if (passive && use_pre > PASSIVE_PRE) use_pre = PASSIVE_PRE;
+                /* Chomp was making noise during manual press: keep only frames since the press */
+                if (!passive && busy_in_hold && use_pre > held) use_pre = held;
                 audio_set_listening(true);
                 audio_parrot(NULL, 0);
-                game_post_simple(EV_LISTEN_START, 0, 0);
+                game_post_simple(EV_LISTEN_START, passive ? 1 : 0, 0);
                 mn->clean(md);
                 s2i_reset();
-                int start = (pre_head - pre_count + PREROLL_FRAMES) % PREROLL_FRAMES;
+                int start = (pre_head - use_pre + PREROLL_FRAMES) % PREROLL_FRAMES;
                 s_parrot_len = 0;
-                for (int i = 0; i < pre_count; i++) {
+                for (int i = 0; i < use_pre; i++) {
                     const int16_t *f = pre + ((start + i) % PREROLL_FRAMES) * chunk;
                     mn->detect(md, (int16_t *)f);
                     s2i_push(f, chunk);
                     memcpy(s_parrot + s_parrot_len, f, chunk * sizeof(int16_t));
                     s_parrot_len += chunk;
                 }
+                if (passive) ESP_LOGI(TAG, "passive VAD start (lv=%.2f noise=%.2f)", lv, noise_lv);
                 frames = 0;
                 loud = 0;
                 peak_max = 0;
@@ -366,6 +406,17 @@ static void listen_task(void *arg)
             loud += lv > SPEECH_LEVEL;
             if (pk > peak_max) peak_max = pk;
             frames++;
+            /* If user presses BOOT mid-passive-utterance, upgrade seamlessly to manual push-to-talk! */
+            if (passive && held >= HOLD_FRAMES) {
+                passive = false;
+                game_post_simple(EV_LISTEN_START, 0, 0);
+            }
+            if (passive) {
+                float sil_th = noise_lv + 0.10f;
+                if (sil_th < 0.26f) sil_th = 0.26f;
+                if (lv < sil_th) vad_sil++;
+                else vad_sil = 0;
+            }
             if (s_parrot_len + chunk <= INJ_MAX) {
                 memcpy(s_parrot + s_parrot_len, mono, chunk * sizeof(int16_t));
                 s_parrot_len += chunk;
@@ -379,12 +430,15 @@ static void listen_task(void *arg)
             const esp_mn_results_t *res = NULL;
             bool done = false, s2i_answered = false, s2i_rejected = false, s2i_have = false;
             s2i_result_t sr;
+            bool end_trigger = passive ? ((frames >= 8 && vad_sil >= VAD_SIL_FRAMES) || frames >= VAD_MAX_FRAMES ||
+                                          !game_wants_passive())
+                                       : (released >= 2);
             if (s == ESP_MN_STATE_DETECTED) {
-                res = mn->get_results(md);                          /* decided while still held */
+                res = mn->get_results(md);                          /* decided mid-stream! */
                 done = true;
             } else if (s == ESP_MN_STATE_TIMEOUT) {
                 done = true;
-            } else if (released >= 2) {
+            } else if (end_trigger) {
                 /* Let go: a little more real audio, then silence until MultiNet decides. */
                 game_post_simple(EV_LISTEN_END, loud >= 3, 0);
                 end_posted = true;
@@ -456,26 +510,30 @@ static void listen_task(void *arg)
                          (s == ESP_MN_STATE_TIMEOUT ? "timeout" : "nothing"),
                          frames ? det_us / frames : 0, det_max, flush, t_release ? (t_decided - t_release) / 1000 : 0);
                 audio_mark_request(t_release ? t_release : t_decided);
-                /* Hybrid fusion: trust MultiNet7's full 2.7 MB real-human English ASR! Only veto
-                 * MultiNet7 if its own confidence is ultra-weak (< 0.20) AND s2i is strongly sure
-                 * the audio was just silence/background noise (unknown > 0.85). */
+                /* Hybrid fusion: trust MultiNet7's full 2.7 MB real-human English ASR!
+                 * In passive mode, require slightly firmer confidence on single-word triggers so
+                 * background room chatter/TV never spams false actions. */
                 bool veto = false;
                 if (!s2i_answered && !s2i_rejected && s2i_have && res && res->num) {
                     int mi = res->command_id[0] - 1;
                     bool agree = false;
                     for (int k = 0; k < sr.n; k++) agree |= sr.intent[k] == mi;
-                    veto = !agree && res->prob[0] < 0.20f && sr.unknown > 0.85f;
-                    if (veto) ESP_LOGI(TAG, "s2i %s weak multinet %s (p=%.3f unk=%.3f)",
-                                       s_s2i_mode == VOICE_S2I_HYBRID ? "vetoes" : "would veto",
+                    if (passive) {
+                        const char *phr = heard_phrase(mi, res->string);
+                        bool multi = phr && strchr(phr, ' ') != NULL;
+                        float min_p = multi ? 0.28f : (agree ? 0.28f : 0.48f);
+                        veto = (res->prob[0] < min_p) || (!agree && res->prob[0] < 0.40f && sr.unknown > 0.90f);
+                    } else {
+                        veto = !agree && res->prob[0] < 0.20f && sr.unknown > 0.85f;
+                    }
+                    if (veto) ESP_LOGI(TAG, "%s veto multinet %s (p=%.3f unk=%.3f)",
+                                       passive ? "passive" : "s2i",
                                        dialog_intent_name(mi), res->prob[0], sr.unknown);
                 }
-                /* MultiNet heard nothing, but s2i's best guess is fairly sure and beats "none of these":
-                 * answer with it. On the board this took phrases from 89 to 97 % correct, answering 1 of
-                 * 16 non-phrases (see README). Not when s2i vetoed an answer MultiNet did hear: with a
-                 * real voice MultiNet's "wake up" was right and s2i's "sad" was not. */
                 bool mn_empty = !res || !res->num;
                 bool fallback = s_s2i_mode == VOICE_S2I_HYBRID && !s2i_answered && !s2i_rejected && s2i_have && mn_empty &&
-                                sr.n && sr.prob[0] >= S2I_FALLBACK && sr.prob[0] > sr.unknown;
+                                sr.n && (passive ? (sr.prob[0] >= 0.62f && sr.prob[0] > sr.unknown + 0.25f)
+                                                 : (sr.prob[0] >= S2I_FALLBACK && sr.prob[0] > sr.unknown));
                 if (fallback) {
                     ESP_LOGI(TAG, "s2i fallback: %s p=%.3f", dialog_intent_name(sr.intent[0]), sr.prob[0]);
                     respond_s2i(&sr);
@@ -485,7 +543,8 @@ static void listen_task(void *arg)
                     respond_s2i(&sr);
                 } else {
                     if (res && res->num) {
-                        ESP_LOGI(TAG, "multinet: %s p=%.3f (s2i %s)", dialog_intent_name(res->command_id[0] - 1),
+                        ESP_LOGI(TAG, "multinet%s: %s p=%.3f (s2i %s)", passive ? " (passive)" : "",
+                                 dialog_intent_name(res->command_id[0] - 1),
                                  res->prob[0], !s2i_have ? "-" : sr.n && sr.intent[0] == res->command_id[0] - 1 ?
                                  "agrees" : "differs");
                     }
@@ -493,6 +552,8 @@ static void listen_task(void *arg)
                 }
                 mn->clean(md);
                 pre_count = 0;
+                echo_guard = passive ? 14 : 16;   /* prevent immediate echo/reverb re-trigger */
+                passive = false;
                 st = pressed ? WAIT_RELEASE : IDLE;
             }
             break;

@@ -1,0 +1,73 @@
+# DISCO DROP — Visual & Gameplay Showcase Scenario (ASan/UBSan)
+wait 0.3
+snap 01_title
+status
+
+# 1. Tap PLAY! button -> active game with spinning Disco Ball + falling piece + ghost preview
+tap 116 150
+wait 0.4
+expect_play
+snap 02_play_start
+status
+
+# 2. Spin piece around turntable CW 90 degrees + rotate via tap + drop several colorful pieces!
+spin 0 70 8
+tap 170 116
+wait 0.3
+snap 03_spun_rotated
+# Tap Center Disco Ball -> HARD DROP SLAM!
+tap 116 116
+wait 0.3
+
+spin 10 140 10
+tap 116 116
+wait 0.25
+
+spin 10 220 12
+boot
+tap 116 116
+wait 0.25
+
+spin 0 -60 8
+tap 116 116
+wait 0.3
+snap 04_stacked_blocks
+expect_score_gt 0
+status
+
+# 3. Pre-fill ring 0 (leaving col 0 empty) and hard-drop piece at col 0 to trigger FULL 360 RING CLEAR!
+set ring 0
+wait 0.1
+snap 05_ring_almost_full
+tap 116 116
+wait 0.12
+snap 06_ring_clear_strobe
+wait 0.35
+expect_rings_ge 1
+status
+
+# 4. Trigger DISCO FEVER 2X mode!
+set fever 1
+wait 0.25
+snap 07_disco_fever
+
+# 5. Pause menu (PWR tap)
+pwr
+wait 0.15
+snap 08_pause_menu
+pwr
+wait 0.15
+
+# 6. Stack straight at col 0 until Game Over to verify GROOVE OVER card & High Score save!
+tap 116 116
+tap 116 116
+tap 116 116
+tap 116 116
+tap 116 116
+tap 116 116
+wait 0.3
+expect_gameover
+snap 09_gameover
+status
+
+sheet disco_showcase.png 3

@@ -129,7 +129,10 @@ static voice_t voice_now(void)
     if (c->freeze > 0) return VOICE_SLOW;
     if (c->candy > 0) return VOICE_FAST;
     if (G.s.stage == STAGE_CHOMPLET) return VOICE_BABY;
-    if (G.s.stage == STAGE_TEEN) return irand(2) ? VOICE_HIGH : VOICE_LOW;   /* the pitch jumps */
+    if (G.s.stage == STAGE_KID) return VOICE_FAST;
+    if (G.s.stage == STAGE_TEEN) return irand(2) ? VOICE_HIGH : VOICE_LOW;   /* puberty voice cracks */
+    if (G.s.stage == STAGE_ELDER) return VOICE_SLOW;                         /* wise grumpy-sweet grandpa */
+    if (G.s.stage >= STAGE_ANCIENT) return VOICE_CREAKY;                     /* hilarious creaky senile geezer! */
     switch (G.s.form) {
     case FORM_SIR: return VOICE_SLOW;
     case FORM_GREMLIN: return VOICE_FAST;
@@ -323,9 +326,9 @@ static void prop_kill_type(ptype_t t)
 
 float stage_radius(void)
 {
-    static const float R[] = {6, 13, 18, 21, 24};
-    float r = R[G.s.stage < 5 ? G.s.stage : 4];
-    if (G.s.form == FORM_CHONK) r += 2;
+    static const float R[] = {6, 13, 18, 21, 24, 23, 21};   /* shrinks adorably in old age! */
+    float r = R[G.s.stage < STAGE_COUNT ? G.s.stage : STAGE_ANCIENT];
+    if (G.s.stage >= STAGE_GROWN && G.s.form == FORM_CHONK) r += 2;
     return r;
 }
 
@@ -335,6 +338,8 @@ int evo_need_for_stage(stage_t st)
     case STAGE_CHOMPLET: return 4;
     case STAGE_KID:      return 6;
     case STAGE_TEEN:     return 8;
+    case STAGE_GROWN:    return 10;
+    case STAGE_ELDER:    return 12;
     default:             return 0;
     }
 }
@@ -371,11 +376,11 @@ static void save_now(const char *why);
 
 static void evolve_next(void)
 {
-    if (G.s.stage >= STAGE_GROWN) return;
+    if (G.s.stage >= STAGE_ANCIENT) return;
     G.s.evo_xp = 0;
     G.evo_flash_t = 2.6f;
     G.c.transform = 2.2f;
-    chomp_hop(1.1f);
+    chomp_hop(G.s.stage >= STAGE_GROWN ? 0.6f : 1.1f);
     for (int k = 0; k < 10; k++) {
         float a = k * (2.0f * PI_F / 10.0f);
         prop_add(P_STAR, 0, G.c.x + cosf(a) * G.c.R, G.c.y + sinf(a) * G.c.R,
@@ -388,15 +393,15 @@ static void evolve_next(void)
         G.s.stage = STAGE_KID;
         G.s.once |= ONCE_KID;
         G.c.R_target = stage_radius();
-        say("Whoa! I evolved into a Kid! Look at my new ears and feet!");
+        say("Whoa! I evolved into a Kid! Look at my new ears and feet! Play with me!");
         hint("EVOLVED TO KID!", 5);
     } else if (G.s.stage == STAGE_KID) {
         G.s.stage = STAGE_TEEN;
         G.s.once |= ONCE_TEEN;
         G.c.R_target = stage_radius();
         const char *lead = evo_form_name(evo_form_for_path(evo_leading_path()));
-        char msg[120];
-        snprintf(msg, sizeof(msg), "I grew into a Teen! I am heading toward %s!", lead);
+        char msg[128];
+        snprintf(msg, sizeof(msg), "Ugh, I am a Teen now! Whatever, I am becoming %s!", lead);
         say(msg);
         hint("EVOLVED TO TEEN!", 5);
     } else if (G.s.stage == STAGE_TEEN) {
@@ -420,6 +425,18 @@ static void evolve_next(void)
         char hb[32];
         snprintf(hb, sizeof(hb), "EVOLVED: %s!", evo_form_name(form));
         hint(hb, 6);
+    } else if (G.s.stage == STAGE_GROWN) {
+        G.s.stage = STAGE_ELDER;
+        G.c.R_target = stage_radius();
+        G.age_quip_at = G.t + 30.0f;
+        say("Ooh, my knees just clicked! I am a Senior now! Back in my day, snacks were uphill both ways!");
+        hint("EVOLVED TO SENIOR!", 6);
+    } else if (G.s.stage == STAGE_ELDER) {
+        G.s.stage = STAGE_ANCIENT;
+        G.c.R_target = stage_radius();
+        G.age_quip_at = G.t + 25.0f;
+        say("Eh?! Look at my giant beard! I am Ancient now! Wait... what is my name again?!");
+        hint("ANCIENT SENILE OLDIE!", 6);
     }
     save_now("evolved");
 }
@@ -434,11 +451,11 @@ void award_evo(int path, int pts, bool bypass_cool)
         G.s.path_pts[path] = (uint8_t)(np > 99 ? 99 : np);
     }
     prop_add(P_STAR, 0, G.c.x + frand() * 14 - 7, G.c.y - G.c.R - 2, 0, -24, PF_FLOAT, 1.3f);
-    if (G.s.stage < STAGE_GROWN) {
+    if (G.s.stage < STAGE_ANCIENT) {
         int need = evo_need_for_stage(G.s.stage);
         int nx = G.s.evo_xp + pts;
         G.s.evo_xp = (uint8_t)(nx > need ? need : nx);
-        if (G.s.evo_xp >= need) {
+        if (need > 0 && G.s.evo_xp >= need) {
             evolve_next();
         }
     }
@@ -546,6 +563,7 @@ static void new_pet(void)
 {
     uint8_t keep_forms = G.s.forms_met;
     uint8_t keep_vol = G.volume_mode ? (uint8_t)G.volume_mode : 2;
+    uint8_t keep_voice = G.s.flags & FLAG_VOICE_BTN;
     memset(&G.s, 0, sizeof(G.s));
     G.s.stage = STAGE_EGG;
     G.s.tummy = 65;
@@ -553,6 +571,7 @@ static void new_pet(void)
     G.s.zip = 85;
     G.s.bond = 30;
     G.s.forms_met = keep_forms;
+    G.s.flags = keep_voice;
     memset(G.s.pantry, F_NONE, sizeof(G.s.pantry));
     G.s.volume_mode = keep_vol;
     G.s.name_idx = (uint8_t)irand(word_name_count());
@@ -612,7 +631,8 @@ static void drain(float dt)
     if (fabsf(s_zip_f - G.s.zip) > 1) s_zip_f = G.s.zip;
     s_tummy_f = fmaxf(0, s_tummy_f - TUMMY_PER_S * dt);
     s_fun_f = fmaxf(0, s_fun_f - FUN_PER_S * dt);
-    if (G.pr == PR_PLAYING) s_zip_f = fmaxf(0, s_zip_f - ZIP_PER_S * dt);
+    float zip_mult = (G.s.stage >= STAGE_ANCIENT) ? 1.50f : (G.s.stage == STAGE_ELDER) ? 1.25f : 1.0f;
+    if (G.pr == PR_PLAYING) s_zip_f = fmaxf(0, s_zip_f - ZIP_PER_S * zip_mult * dt);
     needs_sync_out();
     G.awake_acc += dt;
     while (G.awake_acc >= 1) { G.awake_acc -= 1; G.s.age_s++; }
@@ -874,9 +894,13 @@ static void set_stage(stage_t st)
     G.c.R_target = stage_radius();
     if (st == STAGE_KID) G.s.once |= ONCE_KID;
     if (st == STAGE_TEEN) G.s.once |= ONCE_TEEN;
-    if (st == STAGE_GROWN) {
+    if (st >= STAGE_GROWN) {
         G.s.once |= ONCE_GROWN;
         G.s.naps_since_form = 3;   /* a form is chosen at once */
+        if (G.s.form == FORM_NONE) {
+            G.s.form = (uint8_t)evo_form_for_path(evo_leading_path());
+            G.s.hat = form_hat_of(G.s.form);
+        }
     }
     if (st > STAGE_CHOMPLET) cue(1.0f, say_cb, L_GROWN);
 }
@@ -1186,12 +1210,41 @@ static void eat_food(food_t f, bool from_prop)
     case F_DOTS:
         if (full) {
             set_mood(MOOD_HAPPY, 1.5f);
-            say("Tummy full! Try play or talk!");
+            if (G.s.stage >= STAGE_ANCIENT) {
+                say("Wait... did I just eat? I forgot! Give me a nap instead!");
+            } else if (G.s.stage == STAGE_ELDER) {
+                say("Whoa, full! My stomach cannot handle midnight snacks anymore!");
+            } else if (G.s.stage == STAGE_TEEN) {
+                say("Ugh, I am stuffed! Leave me alone, gosh!");
+            } else {
+                say("Tummy full! Try play or talk!");
+            }
             return;
         }
         G.refusals = 0;
         touched_need(0, 42);
-        say_hot(L_FEED);
+        if (G.s.stage >= STAGE_ANCIENT) {
+            static const char *const AF[] = {
+                "Ooh, soup! Wait, a dot! Tasty!",
+                "Yum! Wait... did I eat already?",
+                "My dentures flew out! Caught em!",
+                "Is it Tuesday? I love Tuesday!",
+            };
+            say(AF[irand(4)]);
+        } else if (G.s.stage == STAGE_ELDER) {
+            static const char *const EF[] = {
+                "Ooh, soft! Easy on the dentures!",
+                "Back in my day dots were huge!",
+                "Yum! Beats hospital pudding!",
+            };
+            say(EF[irand(3)]);
+        } else if (G.s.stage == STAGE_TEEN) {
+            say(irand(2) ? "Whatever. Thanks for the snack, I guess." : "Not bad. Could use more chaos.");
+        } else if (G.s.stage == STAGE_KID) {
+            say(irand(2) ? "YUM! More! More! Again!" : "Nom nom! Super energy!");
+        } else {
+            say_hot(L_FEED);
+        }
         award_evo(EVO_FEED, 1, was_hungry);
         break;
     case F_BROCCOLI:
@@ -1658,11 +1711,16 @@ static void chomp_physics(float dt)
                     ty = perch_floor_y(tx, R);
                 }
                 float dx = tx - c->x;
-                float sp = G.pr == PR_POTTERING ? 22 : 42;
+                float sp = G.pr == PR_POTTERING ? 22 :
+                           (G.s.stage >= STAGE_ANCIENT) ? 16 :
+                           (G.s.stage == STAGE_ELDER) ? 24 :
+                           (G.s.stage == STAGE_KID) ? 54 : 42;
                 if (c->candy > 0) sp *= 2.2f;
                 if (fabsf(dx) > 2.0f) {
                     ax += (dx > 0 ? 1.0f : -1.0f) * sp * 3 - c->vx * 3;
-                    if (c->hop <= 0 && irand(45) == 0) c->hop = 0.3f;
+                    int hop_ch = (G.s.stage >= STAGE_ANCIENT) ? 160 : (G.s.stage == STAGE_ELDER) ? 95 :
+                                 (G.s.stage == STAGE_KID) ? 25 : 45;
+                    if (c->hop <= 0 && irand(hop_ch) == 0) c->hop = 0.3f;
                 } else {
                     ax += dx * 6.0f - c->vx * 3.0f;
                 }
@@ -2155,10 +2213,43 @@ static void tap_chomp(void)
     }
     G.s.boops++;
     G.ses.boops++;
-    chomp_hop(0.75f);
+    chomp_hop(G.s.stage >= STAGE_ANCIENT ? 0.35f : G.s.stage == STAGE_ELDER ? 0.50f : 0.75f);
     plat_sfx(SFX_BOOP);
-    set_mood(MOOD_HAPPY, 1.5f);
-    say_hot(L_TAP1);
+    if (G.s.stage >= STAGE_ANCIENT) {
+        static const char *const AB[] = {
+            "Eh? Speak up! Are you mailman?",
+            "Hi Kevin! Wait... who am I?!",
+            "Left the stove on?! What stove?",
+            "Where are my glasses? On my face!",
+            "We ate pixels raw! And liked it!",
+            "Who poked my beard?! A squirrel?",
+        };
+        set_mood(MOOD_LOOKUP, 2.5f);
+        say(AB[irand(6)]);
+    } else if (G.s.stage == STAGE_ELDER) {
+        static const char *const EB[] = {
+            "Hey! Watch the arthritis!",
+            "Kids never poked elders back then!",
+            "Ooh, my lumbago! Got any dots?",
+            "Who is there? Let me get glasses!",
+        };
+        set_mood(MOOD_ANGRY, 1.8f);
+        say(EB[irand(4)]);
+    } else if (G.s.stage == STAGE_TEEN) {
+        static const char *const TB[] = {
+            "Ugh! Stop poking me, it is so embarrassing!",
+            "Do not touch the crest! I spent forever on it!",
+            "Whatever. Do you have snacks or not?",
+        };
+        set_mood(MOOD_ANGRY, 1.5f);
+        say(TB[irand(3)]);
+    } else if (G.s.stage == STAGE_KID) {
+        set_mood(MOOD_LAUGH, 1.8f);
+        say(irand(2) ? "Hehe! Again! Again!" : "Boop! Tag, you are it!");
+    } else {
+        set_mood(MOOD_HAPPY, 1.5f);
+        say_hot(L_TAP1);
+    }
 }
 
 static void stroke_chomp(void)
@@ -2694,18 +2785,23 @@ static bool panel_hit(float x, float y, int *item)
             return true;
         }
         if (G.panel == PANEL_SETUP) {
-            /* Sound row (y: 45..66): 0=OFF, 1=QUIET, 2=LOUD */
-            if (sy >= 45 && sy <= 66 && sx >= 18 && sx <= 137) {
+            /* Sound row (y: 36..54): 0=OFF, 1=QUIET, 2=LOUD */
+            if (sy >= 36 && sy <= 54 && sx >= 18 && sx <= 137) {
                 *item = (sx < 58) ? 0 : (sx < 97 ? 1 : 2);
                 return true;
             }
-            /* NEW EGG row (y: 68..89): item 10 */
-            if (sy >= 68 && sy <= 89 && sx >= 24 && sx <= 131) {
+            /* Passive Voice toggle row (y: 55..73): item 9 (MIC: AUTO / HOLD BOOT) */
+            if (sy >= 55 && sy <= 73 && sx >= 20 && sx <= 134) {
+                *item = 9;
+                return true;
+            }
+            /* NEW EGG row (y: 74..92): item 10 */
+            if (sy >= 74 && sy <= 92 && sx >= 22 && sx <= 132) {
                 *item = 10;
                 return true;
             }
-            /* LIBRARY row (y: 91..113): item 11 */
-            if (sy >= 91 && sy <= 113 && sx >= 24 && sx <= 131) {
+            /* LIBRARY row (y: 93..112): item 11 */
+            if (sy >= 93 && sy <= 112 && sx >= 24 && sx <= 130) {
                 *item = 11;
                 return true;
             }
@@ -2741,6 +2837,15 @@ static void panel_choose(int item)
                 G.reset_confirm = false;
                 set_volume_mode(item);
                 if (item) plat_sfx(SFX_BLIP);
+                return;
+            }
+            if (item == 9) {
+                G.reset_confirm = false;
+                G.s.flags ^= FLAG_VOICE_BTN;
+                save_now("mic mode");
+                plat_sfx(SFX_BLIP);
+                if (G.s.flags & FLAG_VOICE_BTN) say("Button mode! Hold boot to talk.");
+                else say("Always listening! Just talk to me anytime.");
                 return;
             }
             if (item == 10) {
@@ -2874,24 +2979,34 @@ static void speak_goal_tip(void)
         hint("TAP PLAY / SAY GAME", 4);
         return;
     }
-    if (G.s.stage < STAGE_GROWN) {
+    if (G.s.stage < STAGE_ANCIENT) {
         int need = evo_need_for_stage(G.s.stage);
         int left = need - G.s.evo_xp;
         if (left < 1) left = 1;
         const char *nxt = G.s.stage == STAGE_CHOMPLET ? "Kid" :
                           G.s.stage == STAGE_KID ? "Teen" :
-                          evo_form_name(evo_form_for_path(evo_leading_path()));
-        char msg[120];
-        snprintf(msg, sizeof(msg), "%s more %s to evolve into %s!",
-                 num_word(left), left == 1 ? "action" : "actions", nxt);
-        msg[0] = (char)(msg[0] - (msg[0] >= 'a' && msg[0] <= 'z' ? 32 : 0));
+                          G.s.stage == STAGE_TEEN ? evo_form_name(evo_form_for_path(evo_leading_path())) :
+                          G.s.stage == STAGE_GROWN ? "Senior" : "Ancient Oldie";
+        char msg[128];
+        if (G.s.stage == STAGE_ELDER) {
+            snprintf(msg, sizeof(msg), "Back in my day, we walked %s miles to evolve into %s!",
+                     num_word(left), nxt);
+        } else {
+            snprintf(msg, sizeof(msg), "%s more %s to evolve into %s!",
+                     num_word(left), left == 1 ? "action" : "actions", nxt);
+            msg[0] = (char)(msg[0] - (msg[0] >= 'a' && msg[0] <= 'z' ? 32 : 0));
+        }
         say(msg);
         hint("PWR = EVO & WORDS", 4);
     } else {
-        char msg[120];
-        snprintf(msg, sizeof(msg), "I am %s! Hold boot and talk to me!", evo_form_name(G.s.form));
-        say(msg);
-        hint("HOLD BOOT TO TALK!", 4);
+        static const char *const AG[] = {
+            "Eh?! I am Ancient! Wait... why am I standing on these round buttons?!",
+            "My knees predict snacks! Also I forgot what I was saying!",
+            "I am a hundred and... uh... seven! Tell me a joke, sonny!",
+        };
+        set_mood(MOOD_LOOKUP, 2.5f);
+        say(AG[irand(3)]);
+        hint("ANCIENT SENILE LEGEND!", 4);
     }
 }
 
@@ -2910,37 +3025,48 @@ static void speech_event(const game_ev_t *e)
     peak = s_speech.peak;
     plat_unlock();
     (void)prob;
+    bool was_passive = G.listen_passive;
+    G.listen_passive = false;
     G.thinking = false;
     G.last_speech = G.t;
-    handled();
     if (G.pr == PR_EGG) {   /* any input cracks the egg */
-        game_post_simple(EV_BOOT_TAP, 0, 0);
+        if (!was_passive) game_post_simple(EV_BOOT_TAP, 0, 0);
         return;
     }
-    if (G.pr == PR_ASLEEP) wake_up(true, true, "voice");
+    if (G.pr == PR_ASLEEP) {
+        if (was_passive) return;
+        wake_up(true, true, "voice");
+    }
     if (G.oracle) {
         G.oracle = false;
         captions_set(0, "?");
         say_line(L_ORACLE);
         return;
     }
-    if (peak > -4.0f && intent < 0) {
+    if (!was_passive && peak > -4.0f && intent < 0) {
+        handled();
         set_mouth(MOUTH_WIDE, 1.0f);
         say("Whoa, loud! Speak softly. Try: have a snack, or tell me a joke.");
         captions_set(0, "TRY: HAVE A SNACK / JOKE");
         return;
     }
-    if (ms > 2600 && intent < 0) {
+    if (!was_passive && ms > 2600 && intent < 0) {
+        handled();
         speak_voice_help(true);
         return;
     }
-    if (minigame_event(e)) return;
+    if (minigame_event(e)) { handled(); return; }
     int id = intent_id(intent);
     if (id == -1) {
-        /* Never parrot gibberish or say "not a food": speak & show exact phrases Chomp understands! */
-        speak_voice_help(true);
+        /* Passive mode silently ignores unrecognized room noise/TV chatter;
+         * manual BOOT hold speaks exact phrases Chomp understands! */
+        if (!was_passive) {
+            handled();
+            speak_voice_help(true);
+        }
         return;
     }
+    handled();
     if (intent >= 0 && heard[0]) {
         char h[72];
         snprintf(h, sizeof(h), "HEARD: %s", heard);
@@ -2963,25 +3089,37 @@ static void speech_event(const game_ev_t *e)
         award_evo(EVO_TALK, 1, false);
         return;
     case I_AGE: {
-        static const char *const STN[] = {"Egg", "Baby", "Kid", "Teen", "Adult"};
-        char b[96];
-        if (G.s.stage >= STAGE_GROWN) {
-            snprintf(b, sizeof(b), "I am an Adult %s!", evo_form_name(G.s.form));
+        static const char *const STN[] = {"Egg", "Baby", "Kid", "Teen", "Adult", "Senior", "Ancient"};
+        char b[120];
+        if (G.s.stage >= STAGE_ANCIENT) {
+            snprintf(b, sizeof(b), "I am one hundred and... uh... twelve! No, seven! Definitely older than dirt!");
+        } else if (G.s.stage == STAGE_ELDER) {
+            int left = evo_need_for_stage(STAGE_ELDER) - G.s.evo_xp;
+            snprintf(b, sizeof(b), "I am a proud Senior %s! %s more actions until I become Ancient!",
+                     evo_form_name(G.s.form), num_word(left > 0 ? left : 1));
+        } else if (G.s.stage == STAGE_GROWN) {
+            int left = evo_need_for_stage(STAGE_GROWN) - G.s.evo_xp;
+            snprintf(b, sizeof(b), "I am an Adult %s! %s more actions until I become a Senior!",
+                     evo_form_name(G.s.form), num_word(left > 0 ? left : 1));
         } else {
             int left = evo_need_for_stage(G.s.stage) - G.s.evo_xp;
             snprintf(b, sizeof(b), "I am a %s. %s more actions to evolve!",
-                     STN[G.s.stage < 5 ? G.s.stage : 4], num_word(left > 0 ? left : 1));
+                     STN[G.s.stage < STAGE_COUNT ? G.s.stage : STAGE_ANCIENT], num_word(left > 0 ? left : 1));
         }
         say(b);
         award_evo(EVO_TALK, 1, false);
         return;
     }
     case I_TIME:
-        say_line(L_TIME);
+        if (G.s.stage >= STAGE_ANCIENT) say("Four thirty! Early bird bed!");
+        else say_line(L_TIME);
         award_evo(EVO_TALK, 1, false);
         return;
     case I_SLEEP:
-        say("Good night! Cozy nap time.");
+        if (G.s.stage >= STAGE_ANCIENT) say("Bedtime at four?! Zzz... okay!");
+        else if (G.s.stage == STAGE_ELDER) say("Finally! Nap for my old bones!");
+        else if (G.s.stage == STAGE_TEEN) say("Fine! I was gonna stay up, ugh.");
+        else say("Good night! Cozy nap time.");
         cue(1.3f, tuck_cb, 1);
         return;
     case I_WAKE:
@@ -3017,32 +3155,61 @@ static void speech_event(const game_ev_t *e)
         set_mood(MOOD_LOVE, 3);
         for (int i = 0; i < 3; i++)
             prop_add(P_HEART, 0, G.c.x + (i - 1) * 10, G.c.y - G.c.R, 0, -14, PF_FLOAT, 2.0f);
-        say("I love you too! Best friend!");
+        if (G.s.stage >= STAGE_ANCIENT)
+            say("Love you too, toaster! Wait, who?");
+        else if (G.s.stage == STAGE_ELDER)
+            say("Aw, sweetie! Take a butterscotch!");
+        else if (G.s.stage == STAGE_TEEN)
+            say("Ugh, stop! ...Love you too.");
+        else
+            say("I love you too! Best friend!");
         award_evo(EVO_TALK, 1, false);
         return;
     case I_JOKE:
         G.c.laugh = 1.6f;
         touched_need(1, 15);
         award_evo(EVO_TALK, 1, false);
+        if (G.s.stage >= STAGE_ANCIENT) {
+            say(irand(2) ? "Knock knock! ...I forgot! Haha!"
+                         : "Why did dot cross jar? Wait, who?");
+            return;
+        }
+        if (G.s.stage == STAGE_ELDER) {
+            say("A pixel walked in... forgot it!");
+            return;
+        }
         break;
     case I_SCARE:
         set_mood(MOOD_SCARED, 2);
-        chomp_hop(1.2f);
+        chomp_hop(G.s.stage >= STAGE_ANCIENT ? 0.5f : 1.2f);
         G.c.shiver = 1;
-        say("Eek! You scared me! Haha!");
+        if (G.s.stage >= STAGE_ELDER) say("Whoa! Don't sneak up on Grandpa!");
+        else say("Eek! You scared me! Haha!");
         touched_need(1, 10);
         award_evo(EVO_PLAY, 1, false);
         return;
     case I_SAD:
         set_mood(MOOD_LOVE, 3);
         prop_add(P_HEART, 0, G.c.x, G.c.y - G.c.R, 0, -12, PF_FLOAT, 2.0f);
-        say("Aww, here is a hug and a snack crumb!");
+        say(G.s.stage >= STAGE_ELDER ? "Sit by Grandpa! Soup fixes all!"
+                                     : "Aww, here is a hug and a snack crumb!");
         award_evo(EVO_TALK, 1, false);
         return;
     case I_HELLO:
         set_mood(MOOD_HAPPY, 2.5f);
-        chomp_hop(0.7f);
-        say("Hello friend! Tap feed, play, or talk to help me evolve!");
+        chomp_hop(G.s.stage >= STAGE_ANCIENT ? 0.35f : 0.7f);
+        if (G.s.stage >= STAGE_ANCIENT) {
+            say(irand(2) ? "Eh? Hi Gregory! ...Wait, who?"
+                         : "Speak up, sonny! Beard in ears!");
+        } else if (G.s.stage == STAGE_ELDER) {
+            say("Hello! My knees say it will rain!");
+        } else if (G.s.stage == STAGE_TEEN) {
+            say("Yo. What is up. Got any snacks?");
+        } else if (G.s.stage == STAGE_KID) {
+            say("HI!! HI!! Wanna play right now?!");
+        } else {
+            say("Hello friend! Feed, play, or talk!");
+        }
         touched_need(1, 10);
         award_evo(EVO_TALK, 1, false);
         return;
@@ -3215,16 +3382,19 @@ static void handle_event(const game_ev_t *e)
         return;
     case EV_BOOT_TAP: button_tap(); return;
     case EV_LISTEN_START:
-        if (G.pr == PR_EGG) { egg_hit(); return; }
-        handled();
-        if (G.pr == PR_ASLEEP) wake_up(false, true, "talk");   /* you want an answer: always wakes */
-        help_close();   /* trying a phrase from the help: he answers it */
+        if (G.pr == PR_EGG) { if (!e->a) egg_hit(); return; }
+        G.listen_passive = (e->a != 0);
+        if (!G.listen_passive) {
+            handled();
+            if (G.pr == PR_ASLEEP) wake_up(false, true, "talk");   /* manual hold always wakes */
+            help_close();
+            captions_set(0, "");
+            captions_set(1, "");
+        }
         G.listening = true;
         G.listen_t = G.t;
         G.listen_shakes = 0;
         G.oracle = false;
-        captions_set(0, "");
-        captions_set(1, "");
         return;
     case EV_LISTEN_END:
         G.listening = false;
@@ -3364,7 +3534,11 @@ static void handle_event(const game_ev_t *e)
         case SET_STAGE:
             if (G.pr == PR_EGG && v > 0) { G.hatch_hits = 2; egg_hit(); G.script = 0; prop_kill_type(P_LETTER); }
             if (v >= STAGE_KID) { G.first_nap = false; G.s.flags |= FLAG_FIRST_DONE; }   /* past the first session */
-            set_stage((stage_t)clampf(v, 0, 4));
+            if (v >= STAGE_GROWN && G.s.form == FORM_NONE) {
+                G.s.form = (uint8_t)evo_form_for_path(evo_leading_path());
+                G.s.hat = form_hat_of(G.s.form);
+            }
+            set_stage((stage_t)clampf(v, 0, STAGE_ANCIENT));
             G.c.R = G.c.R_target;
             G.c.x = 0;
             G.c.y = perch_floor_y(0, G.c.R);
@@ -3514,6 +3688,49 @@ static void timers_tick(float dt)
     }
 }
 
+/* Autonomous nostalgic & hilarious senile moments for Senior (Stage 5) & Ancient (Stage 6)! */
+static void age_quirk_tick(void)
+{
+    if (G.s.stage < STAGE_ELDER || G.pr != PR_PLAYING || G.game != GAME_NONE ||
+        G.panel != PANEL_CLOSED || G.listening || G.thinking || plat_talking())
+        return;
+    if (G.age_quip_at <= 0) {
+        G.age_quip_at = G.t + (G.s.stage >= STAGE_ANCIENT ? 38.0f : 55.0f);
+        return;
+    }
+    if (G.t < G.age_quip_at) return;
+    G.age_quip_at = G.t + (G.s.stage >= STAGE_ANCIENT ? (40.0f + frand() * 25.0f) : (60.0f + frand() * 30.0f));
+    if (G.s.stage >= STAGE_ANCIENT) {
+        int q = irand(5);
+        if (q == 0) {
+            set_mood(MOOD_SLEEPY, 2.2f);
+            G.c.yawn = 1.2f;
+            say("Not sleeping! Just resting eyes!");
+        } else if (q == 1) {
+            set_mood(MOOD_LOOKUP, 2.8f);
+            say("Where are my glasses? On my face!");
+        } else if (q == 2) {
+            set_mood(MOOD_LOOKUP, 2.5f);
+            chomp_hop(0.35f);
+            say("Why am I on this button? Snack?");
+        } else if (q == 3) {
+            set_mood(MOOD_HAPPY, 2.5f);
+            say("Hi fridge! Dot? Wait, not fridge!");
+        } else {
+            set_mood(MOOD_ANGRY, 2.2f);
+            say("Back in my day we had one pixel!");
+        }
+    } else {
+        static const char *const SQ[] = {
+            "Back in my day this jar was square!",
+            "My left knee tingles! Snack time!",
+            "Just resting my old bones!",
+        };
+        set_mood(MOOD_LOOKUP, 2.0f);
+        say(SQ[irand(3)]);
+    }
+}
+
 void game_tick(float t, float dt, const game_motion_t *m)
 {
     G.t = t;
@@ -3541,6 +3758,7 @@ void game_tick(float t, float dt, const game_motion_t *m)
         mess_tick(dt);
         script_tick();
         minigame_tick(dt);
+        age_quirk_tick();
     }
     plant_tick();
     G.save_acc += dt;
@@ -3590,16 +3808,25 @@ uint8_t game_brightness(void) { return (uint8_t)fminf(255, brightness_raw() * s_
 
 bool game_wants_listen(void) { return G.pr != PR_PAUSE; }
 
+bool game_wants_passive(void)
+{
+    if (G.s.flags & FLAG_VOICE_BTN) return false;
+    if (G.pr != PR_PLAYING && G.pr != PR_POTTERING) return false;
+    if (G.game != GAME_NONE) return false;
+    return G.panel == PANEL_CLOSED || G.panel == PANEL_WORDS;
+}
+
 void game_status(char *buf, int n)
 {
     static const char *const PR[] = {"egg", "playing", "pottering", "dozing", "asleep", "pause"};
     snprintf(buf, n,
              "%s stage %d form %d evo %d/%d paths %d,%d,%d,%d | tummy %d fun %d zip %d mess %d | "
-             "panel %d game %d ask %d | sound %s | chomp (%.0f,%.0f) R %.0f",
+             "panel %d game %d ask %d | sound %s mic %s | chomp (%.0f,%.0f) R %.0f",
              PR[G.pr], G.s.stage, G.s.form, G.s.evo_xp, evo_need_for_stage(G.s.stage),
              G.s.path_pts[0], G.s.path_pts[1], G.s.path_pts[2], G.s.path_pts[3],
              G.s.tummy, G.s.fun, G.s.zip, G.s.mess, (int)G.panel, G.game, G.ask,
              G.volume_mode == 0 ? "off" : G.volume_mode == 1 ? "quiet" : "loud",
+             (G.s.flags & FLAG_VOICE_BTN) ? "btn" : "auto",
              G.c.x, G.c.y, G.c.R);
 }
 
@@ -3638,7 +3865,7 @@ void game_init(void)
         }
         if (gap > DUST_GAP_S && G.s.stage >= STAGE_KID) G.s.dust = 1;
         G.s.wish = 0;   /* v2.0 replaces opaque wishes with clear action goals */
-        if (G.s.stage == STAGE_GROWN && G.s.form == FORM_NONE) {
+        if (G.s.stage >= STAGE_GROWN && G.s.form == FORM_NONE) {
             G.s.form = (uint8_t)evo_form_for_path(evo_leading_path());
             G.s.hat = form_hat_of(G.s.form);
         }

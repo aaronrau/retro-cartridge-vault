@@ -274,6 +274,28 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
         blit_icon16(B, ox, oy, BT_ICON);
         break;
     }
+    case 12: { /* DISCO DROP: Sparkling 3D Chrome Disco Ball + Neon Circular Tetris Arcs */
+        static const char *const DD_ICON[16] = {
+            "KKKKKccccccKKKKK",
+            "KKKccKKKKKKYYKKK",
+            "KKcKKWKKKKKKYYKK",
+            "KcKKKWWKSSKKKYYK",
+            "KcKKKSWSWWSKKKYK",
+            "KKKKKWSWSWSKKKKK",
+            "KRKKKSWSSWSKKGKK",
+            "KRKKKWSWWWSKKGKK",
+            "KRKKKSSWSWSKKGKK",
+            "KRKKKKSSDSKKKGKK",
+            "KKKKKKKSSKKKKGKK",
+            "KOKKKKKKKKKKKGKK",
+            "KOOKKKWKKKWKKOKK",
+            "KKOOKKKKKKKOOKKK",
+            "KKKOOOKKKOOOKKKK",
+            "KKKKKRRRRRKKKKKK",
+        };
+        blit_icon16(B, ox, oy, DD_ICON);
+        break;
+    }
     default: /* GENERIC RETRO GAME STAR */
         fill_rect(B, ox + 6, oy + 2, 4, 12, P_GOLD);
         fill_rect(B, ox + 2, oy + 6, 12, 4, P_GOLD);

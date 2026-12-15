@@ -564,16 +564,17 @@ static void draw_egg(const band_t *B)
     }
 }
 
-/* Draw unmistakable stage & Adult-form features BEHIND Chomp's body (cape, wings, bunny ears, feet, arms) */
+/* Draw unmistakable stage & Adult-form features BEHIND Chomp's body (cape, wings, bunny ears, hair tufts, cane, feet) */
 static void draw_form_back(const band_t *B, int cx, int cy, float rx, float ry, uint8_t col)
 {
     stage_t st = (stage_t)G.s.stage;
     form_t fm = (st >= STAGE_GROWN) ? (form_t)G.s.form : FORM_NONE;
-    float bob = sinf(G.t * 7.0f);
+    float spd = (st >= STAGE_ANCIENT) ? 2.6f : (st >= STAGE_ELDER) ? 4.2f : (st == STAGE_KID) ? 9.5f : 7.0f;
+    float bob = sinf(G.t * spd);
 
     /* STAR CHAMP: Fluttering red superhero cape behind body */
     if (fm == FORM_WOBBLER) {
-        float fl = sinf(G.t * 10.0f) * 2.5f;
+        float fl = sinf(G.t * (st >= STAGE_ELDER ? 5.0f : 10.0f)) * 2.5f;
         fill_tri(B, cx - rx * 0.75f, cy - ry * 0.2f, cx + rx * 0.75f, cy - ry * 0.2f,
                  cx - rx * 1.35f + fl, cy + ry * 1.05f, C_RED);
         fill_tri(B, cx - rx * 0.75f, cy - ry * 0.2f, cx + rx * 0.75f, cy - ry * 0.2f,
@@ -582,17 +583,30 @@ static void draw_form_back(const band_t *B, int cx, int cy, float rx, float ry, 
 
     /* SWEETIE: Tall fluffy pink bunny ears + fluttering white angel wings! */
     if (fm == FORM_SOFTIE) {
-        int wf = (int)lroundf(sinf(G.t * 8.0f) * 2.5f);
+        int wf = (int)lroundf(sinf(G.t * (st >= STAGE_ELDER ? 4.5f : 8.0f)) * 2.5f);
         /* Left & right angel wings */
         fill_ellipse(B, cx - (int)(rx + 5), cy - 2 + wf, 6, 4, C_WHITE);
         fill_ellipse(B, cx - (int)(rx + 4), cy + 3 + wf, 4, 3, C_CREAM);
         fill_ellipse(B, cx + (int)(rx + 5), cy - 2 + wf, 6, 4, C_WHITE);
         fill_ellipse(B, cx + (int)(rx + 4), cy + 3 + wf, 4, 3, C_CREAM);
-        /* Tall fluffy bunny ears rising high above head */
-        fill_ellipse(B, cx - (int)(rx * 0.48f), cy - (int)(ry + 8), 4, 10, C_PNK);
-        fill_ellipse(B, cx - (int)(rx * 0.48f), cy - (int)(ry + 7), 2, 7, C_CREAM);
-        fill_ellipse(B, cx + (int)(rx * 0.48f), cy - (int)(ry + 8), 4, 10, C_PNK);
-        fill_ellipse(B, cx + (int)(rx * 0.48f), cy - (int)(ry + 7), 2, 7, C_CREAM);
+        /* Tall fluffy bunny ears rising high above head (silver-tipped in old age!) */
+        uint8_t ecol = (st >= STAGE_ANCIENT) ? C_CREAM : C_PNK;
+        fill_ellipse(B, cx - (int)(rx * 0.48f), cy - (int)(ry + 8), 4, 10, ecol);
+        fill_ellipse(B, cx - (int)(rx * 0.48f), cy - (int)(ry + 7), 2, 7, C_WHITE);
+        fill_ellipse(B, cx + (int)(rx * 0.48f), cy - (int)(ry + 8), 4, 10, ecol);
+        fill_ellipse(B, cx + (int)(rx * 0.48f), cy - (int)(ry + 7), 2, 7, C_WHITE);
+    }
+
+    /* SENIOR & ANCIENT: Fluffy silver-white side hair tufts poking out by the temples! */
+    if (st >= STAGE_ELDER) {
+        int tr = (st >= STAGE_ANCIENT) ? 5 : 4;
+        uint8_t hcol = (st >= STAGE_ANCIENT) ? C_WHITE : C_GRY;
+        fill_circle(B, cx - (int)(rx * 0.92f), cy - (int)(ry * 0.42f), tr, hcol);
+        fill_circle(B, cx + (int)(rx * 0.92f), cy - (int)(ry * 0.42f), tr, hcol);
+        if (st >= STAGE_ANCIENT) {
+            fill_circle(B, cx - (int)(rx * 0.80f), cy - (int)(ry * 0.65f), 3, C_CREAM);
+            fill_circle(B, cx + (int)(rx * 0.80f), cy - (int)(ry * 0.65f), 3, C_CREAM);
+        }
     }
 
     /* KID & TEEN: Cute round side ear-nubs */
@@ -604,35 +618,43 @@ static void draw_form_back(const band_t *B, int cx, int cy, float rx, float ry, 
         fill_circle(B, cx + (int)(rx * 0.76f), cy - (int)(ry * 0.65f), er - 2, C_BLUSH);
     }
 
-    /* TEEN & ADULTS: Expressive little arms on left/right sides */
+    /* TEEN, ADULTS & ELDERS: Expressive little arms + wooden spoon / walking cane! */
     if (st >= STAGE_TEEN && fm != FORM_SOFTIE) {
         int aw = (int)lroundf(bob * (G.c.dance > 0 || G.c.hop > 0 ? 3.5f : 1.2f));
         uint8_t acol = (fm == FORM_SIR) ? C_HAT_DK : (uint8_t)(col + 1);
         fill_ellipse(B, cx - (int)(rx + 3), cy + 2 - aw, 4, 3, acol);
         fill_ellipse(B, cx + (int)(rx + 3), cy + 2 + aw, 4, 3, acol);
-        /* CHEF CHONK holds a wooden spoon in right hand! */
-        if (fm == FORM_CHONK) {
+        /* CHEF CHONK (adult): wooden spoon; SENIOR/ANCIENT (any form!): grandpa walking cane! */
+        if (st >= STAGE_ELDER || fm == FORM_SIR) {
+            int sx = cx + (int)(rx + 6), sy = cy + 2;
+            thick_line(B, (float)sx, (float)(sy - 4), (float)sx, (float)(sy + 14), 0.9f, C_BROWN);
+            fill_circle(B, sx + 2, sy - 4, 2, (st >= STAGE_ANCIENT) ? C_GOLD : C_TAN);
+            hspan(B, sy - 5, sx, sx + 4, (st >= STAGE_ANCIENT) ? C_GOLD : C_TAN);
+        } else if (fm == FORM_CHONK) {
             int sx = cx + (int)(rx + 6), sy = cy - 4 + aw;
             thick_line(B, (float)sx, (float)(sy + 7), (float)(sx + 2), (float)(sy - 6), 0.9f, C_BROWN);
             fill_ellipse(B, sx + 2, sy - 7, 3, 4, C_TAN);
         }
-        /* SIR CHOMPS holds a gentleman's walking cane! */
-        if (fm == FORM_SIR) {
-            int sx = cx + (int)(rx + 6), sy = cy + 2;
-            thick_line(B, (float)sx, (float)(sy - 4), (float)sx, (float)(sy + 14), 0.9f, C_BROWN);
-            fill_circle(B, sx + 2, sy - 4, 2, C_GOLD);
-            hspan(B, sy - 5, sx, sx + 4, C_GOLD);
-        }
+    } else if (st >= STAGE_ELDER && fm == FORM_SOFTIE) {
+        /* Even Grandma Sweetie gets a dainty golden walking cane! */
+        int sx = cx + (int)(rx + 6), sy = cy + 3;
+        thick_line(B, (float)sx, (float)(sy - 3), (float)sx, (float)(sy + 13), 0.8f, C_BROWN);
+        fill_circle(B, sx + 2, sy - 3, 2, C_GOLD);
     }
 
-    /* KID, TEEN & ADULTS: Cute feet / shoes peeking out underneath! */
+    /* KID..ANCIENT: Cute feet / cozy grandpa slippers peeking out underneath! */
     if (st >= STAGE_KID) {
-        int lk = (int)lroundf(bob * 1.5f);
-        uint8_t fcol = (fm == FORM_WOBBLER) ? C_RED : (fm == FORM_SIR) ? C_HAT_DK : (uint8_t)(col + 1);
+        int lk = (int)lroundf(bob * (st >= STAGE_ANCIENT ? 0.8f : 1.5f));
+        uint8_t fcol = (st >= STAGE_ELDER) ? C_BROWN
+                     : (fm == FORM_WOBBLER) ? C_RED
+                     : (fm == FORM_SIR) ? C_HAT_DK : (uint8_t)(col + 1);
         int fx = (int)(rx * 0.45f), fy = (int)(ry + 2);
         fill_ellipse(B, cx - fx, cy + fy + lk, 5, 3, fcol);
         fill_ellipse(B, cx + fx, cy + fy - lk, 5, 3, fcol);
-        if (fm == FORM_WOBBLER) {   /* white sneaker stripes */
+        if (st >= STAGE_ELDER) {   /* fuzzy cream grandpa slipper trim */
+            hspan(B, cy + fy - 1 + lk, cx - fx - 3, cx - fx + 3, C_CREAM);
+            hspan(B, cy + fy - 1 - lk, cx + fx - 3, cx + fx + 3, C_CREAM);
+        } else if (fm == FORM_WOBBLER) {   /* white sneaker stripes */
             hspan(B, cy + fy + lk, cx - fx - 3, cx - fx + 3, C_WHITE);
             hspan(B, cy + fy - lk, cx + fx - 3, cx + fx + 3, C_WHITE);
         }
@@ -688,55 +710,104 @@ static void draw_form_front(const band_t *B, int cx, int cy, float rx, float ry,
 
     if (st < STAGE_GROWN) return;
 
-    /* 1. CHEF CHONK (FEED Path): Tall Puffy White Chef Toque + Curly Mustache! */
+    /* 1. CHEF CHONK (FEED Path): Tall Puffy White Chef Toque + Mustache (turns silver in old age!) */
     if (fm == FORM_CHONK) {
         int my = cy + (int)(2 * k);
-        fill_ellipse(B, cx - 5, my, 5, 2, C_BROWN);
-        fill_ellipse(B, cx + 5, my, 5, 2, C_BROWN);
-        fill_circle(B, cx - 10, my - 1, 1, C_BROWN_DK);
-        fill_circle(B, cx + 10, my - 1, 1, C_BROWN_DK);
+        uint8_t mcol = (st >= STAGE_ELDER) ? C_WHITE : C_BROWN;
+        uint8_t mtip = (st >= STAGE_ELDER) ? C_GRY : C_BROWN_DK;
+        fill_ellipse(B, cx - 5, my, 5, 2, mcol);
+        fill_ellipse(B, cx + 5, my, 5, 2, mcol);
+        fill_circle(B, cx - 10, my - 1, 1, mtip);
+        fill_circle(B, cx + 10, my - 1, 1, mtip);
         rect(B, cx - 11, top_y - 5, 23, 6, C_WHITE);
         hspan(B, top_y, cx - 11, cx + 12, C_GRY);
         fill_circle(B, cx - 7, top_y - 9, 6, C_WHITE);
         fill_circle(B, cx,     top_y - 12, 7, C_WHITE);
         fill_circle(B, cx + 7, top_y - 9, 6, C_WHITE);
-        return;
-    }
-
-    /* 2. STAR CHAMP (PLAY Path): Cool Star Visor + Spinning Propeller Cap + Orbiting Stars! */
-    if (fm == FORM_WOBBLER) {
-        int vy = cy - (int)(19 * k);
-        rect(B, cx - (int)(rx * 0.72f), vy - 2, (int)(rx * 1.44f), 4, C_GOLD);
-        rect(B, cx - (int)(rx * 0.55f), vy - 1, (int)(rx * 1.10f), 2, C_CYAN);
+    } else if (fm == FORM_WOBBLER) {
+        /* 2. STAR CHAMP (PLAY Path): Star Visor (replaces with reading glasses in old age!) + Propeller Cap */
+        if (st < STAGE_ELDER) {
+            int vy = cy - (int)(19 * k);
+            rect(B, cx - (int)(rx * 0.72f), vy - 2, (int)(rx * 1.44f), 4, C_GOLD);
+            rect(B, cx - (int)(rx * 0.55f), vy - 1, (int)(rx * 1.10f), 2, C_CYAN);
+        }
         draw_hat(B, HAT_PROP, cx, top_y, R * 1.08f);
         for (int i = 0; i < 2; i++) {
-            float a = G.t * 3.0f + i * PI_F;
+            float a = G.t * (st >= STAGE_ELDER ? 1.5f : 3.0f) + i * PI_F;
             int sx = cx + (int)lroundf(cosf(a) * (rx + 9));
             int oy = cy + (int)lroundf(sinf(a) * (ry * 0.55f)) - 4;
             hspan(B, oy, sx - 2, sx + 3, C_GOLD);
             rect(B, sx, oy - 2, 1, 5, C_GOLD);
         }
-        return;
-    }
-
-    /* 3. SWEETIE (TALK & LOVE Path): Big Red-Pink Ribbon Bow + Floating Heart! */
-    if (fm == FORM_SOFTIE) {
+    } else if (fm == FORM_SOFTIE) {
+        /* 3. SWEETIE (TALK & LOVE Path): Big Red-Pink Ribbon Bow + Floating Heart! */
         draw_hat(B, HAT_BOW, cx, top_y - 2, R * 1.15f);
         int hy = cy - (int)(ry * 0.65f) + (int)lroundf(sinf(G.t * 4.0f) * 3.0f);
         blit8(B, cx + (int)(rx + 4), hy, HEART, 7, 6, C_HEART);
-        return;
-    }
-
-    /* 4. SIR CHOMPS (CARE Path): Gold Monocle & Chain + Handlebar Mustache + Tall Victorian Top Hat! */
-    if (fm == FORM_SIR) {
+    } else if (fm == FORM_SIR) {
+        /* 4. SIR CHOMPS (CARE Path): Gold Monocle & Chain + Mustache + Tall Victorian Top Hat! */
         int my = cy + (int)(2 * k);
-        fill_ellipse(B, cx - 5, my, 5, 2, C_BROWN_DK);
-        fill_ellipse(B, cx + 5, my, 5, 2, C_BROWN_DK);
+        uint8_t mcol = (st >= STAGE_ELDER) ? C_WHITE : C_BROWN_DK;
+        fill_ellipse(B, cx - 5, my, 5, 2, mcol);
+        fill_ellipse(B, cx + 5, my, 5, 2, mcol);
         int ex2 = cx + (int)lroundf(13 * k), ey2 = cy - (int)lroundf(14 * k);
         ring_circle(B, ex2, ey2, gfx_maxi(5, (int)lroundf(8 * k)), C_GOLD);
         thick_line(B, (float)(ex2 + (int)(7 * k)), (float)(ey2 + 3), (float)(ex2 + (int)(8 * k)), (float)(ey2 + 16), 0.5f, C_GOLD);
         draw_hat(B, HAT_TOP, cx, top_y, R * 1.15f);
-        return;
+    }
+
+    /* SENIOR (Stage 5) & ANCIENT (Stage 6): Bushy white eyebrows, spectacles & flowing white beard! */
+    if (st >= STAGE_ELDER) {
+        int ex1 = cx - (int)lroundf(13 * k), ex2 = cx + (int)lroundf(13 * k);
+        int ey  = cy - (int)lroundf(14 * k);
+        /* Round grandpa reading glasses (unless Sir Chomps already has his monocle on right eye) */
+        int gr = gfx_maxi(4, (int)lroundf(7.5f * k));
+        if (fm != FORM_SIR) {
+            ring_circle(B, ex1, ey, gr, C_ICE);
+            ring_circle(B, ex2, ey, gr, C_ICE);
+            hspan(B, ey, ex1 + gr, ex2 - gr + 1, C_ICE);
+        }
+        /* Bushy silver-white eyebrows overhanging the eyes! */
+        int by = ey - gr - 1;
+        if (st >= STAGE_ANCIENT) {
+            fill_ellipse(B, ex1, by, 6, 2, C_WHITE);
+            fill_ellipse(B, ex2, by, 6, 2, C_WHITE);
+        } else {
+            thick_line(B, (float)(ex1 - 4), (float)(by + 1), (float)(ex1 + 4), (float)(by - 1), 0.9f, C_WHITE);
+            thick_line(B, (float)(ex2 - 4), (float)(by - 1), (float)(ex2 + 4), (float)(by + 1), 0.9f, C_WHITE);
+        }
+        /* Facial hair: trimmed grandpa goatee for Senior; HUGE flowing wizard beard for Ancient (pearls for Grandma Sweetie!) */
+        if (st == STAGE_ELDER && fm != FORM_SOFTIE) {
+            int gy = cy + (int)(ry * 0.72f);
+            fill_ellipse(B, cx, gy, 5, 4, C_WHITE);
+            fill_ellipse(B, cx, gy + 2, 3, 2, C_CREAM);
+        } else if (st >= STAGE_ANCIENT && fm == FORM_SOFTIE) {
+            /* Grandma Sweetie: lovely white pearl necklace + floating senile '?'! */
+            for (int i = -2; i <= 2; i++) {
+                int px = cx + i * 4;
+                int py = cy + (int)(ry * 0.66f) + (i * i) / 2;
+                fill_circle(B, px, py, 2, C_CREAM);
+                rect(B, px, py - 1, 1, 1, C_WHITE);
+            }
+            if (G.c.mood == MOOD_LOOKUP || (((int)(G.t * 0.5f)) % 4 == 0)) {
+                int qy = top_y - 11 + (int)lroundf(sinf(G.t * 3.0f) * 2.0f);
+                draw_text(B, "?", cx - (int)(rx * 0.95f) - 4, qy, C_GOLD);
+            }
+        } else if (st >= STAGE_ANCIENT) {
+            int sw = (int)lroundf(sinf(G.t * 2.2f) * 1.2f);
+            int by0 = cy + (int)(ry * 0.42f);
+            fill_tri(B, (float)(cx - 10), (float)by0, (float)(cx + 10), (float)by0,
+                     (float)(cx + sw), (float)(cy + (int)(ry * 1.18f)), C_WHITE);
+            fill_circle(B, cx - 6, by0 + 2, 4, C_WHITE);
+            fill_circle(B, cx + 6, by0 + 2, 4, C_WHITE);
+            fill_circle(B, cx,     by0 + 4, 5, C_WHITE);
+            fill_circle(B, cx + sw, cy + (int)(ry * 0.95f), 4, C_CREAM);
+            /* Cute senile floating '?' thought mark when Ancient Chomp is pondering/forgetting! */
+            if (G.c.mood == MOOD_LOOKUP || (((int)(G.t * 0.5f)) % 4 == 0)) {
+                int qy = top_y - 11 + (int)lroundf(sinf(G.t * 3.0f) * 2.0f);
+                draw_text(B, "?", cx - (int)(rx * 0.95f) - 4, qy, C_GOLD);
+            }
+        }
     }
 }
 
@@ -1214,7 +1285,16 @@ static void draw_tamagotchi_hud(const band_t *B)
     } else if (G.thinking) {
         snprintf(top, sizeof(top), "THINKING");
         tcol = C_GOLD;
-    } else if (G.s.stage >= STAGE_GROWN) {
+    } else if (G.s.stage >= STAGE_ANCIENT) {
+        static const char *const ON[] = {"OLDIE", "OLD SIR", "OLD GREM", "OLD CHEF", "OLD STAR", "OLD GRAN", "OLD DUST"};
+        int fi = G.s.form < FORM_COUNT ? G.s.form : 0;
+        snprintf(top, sizeof(top), "%.8s", ON[fi]);
+        tcol = C_CREAM;
+    } else if (G.s.stage == STAGE_ELDER) {
+        int need = evo_need_for_stage(STAGE_ELDER);
+        snprintf(top, sizeof(top), "SR %d/%d", G.s.evo_xp, need);
+        tcol = (G.evo_flash_t > 0 && (((int)(G.t * 10)) & 1)) ? C_WHITE : C_ICE;
+    } else if (G.s.stage == STAGE_GROWN) {
         snprintf(top, sizeof(top), "%.10s", evo_form_name(G.s.form));
         tcol = (G.s.form == FORM_SOFTIE) ? C_HEART : (G.s.form == FORM_WOBBLER) ? C_CYAN : C_GOLD;
     } else {
@@ -1223,7 +1303,15 @@ static void draw_tamagotchi_hud(const band_t *B)
         snprintf(top, sizeof(top), "%s %d/%d", STN[G.s.stage < 5 ? G.s.stage : 4], G.s.evo_xp, need);
         tcol = (G.evo_flash_t > 0 && (((int)(G.t * 10)) & 1)) ? C_WHITE : C_GOLD;
     }
-    draw_text(B, top, LC - text_width(top) / 2, 11, tcol);
+    int tx = LC - text_width(top) / 2;
+    draw_text(B, top, tx, 11, tcol);
+
+    /* Subtle cyan mic-ready dot cleanly left of top HUD text (never overlaps long form titles!) */
+    if (!G.listening && !G.thinking && game_wants_passive()) {
+        int dx = tx - 5;
+        if (dx < LC - 34) dx = LC - 34;
+        fill_circle(B, dx, 15, 2, C_CYAN);
+    }
 
     /* Steady crisp attention call '!' safely inside circular bezel (awake only, zero flicker/tile churn) */
     bool call = (G.pr != PR_ASLEEP) &&
@@ -1242,11 +1330,11 @@ static void draw_tamagotchi_hud(const band_t *B)
         int pos = ((int)(G.t * 48.0f)) % 40;
         rect(B, LC - 28, 20, 56, 3, C_BAR_BG);
         rect(B, LC - 28 + pos, 20, 16, 3, C_GOLD);
-    } else if (G.s.stage < STAGE_GROWN) {
+    } else if (G.s.stage < STAGE_ANCIENT) {
         int need = evo_need_for_stage(G.s.stage);
         int pct = (need <= 0) ? 100 : (G.s.evo_xp * 100 / need);
         rect(B, LC - 26, 20, 52, 2, C_BAR_BG);
-        if (pct > 0) rect(B, LC - 26, 20, (52 * pct) / 100, 2, C_GOLD);
+        if (pct > 0) rect(B, LC - 26, 20, (52 * pct) / 100, 2, (G.s.stage >= STAGE_ELDER) ? C_ICE : C_GOLD);
     }
 }
 
@@ -1426,13 +1514,15 @@ static void draw_panel(const band_t *B)
         else if (G.s.stage == STAGE_CHOMPLET) snprintf(hdr, sizeof(hdr), "BABY->KID %d/%d", G.s.evo_xp, need);
         else if (G.s.stage == STAGE_KID) snprintf(hdr, sizeof(hdr), "KID->TEEN %d/%d", G.s.evo_xp, need);
         else if (G.s.stage == STAGE_TEEN) snprintf(hdr, sizeof(hdr), "TEEN->ADULT %d/%d", G.s.evo_xp, need);
-        else snprintf(hdr, sizeof(hdr), "ADULT: %.10s", evo_form_name(G.s.form));
-        draw_text(B, hdr, LC - text_width(hdr) / 2, 37, C_GOLD);
+        else if (G.s.stage == STAGE_GROWN) snprintf(hdr, sizeof(hdr), "ADULT->SR %d/%d", G.s.evo_xp, need);
+        else if (G.s.stage == STAGE_ELDER) snprintf(hdr, sizeof(hdr), "SR->OLDIE %d/%d", G.s.evo_xp, need);
+        else snprintf(hdr, sizeof(hdr), "ANCIENT OLDIE!");
+        draw_text(B, hdr, LC - text_width(hdr) / 2, 37, (G.s.stage >= STAGE_ELDER) ? C_ICE : C_GOLD);
 
         /* Main stage progress bar */
-        int pct = (G.s.stage >= STAGE_GROWN || need <= 0) ? 100 : (G.s.evo_xp * 100 / need);
+        int pct = (G.s.stage >= STAGE_ANCIENT || need <= 0) ? 100 : (G.s.evo_xp * 100 / need);
         rect(B, 25, 46, 105, 5, C_BAR_BG);
-        if (pct > 0) rect(B, 25, 46, (105 * pct) / 100, 5, (G.s.stage >= STAGE_GROWN) ? C_CYAN : C_GOLD);
+        if (pct > 0) rect(B, 25, 46, (105 * pct) / 100, 5, (G.s.stage >= STAGE_ANCIENT) ? C_CREAM : (G.s.stage >= STAGE_ELDER) ? C_ICE : C_GOLD);
 
         /* 4 clear action-driven Adult paths! */
         int lead = evo_leading_path();
@@ -1468,7 +1558,8 @@ static void draw_panel(const band_t *B)
     /* 2nd-button (PWR) Tab 2: EXACT VOICE WORDS CHOMP UNDERSTANDS */
     if (G.panel == PANEL_WORDS) {
         draw_menu_chrome(B, 1);
-        draw_text(B, "HOLD BOOT & SAY:", LC - text_width("HOLD BOOT & SAY:") / 2, 37, C_CYAN);
+        const char *wh = (G.s.flags & FLAG_VOICE_BTN) ? "HOLD BOOT & SAY:" : "JUST SAY ANYTIME:";
+        draw_text(B, wh, LC - text_width(wh) / 2, 37, C_CYAN);
         static const struct { const char *w; uint8_t c; } W[6] = {
             {"SNACK / FEED ME",    C_ORANGE},
             {"PLAY / PLAY A GAME", C_HEART},
@@ -1484,22 +1575,26 @@ static void draw_panel(const band_t *B)
         return;
     }
 
-    /* 2nd-button (PWR) Tab 3: SETUP (Sound / New Egg / Library) */
+    /* 2nd-button (PWR) Tab 3: SETUP (Sound / Mic Mode / New Egg / Library) */
     if (G.panel == PANEL_SETUP) {
         draw_menu_chrome(B, 2);
-        draw_text(B, "SOUND VOLUME", LC - text_width("SOUND VOLUME") / 2, 37, C_HEARD);
         static const char *const SL[3] = {"OFF", "QUIET", "LOUD"};
         for (int i = 0; i < 3; i++) {
             int bx = 20 + i * 39;
             bool sel = (i == G.volume_mode);
-            draw_btn_box(B, bx, 47, 37, 16, sel ? C_PANEL_HI : C_PANEL, sel ? C_GOLD : C_PANEL_HI,
+            draw_btn_box(B, bx, 37, 37, 15, sel ? C_PANEL_HI : C_PANEL, sel ? C_GOLD : C_PANEL_HI,
                          SL[i], sel ? C_GOLD : C_ICON);
         }
-        draw_btn_box(B, 26, 70, 103, 16, G.reset_confirm ? C_RED_SH : C_PANEL,
+        bool mic_auto = !(G.s.flags & FLAG_VOICE_BTN);
+        draw_btn_box(B, 22, 56, 110, 15, mic_auto ? C_PANEL_HI : C_PANEL,
+                     mic_auto ? C_CYAN : C_PANEL_HI,
+                     mic_auto ? "MIC: ALWAYS ON" : "MIC: HOLD BOOT",
+                     mic_auto ? C_CYAN : C_ICON);
+        draw_btn_box(B, 24, 75, 106, 15, G.reset_confirm ? C_RED_SH : C_PANEL,
                      G.reset_confirm ? C_GOLD : C_RED,
                      G.reset_confirm ? "TAP TO CONFIRM!" : "NEW EGG (RESET)",
                      G.reset_confirm ? C_WHITE : C_SAY);
-        draw_btn_box(B, 26, 93, 103, 16, C_PANEL, C_GOLD, "GAME LIBRARY", C_GOLD);
+        draw_btn_box(B, 26, 94, 102, 15, C_PANEL, C_GOLD, "GAME LIBRARY", C_GOLD);
         return;
     }
 }

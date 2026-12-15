@@ -118,7 +118,70 @@ flat
 
 sheet v2_evolutions.png 4
 
-# 9. Regression test: hungry attention call lasting >30s must NEVER freeze/loop!
+# 9. Old Age Growth Stages: SENIOR (Stage 5) & ANCIENT SENILE OLDIE (Stage 6)!
+set STAGE 5
+set FORM 3
+wait 0.6
+snap senior_chef
+expect stage == 5
+
+set FORM 5
+wait 0.5
+snap senior_gran
+
+# Senior EVO path panel
+pwr
+wait 0.3
+snap senior_evo_panel
+pwr
+pwr
+pwr
+wait 0.3
+
+# Ancient Senile Oldie across all 4 heritage forms + hilarious senile dialogue!
+set STAGE 6
+set FORM 3
+wait 0.6
+expect stage == 6
+snap ancient_chef
+
+set FORM 4
+wait 0.5
+snap ancient_star
+
+set FORM 5
+wait 0.5
+snap ancient_gran
+
+set FORM 1
+wait 0.5
+snap ancient_sir
+
+# Test senile dialogue: voice HELLO + JOKE + boop tap!
+hear HELLO 800 0.95
+wait 0.5
+snap ancient_hello
+
+hear JOKE 800 0.95
+wait 0.5
+snap ancient_joke
+
+tap 77 95
+wait 0.5
+snap ancient_boop
+
+# Ancient EVO path panel
+pwr
+wait 0.3
+snap ancient_evo_panel
+pwr
+pwr
+pwr
+wait 0.3
+
+sheet v2_old_age.png 4
+
+# 10. Regression test: hungry attention call lasting >30s must NEVER freeze/loop!
 set TUMMY 20
 wait 32
 expect ask == 1
