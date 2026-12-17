@@ -71,15 +71,15 @@ bool lib_has_update(const lib_game_t *g)
 
 bool lib_has_save(int idx)
 {
-    if (idx < 0 || idx >= L.ngames || idx >= 16) return false;
+    if (idx < 0 || idx >= L.ngames || idx >= LIB_MAX_GAMES) return false;
     return (L.save_mask & (1u << idx)) != 0;
 }
 
 static void refresh_save_mask(void)
 {
-    uint16_t mask = 0;
-    for (int i = 0; i < L.ngames && i < 16; i++) {
-        if (plat_has_save(L.games[i].id)) mask |= (uint16_t)(1u << i);
+    uint32_t mask = 0;
+    for (int i = 0; i < L.ngames && i < LIB_MAX_GAMES; i++) {
+        if (plat_has_save(L.games[i].id)) mask |= (1u << i);
     }
     L.save_mask = mask;
 }
@@ -120,7 +120,11 @@ static void seed_offline_slot_entry(void)
     else if (!strcmp(g->id, "isekai"))    { g->shell = 1; g->icon = 9; }
     else if (!strcmp(g->id, "novawing"))  { g->shell = 2; g->icon = 10; }
     else if (!strcmp(g->id, "botanica"))  { g->shell = 3; g->icon = 11; }
-    else                                  { g->shell = 7; g->icon = 12; }
+    else if (!strcmp(g->id, "discodrop")) { g->shell = 5; g->icon = 12; }
+    else if (!strcmp(g->id, "pingpong"))  { g->shell = 6; g->icon = 13; }
+    else if (!strcmp(g->id, "hamstersky")){ g->shell = 4; g->icon = 14; }
+    else if (!strcmp(g->id, "ventbuddy")) { g->shell = 7; g->icon = 15; }
+    else                                  { g->shell = 7; g->icon = 15; }
     snprintf(g->notes[0], sizeof(g->notes[0]), "OFFLINE CARTRIDGE");
     snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD TOUCH: WIFI");
     g->note_n = 2;
@@ -237,7 +241,7 @@ static void handle_tap(float x, float y)
                 trigger_primary_action(); /* Keeps existing save data! */
             } else if (y >= 65 && y < 85) {
                 plat_wipe_save(g->id);
-                L.save_mask &= (uint16_t)~(1u << L.cur);
+                L.save_mask &= ~(1u << L.cur);
                 trigger_primary_action(); /* Starts fresh after deleting old save! */
             } else if (y >= 85 && y < 105) {
                 L.mode = MODE_INFO;

@@ -218,13 +218,82 @@ const ICONS_SVG = [
     "....KOOOOOK.....",
     "...KKKKKKKKK....",
   ], "c"),
-  // 12: Fallback Star
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="6" y="2" width="4" height="12" fill="#ffd63e"/>
-    <rect x="2" y="6" width="12" height="4" fill="#ffd63e"/>
-    <rect x="4" y="4" width="8" height="8" fill="#40e0ec"/>
-    <rect x="6" y="6" width="4" height="4" fill="#ffffff"/>
-  </svg>`,
+  // 12: Disco Drop (Sparkling 3D Chrome Disco Ball + Neon Circular Tetris Arcs)
+  pxIconSvg([
+    "KKKKKccccccKKKKK",
+    "KKKccKKKKKKYYKKK",
+    "KKcKKWKKKKKKYYKK",
+    "KcKKKWWKSSKKKYYK",
+    "KcKKKSWSWWSKKKYK",
+    "KKKKKWSWSWSKKKKK",
+    "KRKKKSWSSWSKKGKK",
+    "KRKKKWSWWWSKKGKK",
+    "KRKKKSSWSWSKKGKK",
+    "KRKKKKSSDSKKKGKK",
+    "KKKKKKKSSKKKKGKK",
+    "KOKKKKKKKKKKKGKK",
+    "KOOKKKWKKKWKKOKK",
+    "KKOOKKKKKKKOOKKK",
+    "KKKOOOKKKOOOKKKK",
+    "KKKKKRRRRRKKKKKK",
+  ], "K"),
+  // 13: Ping Pong (Retro Arcade Table Tennis Paddle, Dashed Net & Glowing Ball)
+  pxIconSvg([
+    "KKKKKKKKKKKKKKKK",
+    "KggggggKgggggggK",
+    "KggggKKKKKgggggK",
+    "KgggKRRRRRKggWWK",
+    "KggKRRRRRRRKWWWK",
+    "KggKRRRRRRRKWWKK",
+    "KggKRRRRRRRKgggK",
+    "KWWKRRRRRRKWWWWK",
+    "KgggKRRRRKgggggK",
+    "KggggKKKKggggggK",
+    "KgggggKOOKgggggK",
+    "KggggggKOOKggggK",
+    "KgggggggKOOKgggK",
+    "KggBBBBBBKKggggK",
+    "KggggggKgggggggK",
+    "KKKKKKKKKKKKKKKK",
+  ], "K"),
+  // 14: Hamster Skies (Cute Hamster-Ball Pilot & Bluejay Bird in Starry Sky)
+  pxIconSvg([
+    "bbbbbbbbbbbbbbbb",
+    "bWbbbccccbbbbbWb",
+    "bbbbccKKccbbbbbb",
+    "bbbKcObbOcKbbBbb",
+    "bbKcOOOOOOcKBBBb",
+    "bbKcORWOROcKBYBb",
+    "bbKcOCCCCCcKBBbb",
+    "bbKcOCCCCOcKbBbb",
+    "bbbKcOOOOcKbbbbb",
+    "bROObbccbbbbbWbb",
+    "RYObbbbbbbbbbbbb",
+    "bbbWbbbbYYYYbbbb",
+    "bbbbbbbYYYYYYbbb",
+    "bbbbbbYYKYYOYYbb",
+    "bbbbbbbYYYYYYbbb",
+    "bbbbbbbbbbbbbbbb",
+  ], "b"),
+  // 15: Vent Buddy (Smiling Pac-Man Emotional Support Buddy + Voice Waves + Heart)
+  pxIconSvg([
+    "bbbbbbRbbRbbbbbb",
+    "bbbbbRRRRRRbbbbb",
+    "bbbbbbRRRRbbbbbb",
+    "bbbbbbbRRbbbbbbb",
+    "bbbbbKKKKKKbbbbb",
+    "bcbdKYYYYYYKdbcb",
+    "cbKKYYYYYYYYKKbc",
+    "cbKYKWKYYKWKYKbc",
+    "cbKYKKKYYKKKYKbc",
+    "cbKRYKYYYYKYRKbc",
+    "cbKYYYKYYKYYYKbc",
+    "bcbdKYYKKYYKdbcb",
+    "bbbbKYYYYYYyKbbb",
+    "bbbbbKYYYYyKbbbb",
+    "bbbbbbKKKKKbbbbb",
+    "bbbbbbbbbbbbbbbb",
+  ], "b"),
 ];
 
 function esc(s) {
@@ -891,11 +960,19 @@ const HERO_SCREENS = [
   },
   {
     id: "botanica",
-    title: "BOTANICA 3D v1.0.0",
+    title: "BOTANICA 3D v1.0.1",
     sub: "Native 464x464 16-Bit True-Color 3D Living Potted Plant Studio: Tap to Water, 6-Axis Gyro Tilt-Orbit Camera, 4 Realistic 3D Species (Monstera, Sakura, Sunflower, Orchid) & 4 Designer Planters!",
     img: "/previews/botanica.png",
     dl: "/api/games/botanica.bin",
     dlLabel: "DOWNLOAD BOTANICA 3D .BIN",
+  },
+  {
+    id: "ventbuddy",
+    title: "VENT BUDDY v1.0.0",
+    sub: "Silent Visual Emotional Support Buddy: Passively Listens to Your Voice Tone & Volume via On-Device YIN + TEO Affective DSP, Morphs Mood Colors, Nods Along & Cheers You Up with 12 Funny Visual Antics!",
+    img: "/previews/ventbuddy.png",
+    dl: "/api/games/ventbuddy.bin",
+    dlLabel: "DOWNLOAD VENT BUDDY .BIN",
   },
 ];
 

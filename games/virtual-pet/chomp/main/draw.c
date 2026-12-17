@@ -467,6 +467,11 @@ static void mouth_update(float dt)
         } else if (G.pr == PR_ASLEEP) {
             tgt = (mouth_t){6, 0, 0};
             smile = 0.5f;
+        } else if (G.cable && !c->hidden && G.game == GAME_NONE && G.pr != PR_EGG) {
+            /* Puckered around his USB charging straw, pulsing gently as he drinks! */
+            float sip = (G.sip_t > 0.0f) ? (0.5f + 0.5f * sinf(G.t * 18.0f)) : 0.15f;
+            tgt = (mouth_t){2.0f + 1.0f * sip, 1.5f + 0.8f * sip, 1.5f + 0.8f * sip};
+            smile = 0.0f;
         }
         break;
     }
@@ -811,6 +816,56 @@ static void draw_form_front(const band_t *B, int cx, int cy, float rx, float ry,
     }
 }
 
+/* Draw striped bendy drinking straw from the bottom USB-C port cleanly around the dock into Chomp's mouth! */
+static void draw_straw_seg(const band_t *B, float ax, float ay, float bx, float by, float dist_off, float sip_spd)
+{
+    float len = hypotf(bx - ax, by - ay);
+    if (len < 0.5f) return;
+    float dx = (bx - ax) / len, dy = (by - ay) / len;
+    thick_line(B, ax, ay, bx, by, 1.05f, C_WHITE);
+    /* Classic red-and-white diagonal straw stripes */
+    for (float d = fmodf(5.0f - fmodf(dist_off, 5.0f), 5.0f); d < len; d += 5.0f) {
+        float d1 = fminf(len, d + 2.0f);
+        thick_line(B, ax + dx * d, ay + dy * d, ax + dx * d1, ay + dy * d1, 1.05f, C_RED);
+    }
+    /* Animated glowing juice/charge droplets racing UP the straw into Chomp's mouth! */
+    float phase = fmodf(G.t * sip_spd, 16.0f);
+    for (float d = fmodf(phase - fmodf(dist_off, 16.0f) + 32.0f, 16.0f); d < len; d += 16.0f) {
+        int px = (int)lroundf(ax + dx * d);
+        int py = (int)lroundf(ay + dy * d);
+        fill_circle(B, px, py, 1, (G.sip_t > 0.0f) ? C_CYAN : C_LEMON);
+        hspan(B, py, px, px + 1, C_WHITE);
+    }
+}
+
+static void draw_charging_straw(const band_t *B, float qx, float qy)
+{
+    /* Route cleanly from 6 o'clock USB-C port around the bottom dock gap into Chomp's mouth! */
+    float side = (G.c.x < -10.0f) ? -1.0f : 1.0f;
+    float x0 = (float)LC, y0 = (float)(LC + JAR_R);
+    float x0b = (float)LC + side * 13.0f, y0b = 145.0f;
+    float x1 = (float)LC + side * 16.5f, y1 = 132.0f;
+    float x2 = qx + side * 10.0f, y2 = qy + 7.0f;
+    if (y2 > 120.0f) y2 = 120.0f;
+    float spd = (G.sip_t > 0.0f) ? 44.0f : 15.0f;
+
+    float l0 = hypotf(x0b - x0, y0b - y0);
+    float l1 = hypotf(x1 - x0b, y1 - y0b);
+    float l2 = hypotf(x2 - x1, y2 - y1);
+    draw_straw_seg(B, x0, y0, x0b, y0b, 0.0f, spd);
+    draw_straw_seg(B, x0b, y0b, x1, y1, l0, spd);
+    draw_straw_seg(B, x1, y1, x2, y2, l0 + l1, spd);
+    draw_straw_seg(B, x2, y2, qx, qy, l0 + l1 + l2, spd);
+
+    /* Cute ribbed bendy-straw accordion joint at elbow (x2, y2) */
+    fill_circle(B, (int)lroundf(x2), (int)lroundf(y2), 1, C_WHITE);
+    hspan(B, (int)lroundf(y2), (int)lroundf(x2) - 1, (int)lroundf(x2) + 2, C_RED);
+
+    /* Slim glowing USB-C plug tip right at the 6 o'clock charging socket */
+    rect(B, LC - 2, LC + JAR_R - 1, 5, 2, C_GRY);
+    hspan(B, LC + JAR_R - 1, LC - 1, LC + 2, (G.sip_t > 0.0f || (((int)(G.t * 2)) & 1)) ? C_CYAN : C_GOLD);
+}
+
 static void draw_chomp(const band_t *B, bool dark)
 {
     chomp_t *c = &G.c;
@@ -904,6 +959,9 @@ static void draw_chomp(const band_t *B, bool dark)
             rot(c->th, 22 * k, 1, &bx2, &by2);
             fill_ellipse(B, cx + (int)bx1, cy + (int)by1, gfx_maxi(1, (int)(3 * k)), gfx_maxi(1, (int)(1.5f * k)), C_BLUSH);
             fill_ellipse(B, cx + (int)bx2, cy + (int)by2, gfx_maxi(1, (int)(3 * k)), gfx_maxi(1, (int)(1.5f * k)), C_BLUSH);
+        }
+        if (G.cable && !c->hidden && G.game == GAME_NONE) {
+            draw_charging_straw(B, cx + mx, cy + my);
         }
         draw_mouth_shape(B, cx + mx, cy + my, s_mouth, k, s_smile);
     }

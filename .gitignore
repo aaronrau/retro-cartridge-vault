@@ -23,6 +23,9 @@ games/virtual-pet/chomp/host/chomp-sim
 games/virtual-pet/chomp/host/out/
 games/virtual-pet/chomp/host/*.png
 games/virtual-pet/chomp/host/pet.bin
+games/virtual-pet/ventbuddy/host/vb-sim
+games/virtual-pet/ventbuddy/host/out/
+games/virtual-pet/ventbuddy/host/save.bin
 games/open-world/ringroad/host/rr-sim
 games/open-world/ringroad/host/out/
 games/open-world/ringroad/host/save.bin
@@ -59,6 +62,12 @@ games/sim/botanica/host/save.bin
 games/puzzle/discodrop/host/dd-sim
 games/puzzle/discodrop/host/out/
 games/puzzle/discodrop/host/save.bin
+games/sports/pingpong/host/pp-sim
+games/sports/pingpong/host/out/
+games/sports/pingpong/host/save.bin
+games/arcade/hamstersky/host/hs-sim
+games/arcade/hamstersky/host/out/
+games/arcade/hamstersky/host/save.bin
 games/library/host/lib-sim
 games/library/host/out/
 

@@ -2437,6 +2437,39 @@ static void touch_event(const game_ev_t *e)
             T->target = TGT_HEADER;
             return;
         }
+        /* Tap the USB charging straw (curving from bottom USB-C port up into his mouth): slurp tug-of-war! */
+        if (G.cable && !c->hidden && G.game == GAME_NONE) {
+            float mx, my;
+            mouth_pos(&mx, &my);
+            float side = (c->x < -10.0f) ? -1.0f : 1.0f;
+            float gx = side * 16.0f, gy = 56.0f;
+            float ex = mx + side * 11.0f, ey = my + 9.0f;
+            bool hit = (seg_dist(x, y, 0, JAR_R, gx, gy) < 7.0f) ||
+                       (seg_dist(x, y, gx, gy, ex, ey) < 7.5f) ||
+                       (seg_dist(x, y, ex, ey, mx, my) < 7.0f);
+            if (hit && !chomp_hit(x, y, -4)) {
+                G.straw_tugs = (G.t - G.straw_t < 4.0f) ? G.straw_tugs + 1 : 1;
+                G.straw_t = G.t;
+                G.sip_t = 1.6f;
+                G.next_sip = G.t + 5.5f;
+                plat_sfx(SFX_SLURP);
+                plat_sfx(SFX_BOING);
+                c->sq_v += 4.0f;
+                set_mood(MOOD_BULGE, 1.0f);
+                if (G.straw_tugs >= 3) {
+                    G.straw_tugs = 0;
+                    hiccup(3);
+                    c->swell = fmaxf(c->swell, 0.45f);
+                    say_line(L_STRAW_TUG);
+                    hint("SLURP FIZZ! TAP BURP", 4);
+                } else {
+                    say_line(L_STRAW_TUG);
+                    hint("MY STRAW! TAP TO TUG", 3);
+                }
+                T->target = TGT_NONE;
+                return;
+            }
+        }
         int pi = prop_at(x, y, 10);
         if (pi >= 0) {
             T->target = TGT_PROP;
@@ -3523,7 +3556,19 @@ static void handle_event(const game_ev_t *e)
         return;
     case EV_CABLE:
         G.cable = e->a != 0;
-        if (G.pr == PR_PLAYING) say_line(G.cable ? L_CABLE_IN : L_CABLE_OUT);
+        if (G.cable) {
+            G.sip_t = 1.8f;
+            G.next_sip = G.t + 5.5f;
+            if (G.pr == PR_PLAYING) {
+                plat_sfx(SFX_SLURP);
+                set_mood(MOOD_HAPPY, 2.5f);
+                c->sq_v += 2.2f;
+                say_line(L_CABLE_IN);
+            }
+        } else {
+            G.sip_t = 0.0f;
+            if (G.pr == PR_PLAYING) say_line(L_CABLE_OUT);
+        }
         return;
     case EV_SET: {
         int v = e->b;
@@ -3682,9 +3727,35 @@ static void timers_tick(float dt)
     if (G.panel != PANEL_CLOSED && G.t > G.panel_until && !G.touch.down) { G.panel = PANEL_CLOSED; G.reset_confirm = false; }
     if (G.thinking && G.t > G.think_until) G.thinking = false;
     if (G.cable_check < G.t) {
-        G.cable_check = G.t + 2;
+        G.cable_check = G.t + 1.0f;
         bool cab = plat_on_cable();
         if (cab != G.cable) game_post_simple(EV_CABLE, cab, 0);
+    }
+    /* Charging straw drinking loop: Chomp actively sips juice/energy through his USB straw! */
+    if (G.cable && G.pr != PR_EGG && G.pr != PR_PAUSE && G.pr != PR_ASLEEP && !c->hidden && G.game == GAME_NONE) {
+        if (G.sip_t > 0.0f) {
+            G.sip_t = fmaxf(0.0f, G.sip_t - dt);
+            /* Subtle rhythmic cheek/body sucking pulse while sipping */
+            c->sq += (0.07f * sinf(G.t * 16.0f) - c->sq) * fminf(1.0f, dt * 8.0f);
+            /* Slowly recharges energy & a tiny bit of tummy while sipping juice */
+            s_zip_f = fminf(100.0f, s_zip_f + dt * 1.4f);
+            s_tummy_f = fminf(100.0f, s_tummy_f + dt * 0.35f);
+            needs_sync_out();
+            if (irand(28) == 0 && prop_count(P_BUBBLE) < 3) {
+                float mx, my;
+                mouth_pos(&mx, &my);
+                prop_add(P_BUBBLE, 2, mx + frand() * 6 - 3, my - 2, frand() * 6 - 3, -12, PF_FLOAT, 1.3f);
+            }
+        } else if (G.t >= G.next_sip && !G.listening && !G.thinking && !plat_talking() &&
+                   G.panel == PANEL_CLOSED && c->mouth == MOUTH_AUTO) {
+            G.sip_t = 1.45f;
+            G.next_sip = G.t + 5.0f + frand() * 3.5f;
+            set_mood(MOOD_HAPPY, 1.6f);
+            c->sq_v += 1.6f;
+            if (G.pr == PR_PLAYING && !game_wants_passive()) plat_sfx(SFX_SLURP);
+        }
+    } else {
+        G.sip_t = 0.0f;
     }
 }
 
@@ -3841,6 +3912,11 @@ void game_init(void)
     bool ok = n == sizeof(rec) && rec.magic == PET_MAGIC && rec.version == PET_VERSION &&
               rec.crc == crc32((const uint8_t *)&rec, sizeof(rec) - 4);
     G.clock_base = plat_clock_s();
+    G.cable = plat_on_cable();
+    if (G.cable) {
+        G.sip_t = 1.6f;
+        G.next_sip = 5.0f;
+    }
     if (ok) {
         G.s = rec;
         uint16_t decks[L_HOT_END_];

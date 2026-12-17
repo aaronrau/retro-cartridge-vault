@@ -61,7 +61,7 @@ static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 13) {
+    switch (icon % 16) {
     case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
         static const char *const MV_ICON[16] = {
             "..KK.....KK.....",
@@ -294,6 +294,72 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
             "KKKKKRRRRRKKKKKK",
         };
         blit_icon16(B, ox, oy, DD_ICON);
+        break;
+    }
+    case 13: { /* PING PONG: Retro Arcade Table Tennis Paddle, Dashed Net & Glowing Ball */
+        static const char *const PP_ICON[16] = {
+            "KKKKKKKKKKKKKKKK",
+            "KggggggKgggggggK",
+            "KggggKKKKKgggggK",
+            "KgggKRRRRRKggWWK",
+            "KggKRRRRRRRKWWWK",
+            "KggKRRRRRRRKWWKK",
+            "KggKRRRRRRRKgggK",
+            "KWWKRRRRRRKWWWWK",
+            "KgggKRRRRKgggggK",
+            "KggggKKKKggggggK",
+            "KgggggKOOKgggggK",
+            "KggggggKOOKggggK",
+            "KgggggggKOOKgggK",
+            "KggBBBBBBKKggggK",
+            "KggggggKgggggggK",
+            "KKKKKKKKKKKKKKKK",
+        };
+        blit_icon16(B, ox, oy, PP_ICON);
+        break;
+    }
+    case 14: { /* HAMSTER SKIES: Cute Hamster-Ball Pilot & Bluejay Bird in Starry Sky */
+        static const char *const HS2_ICON[16] = {
+            "bbbbbbbbbbbbbbbb",
+            "bWbbbccccbbbbbWb",
+            "bbbbccKKccbbbbbb",
+            "bbbKcObbOcKbbBbb",
+            "bbKcOOOOOOcKBBBb",
+            "bbKcORWOROcKBYBb",
+            "bbKcOCCCCCcKBBbb",
+            "bbKcOCCCCOcKbBbb",
+            "bbbKcOOOOcKbbbbb",
+            "bROObbccbbbbbWbb",
+            "RYObbbbbbbbbbbbb",
+            "bbbWbbbbYYYYbbbb",
+            "bbbbbbbYYYYYYbbb",
+            "bbbbbbYYKYYOYYbb",
+            "bbbbbbbYYYYYYbbb",
+            "bbbbbbbbbbbbbbbb",
+        };
+        blit_icon16(B, ox, oy, HS2_ICON);
+        break;
+    }
+    case 15: { /* VENT BUDDY: Smiling Pac-Man Emotional Support Buddy + Voice Waves + Heart */
+        static const char *const VB_ICON[16] = {
+            "bbbbbbRbbRbbbbbb",
+            "bbbbbRRRRRRbbbbb",
+            "bbbbbbRRRRbbbbbb",
+            "bbbbbbbRRbbbbbbb",
+            "bbbbbKKKKKKbbbbb",
+            "bcbdKYYYYYYKdbcb",
+            "cbKKYYYYYYYYKKbc",
+            "cbKYKWKYYKWKYKbc",
+            "cbKYKKKYYKKKYKbc",
+            "cbKRYKYYYYKYRKbc",
+            "cbKYYYKYYKYYYKbc",
+            "bcbdKYYKKYYKdbcb",
+            "bbbbKYYYYYYyKbbb",
+            "bbbbbKYYYYyKbbbb",
+            "bbbbbbKKKKKbbbbb",
+            "bbbbbbbbbbbbbbbb",
+        };
+        blit_icon16(B, ox, oy, VB_ICON);
         break;
     }
     default: /* GENERIC RETRO GAME STAR */

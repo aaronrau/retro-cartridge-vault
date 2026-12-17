@@ -19,7 +19,7 @@
       "is_new_update": true,
       "size": 787968,
       "sha256": "cc88829f496fcdbbf0eb892e576cd4d314ba468f452fe0d66d79915d49a043b9",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
         "SUNNY FOREST WILDLIFE",
@@ -119,7 +119,7 @@
       "is_new_update": true,
       "size": 747088,
       "sha256": "c0658088300b3df9b11d6988752843d7c0d943ac1133faaa768976041a3a851d",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "PIXEL ART ARCADE KARTS",
         "HOLD PWR = POWER OFF",
@@ -193,7 +193,7 @@
       "is_new_update": true,
       "size": 757280,
       "sha256": "f8420163c04f699942b75c203cdfa1648e82de8183621e87e4e005086cc67af9",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "ISO 3D CITY + OUTFITS",
         "HOLD PWR = POWER OFF",
@@ -259,7 +259,7 @@
       "is_new_update": true,
       "size": 776544,
       "sha256": "42f5881f01c7be12d304d66129bc3be1bcbf4978b42173b9014c4d57eb63e9b7",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "2.5D HD-2D JRPG",
         "HOLD PWR = POWER OFF",
@@ -315,30 +315,38 @@
       "genre": "PET 1P VOICE",
       "players": "1P Voice",
       "project_dir": "games/virtual-pet/chomp",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "shell": 4,
       "icon": 4,
       "shell_hex": "#f6862a",
       "shell_dark": "#a64810",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 756656,
-      "sha256": "d96da3315c7ed25f3be75f0d75f5e8c7a0d661b249698e9b988248e4800c3af0",
-      "updated_at": "2026-12-14",
+      "size": 758880,
+      "sha256": "d16a984af79c9ca72f7684213eb19219925160141a523a72a855c557066207de",
+      "updated_at": "2026-12-16",
       "device_notes": [
+        "DRINKS STRAW CHARGING",
         "3-BTN TAMAGOTCHI EVO",
         "HOLD PWR = POWER OFF",
         "20+ FUNNY ANTICS",
-        "ALWAYS GIVES CLUES",
-        "GREEN SOUP FIXED"
+        "ALWAYS GIVES CLUES"
       ],
       "whats_new": [
+        "Plug in the USB-C charger and Chomp drinks out of a striped red-and-white bendy straw curving cleanly around the bottom dock into his puckered sipping mouth, complete with rising cyan/gold juice droplets, rhythmic slurp animations, fizz bubbles, energy recharging, and interactive straw tug-of-war!",
         "Classic Tamagotchi redesign: 3 clear bottom buttons (FEED, PLAY, CARE), 2nd button (PWR) for Evolution Path & Voice Words menu, 4 visually distinct Adult forms (Chef Chonk, Star Champ, Sweetie, Sir Chomps), and spoken word coaching when Chomp does not catch what you said.",
         "Hold PWR (1.5 s) now saves progress and cleanly powers off the watch (AXP2101 shutdown on battery, deep sleep on USB); pressing PWR turns it back on straight into the Retro Cartridge Library!",
-        "Unified Retro Cartridge Library support preserving Chomp's MultiNet7 speech model & pet save",
-        "Fixed green suspicious food stuck scenarios with clear spoken hints on what to do next"
+        "Unified Retro Cartridge Library support preserving Chomp's MultiNet7 speech model & pet save"
       ],
       "history": [
+        {
+          "version": "2.1.0",
+          "date": "2026-12-16",
+          "title": "Update v2.1.0",
+          "changes": [
+            "Plug in the USB-C charger and Chomp drinks out of a striped red-and-white bendy straw curving cleanly around the bottom dock into his puckered sipping mouth, complete with rising cyan/gold juice droplets, rhythmic slurp animations, fizz bubbles, energy recharging, and interactive straw tug-of-war!"
+          ]
+        },
         {
           "version": "2.0.0",
           "date": "2026-12-14",
@@ -391,7 +399,7 @@
       "is_new_update": true,
       "size": 704032,
       "sha256": "c7192f333d6b93af969bfea7efa0f426def0d711d29b56f255c51597485b055c",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "HOLD PWR = POWER OFF",
         "4 HEROES+TAXI+BOTS",
@@ -459,7 +467,7 @@
       "is_new_update": true,
       "size": 767104,
       "sha256": "f914b5d4af9748d53074b20fb3d2e3f7030cd5da5f980fc1ab219d4330b65f11",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "GYRO MOVE+TAP ATK+MAP",
         "FIXED AMOLED COLORS",
@@ -526,7 +534,7 @@
       "is_new_update": true,
       "size": 757648,
       "sha256": "8e8b323aec3dc1eb1b37da8bd6d6c3d20688037358259a5baadddb6957e18218",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "RETRO PIXEL STARSHIPS",
         "4 ASYMMETRIC SHIPS",
@@ -577,7 +585,7 @@
       "is_new_update": true,
       "size": 745696,
       "sha256": "b64d6d0ee58f8bae1d81d2d9a1bfbd323ca7f35b9d339772a0d1d1e5002732b3",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "ISO 3D STEALTH PUZZLE",
         "7 ESCALATING HEISTS",
@@ -619,7 +627,7 @@
       "is_new_update": true,
       "size": 911456,
       "sha256": "41b02caefe20cafa567e0315fc3735138b3854b7de9ca0ce3258d585ad6bdddc",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
         "12 ANIME COMEDY EPS",
@@ -670,7 +678,7 @@
       "is_new_update": true,
       "size": 513280,
       "sha256": "08f6406f054a2b3bc79dde91457288eda5f603a701e5a1a639cdfcb756c31572",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "64X64 COLORMAP+DUALCPU",
         "CUSTOM 232X232 3D HD",
@@ -721,7 +729,7 @@
       "is_new_update": true,
       "size": 494288,
       "sha256": "80b9ba122ed6f9cb6ba84af0ffe988b579ec24cc6e2bab4ac69ae97901272bf1",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "2X LARGER SHARP UI TEX",
         "NATIVE 464X464 RGB565",
@@ -772,7 +780,7 @@
       "is_new_update": true,
       "size": 437616,
       "sha256": "a819d2940a7feaa8a023ae423f6b7d0bc7c050c8b5b0ad819b55bc3226d8aba2",
-      "updated_at": "2026-12-14",
+      "updated_at": "2026-12-16",
       "device_notes": [
         "CIRCULAR DISCO TETRIS",
         "5-VOICE FUNK SYNTH",
@@ -797,8 +805,144 @@
           ]
         }
       ]
+    },
+    {
+      "id": "pingpong",
+      "name": "Ping Pong",
+      "tagline": "Retro arcade 1P & 2P Wireless BLE watch-to-watch table tennis with CRT 1972, Club & Synthwave courts, English spin curve & Fire Smashes!",
+      "genre": "SPORTS 1-2P BLE",
+      "players": "1-2P BLE",
+      "project_dir": "games/sports/pingpong",
+      "version": "1.0.0",
+      "shell": 6,
+      "icon": 13,
+      "shell_hex": "#18b896",
+      "shell_dark": "#0d6956",
+      "accent_hex": "#60ff94",
+      "is_new_update": true,
+      "size": 723152,
+      "sha256": "f36318d1d70970cd80926fef9d4144e70452e6b58436aba335d84c38f3d0cc4a",
+      "updated_at": "2026-12-16",
+      "device_notes": [
+        "2P BLE WATCH DUELS!",
+        "2P SAME-WATCH TABLETOP",
+        "CRT 72 / CLUB / SYNTH",
+        "SPIN CURVE + SMASH!",
+        "GYRO & TOUCH PADDLE"
+      ],
+      "whats_new": [
+        "Initial release! Classic retro arcade Ping Pong rendered at crisp 232x232 (464x464 2x AMOLED) with 3 selectable court themes: 1972 Phosphor CRT, Championship Emerald Club Table & 80s Synthwave Arcade!",
+        "Real-time 2P Wireless Watch-to-Watch BLE Multiplayer (auto-pairs two watches with mirrored bottom-paddle view, 40 Hz synced rallies, smash sparks & instant rematches!), plus 2P Tabletop mode on one watch and 1P Arcade Cup vs Rookie, Pro & Champ AI rivals!",
+        "English lateral spin curve physics, 3-hit charged Fireball Power Smashes (BOOT or swipe up), auto-zeroed gyro tilt steering + direct touch drag, iconic 1972 Pong square-wave acoustics & persistent NVS win/rally records."
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-14",
+          "title": "Initial Release \u2014 Retro 1P & 2P BLE Ping Pong",
+          "changes": [
+            "Real-time 2P Wireless BLE watch-to-watch duels (dedicated RETROPNG GATT service, auto host/guest negotiation, mirrored perspective) + 2P Tabletop + 1P vs 3 AI difficulties",
+            "3 retro court themes (CRT 1972, Club Table, Synthwave), chunky 7-segment court scoreboard, English spin curve, Fireball Power Smashes & rally heat LEDs",
+            "Auto-zeroed QMI8658 gyro steering + direct touch drag, iconic retro Ping/Pong audio & 8-bit chiptune arcade soundtrack"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hamstersky",
+      "name": "Hamster Skies",
+      "tagline": "Multiplayer Asteroids-style sky shooter starring Hamster-Ball Rockets & Bluejay Bird Aces blasting splitting giant pigeons, acorns & Golden Owl UFOs!",
+      "genre": "ARCADE 1-2P BLE",
+      "players": "1-2P BLE",
+      "project_dir": "games/arcade/hamstersky",
+      "version": "1.0.0",
+      "shell": 4,
+      "icon": 14,
+      "shell_hex": "#f08a24",
+      "shell_dark": "#9e4d0c",
+      "accent_hex": "#52f6ff",
+      "is_new_update": true,
+      "size": 731584,
+      "sha256": "41ac12b0f1a49a7efb6613970886a1570384de9f77c5ec9c842d93334611c35f",
+      "updated_at": "2026-12-16",
+      "device_notes": [
+        "HAMSTER & BIRD CO-OP!",
+        "2P BLE WATCH-TO-WATCH",
+        "SPLITTING BIRD FLOCKS",
+        "GOLDEN OWL UFO BOSS",
+        "360 GYRO + TOUCH FIRE"
+      ],
+      "whats_new": [
+        "Initial release! Classic 360-degree zero-gravity Asteroids reimagined with Hamster-Ball Rocket Pilots & Bluejay Bird Sky-Aces rendered at crisp 232x232 (464x464 2x AMOLED) inside a circular warp-sky arena!",
+        "Play 1P + AI Bird/Hamster Wingman, classic 1P Solo, or real-time 2P Wireless BLE Watch-to-Watch Co-Op (auto-pairs two watches so Hamster & Bird fly together, blast splitting Jumbo Pigeons -> Cheeky Parrots -> Tiny Chicks & Acorn-Asteroids, and revive each other in mid-air)!",
+        "Features Golden Mecha-Owl UFO bosses dropping 3x Sunflower Seed Spread, Hamster Bubble Shield & Turbo Blaster power-ups, 360-degree auto-zeroed gyro tilt steering + touch auto-fire, double-tap barrel-roll dash, and classic accelerating Asteroids heartbeat audio!"
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-14",
+          "title": "Initial Release \u2014 Multiplayer Hamster & Birds Asteroids",
+          "changes": [
+            "360-degree circular wrap-around Asteroids physics with playable Captain Chubby (Hamster-Ball Starship) & Pip (Bluejay Sky-Ace)",
+            "3-tier splitting flock enemies (Jumbo Pigeons -> Medium Parrots -> Tiny Chicks), spinning Acorn-Asteroids, Golden Mecha-Owl UFO bosses & 3 power-ups",
+            "2P Wireless BLE Co-Op with partner revives (HAMSTRSK GATT service) + 1P AI Wingman Buddy + 1P Solo + auto-zeroed 360 gyro & touch auto-fire"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ventbuddy",
+      "name": "Vent Buddy",
+      "tagline": "Silent visual emotional support Pac-Man buddy that passively listens to your voice tone & volume, shifts mood colors, nods supportively, includes a 2nd-button Live Algorithm Tuner, and cheers you up with 32 funny visual antics!",
+      "genre": "BUDDY 1P VOICE",
+      "players": "1P Voice",
+      "project_dir": "games/virtual-pet/ventbuddy",
+      "version": "1.1.0",
+      "shell": 7,
+      "icon": 15,
+      "shell_hex": "#42d8c2",
+      "shell_dark": "#167a6e",
+      "accent_hex": "#ffd63e",
+      "is_new_update": true,
+      "size": 490560,
+      "sha256": "e5328126f901a0d3cddf69b1ee92b1c21c4e2a2b5ab487c01e4b740cbc60661a",
+      "updated_at": "2026-12-16",
+      "device_notes": [
+        "32 GAGS + ALGO TUNER",
+        "PWR BTN: TUNE ALGO",
+        "PASSIVE EMOTION VOICE",
+        "LIVE MOOD COLOR MORPH",
+        "ZERO SPEECH ALL VISUAL"
+      ],
+      "whats_new": [
+        "Mega Variety + 2nd-Button Algorithm Tuner! Click the 2nd hardware button (PWR) anytime to open the Live Emotion Algorithm Tuner (tune Mic Gain, Stress Bias, Pitch Sensitivity & Smoothing live with Stress/Calm readout, or cycle 4 presets via tap/BOOT). Added 20 brand-new purely visual cheer-up antics (32 total!): Table Flip, Steam Whistle, Karate Chop, Heart Volcano, Pillow Smash, Bubble Wrap Pop, Spa Cucumbers, Cat Ears + Yarn, Cloud Nap, Magic Bunny Hat, Blanket Burrito, Hot Cocoa Marshmallows, Teddy Hug, Fireflies, Peekaboo, Skateboard 360 Kickflip, Melty Pizza, Rocket Jetpack + Parachute, Bubble Wand & Sliding Royal Crown!",
+        "Initial release! Chomp's iconic Pac-Man buddy reimagined as a 100% silent, purely visual emotional support companion running on a custom real-time 16 kHz ES7210 dual-mic affective DSP engine!",
+        "Detects calmness, happiness, stress, frustration/anger, sadness, sighs, shouts, and laughter on-device using YIN pitch tracking (F0), Harmonics-to-Noise Ratio (HNR), pitch jitter, shimmer, Kaiser Teager Energy Operator (TEO) nonlinear vocal stress, 256-pt FFT spectral centroid & Hammarberg spectral tilt, syllable rate, and speaker-adaptive baseline normalization.",
+        "Smoothly morphs RGB body colors (golden yellow, zen mint-teal, comforting lavender, fiery coral, soft sky-blue), pulses a live 48-segment circular voice halo, nods empathetically at phrase pauses, leans in when you speak softly, gets comically wind-blasted when you shout, and rotates across 32 hilarious purely visual cheer-up actions!"
+      ],
+      "history": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-16",
+          "title": "Mega Variety (32 Gags) & 2nd-Button Live Algorithm Tuner",
+          "changes": [
+            "Click the 2nd hardware button (PWR) anytime to open the Live Emotion Algorithm Tuner: adjust Mic Gain, Stress Bias, Pitch Sensitivity & Smoothing in real time with live Stress/Calm readout, cycle 4 presets (Balanced, Quiet Rm, Noisy Rm, Zen Mode) via tap or BOOT button, or Re-Zero voice calibration",
+            "Added 20 brand-new purely visual cheer-up comedy actions (32 total, tracked in Mood Log with 6-slot non-repeating variety): Table Flip, Steam Whistle, Karate Chop, Heart Volcano, Pillow Smash, Bubble Wrap Pop, Spa Cucumbers, Cat Ears, Cloud Nap, Magic Hat Bunny, Blanket Burrito, Hot Cocoa, Teddy Hug, Fireflies, Peekaboo, Skateboard Kickflip, Melty Pizza, Rocket Jetpack + Parachute, Bubble Blow & Sliding Royal Crown!"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-15",
+          "title": "Initial Release \u2014 Silent Emotional Support Voice Buddy",
+          "changes": [
+            "Real-time on-device 16 kHz prosodic & nonlinear vocal emotion DSP (YIN F0/HNR/jitter, Kaiser TEO vocal stress, 256-pt FFT Hammarberg tilt & centroid, syllable cadence, sigh/laugh/shout detectors & speaker-adaptive baseline)",
+            "Continuous smooth RGB565 mood color morphing across Quiet, Calm, Happy, Stressed, Angry & Sad states with empathetic listening nods, volume conformity & 48-segment circular voice halo",
+            "12 purely visual, zero-speech comedic comfort & cheer-up animations, touch petting/poking, QMI8658 tilt/shake physics, and persistent NVS Mood Log"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 1008448,
-  "library_sha256": "fbfab10c3cc805efac349d9f7f1b440b3ef2fd4988e9f954b6f9bd9ce5cdb28a"
+  "library_size": 1009728,
+  "library_sha256": "7a8da622604d06c0f7c963ffef8938c2d01f9a7ccdf8a01cfff2d474ea5defdb"
 }

@@ -1,0 +1,255 @@
+# VENT BUDDY — End-to-End Real Emotional Voice DSP Verification + Visual Comedy Showcase!
+
+# 0. Quiet room baseline calibration -> classic Pac-Man yellow idle buddy
+voice silence 0.8
+status
+expect_emo QUIET
+snap 01_quiet_yellow
+
+# 1. Calm warm voice -> detects CALM (high calmness, smooth mint-teal morph, nodding!)
+voice calm 2.4
+status
+expect_emo CALM
+expect_calm_gt 0.55
+expect_nods_ge 1
+snap 02_calm_mint
+
+# 2. Happy bubbly laughter/chatter -> detects HAPPY (radiant sunshine gold, crescent smile!)
+voice silence 0.5
+voice happy 2.4
+status
+expect_emo HAPPY
+snap 03_happy_gold
+png preview.png
+
+# 3. Stressed fast jittery rant -> detects STRESSED (lavender-violet morph, high stress!)
+voice silence 0.5
+voice stressed 2.6
+status
+expect_emo STRESSED
+expect_stress_gt 0.50
+snap 04_stressed_lavender
+
+# 4. Angry loud harsh shouting -> detects ANGRY (fiery coral-red morph, high stress!)
+voice silence 0.5
+voice angry 2.2
+status
+expect_emo ANGRY
+expect_stress_gt 0.55
+snap 05_angry_coral
+
+# Let phrase finish -> verify buddy automatically launches a cheer-up action!
+voice silence 1.0
+expect_action
+snap 06_auto_cheerup
+
+# 5. Sad soft falling voice + deep breathy sigh -> detects SAD (soft sky-blue comfort!)
+wait 5.0
+voice sad 2.0
+voice sigh 0.9
+voice silence 0.1
+status
+expect_emo SAD
+snap 07_sad_blue
+
+# Petting rub on buddy!
+pet
+wait 0.25
+snap 08_pet_hearts
+
+sheet 01_emotions.png 4
+
+# ---- Visual Showcase of ALL 12 Purely Visual Cheer-Up Comedy Actions! ----
+trick 1
+wait 1.8
+snap act01_punchbag
+
+trick 2
+wait 1.5
+snap act02_coolfan
+
+trick 2
+wait 3.3
+snap act02_icecube
+
+trick 3
+wait 0.9
+snap act03_windblast
+
+trick 4
+wait 2.2
+snap act04_balloon
+
+trick 4
+wait 3.1
+snap act04_pop_ducks
+
+trick 5
+wait 4.0
+snap act05_breathe
+
+trick 6
+wait 1.8
+snap act06_juggle
+
+sheet 02_antics_a.png 4
+
+trick 7
+wait 2.5
+snap act07_teatime
+
+trick 8
+wait 1.8
+snap act08_screenhug
+
+trick 9
+wait 1.4
+snap act09_umbrella
+
+trick 9
+wait 3.8
+snap act09_rainbow
+
+trick 10
+wait 1.0
+snap act10_tinyviolin
+
+trick 10
+wait 3.2
+snap act10_bouquet
+
+trick 11
+wait 1.8
+snap act11_disco
+
+trick 12
+wait 1.8
+snap act12_handstand
+
+sheet 03_antics_b.png 4
+
+# ---- Showcase of ALL 20 BRAND-NEW Cheer-Up Comedy Actions (Acts 13..32)! ----
+trick 13
+wait 1.8
+snap act13_tableflip
+
+trick 14
+wait 1.8
+snap act14_steamwhistle
+
+trick 15
+wait 2.0
+snap act15_karatechop
+
+trick 16
+wait 2.6
+snap act16_volcano
+
+trick 17
+wait 2.5
+snap act17_pillowsmash
+
+trick 18
+wait 2.4
+snap act18_bubblewrap
+
+trick 19
+wait 2.0
+snap act19_spacucumbers
+
+trick 20
+wait 2.0
+snap act20_catears
+
+sheet 05_new_antics_1.png 4
+
+trick 21
+wait 2.2
+snap act21_cloudnap
+
+trick 22
+wait 2.9
+snap act22_magichat
+
+trick 23
+wait 2.0
+snap act23_burrito
+
+trick 24
+wait 3.0
+snap act24_hotcocoa
+
+trick 25
+wait 2.0
+snap act25_teddyhug
+
+trick 26
+wait 2.8
+snap act26_fireflies
+
+trick 27
+wait 1.3
+snap act27_peekaboo_peek
+
+trick 27
+wait 2.0
+snap act27_peekaboo_boo
+
+sheet 06_new_antics_2.png 4
+
+trick 28
+wait 1.9
+snap act28_skateboard
+
+trick 29
+wait 2.6
+snap act29_pizza
+
+trick 30
+wait 1.8
+snap act30_rocket
+
+trick 30
+wait 4.4
+snap act30_parachute
+
+trick 31
+wait 3.6
+snap act31_bubbles
+
+trick 32
+wait 2.2
+snap act32_crownbow
+
+sheet 07_new_antics_3.png 3
+
+# ---- 2nd Hardware Button (PWR Click) -> Live Algorithm Tuner, Quick Menu & Mood Log ----
+# Click 2nd button (PWR) -> opens UI_ALGO (3)!
+pwr
+wait 0.1
+expect_ui 3
+snap ui_algo_default
+
+# Click BOOT inside Algo Tuner -> cycles preset to QUIET RM, then tap STRESS '+' to make CUSTOM!
+boot
+wait 0.1
+tap 175 88
+wait 0.1
+status
+snap ui_algo_tuned
+
+# Click PWR again -> closes straight back to Buddy (UI_BUDDY = 0)!
+pwr
+wait 0.1
+expect_ui 0
+
+# Tap bottom '...' pill -> opens Quick Menu (UI_MENU = 1), then tap MOOD LOG -> UI_STATS (2)
+tap 116 207
+wait 0.1
+expect_ui 1
+snap ui_menu
+tap 116 112
+wait 0.1
+expect_ui 2
+snap ui_stats
+sheet 04_menu_stats.png 4

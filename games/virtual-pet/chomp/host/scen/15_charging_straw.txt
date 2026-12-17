@@ -1,0 +1,47 @@
+# Chomp v2.1: Drinking out of the striped USB charging straw!
+seed 42
+upright
+set STAGE 2
+set ZIP 40
+wait 0.6
+snap 01_unplugged
+
+# Plug in USB-C charger -> Chomp grabs the striped bendy straw and starts slurping!
+cable 1
+wait 1.2
+snap 02_kid_sipping
+status
+
+# Wait for autonomous sip loop & verify energy recharges while sipping!
+wait 5.5
+snap 03_auto_sip
+status
+
+# Tap the straw elbow (between PLAY & NAP buttons) -> USB straw tug-of-war!
+tap 91 112
+wait 0.35
+snap 04_straw_tug
+
+# Check Adult forms & Ancient Grandpa drinking from the straw!
+set STAGE 4
+set FORM 3
+wait 1.2
+snap 05_adult_chef_straw
+
+set FORM 5
+wait 1.2
+snap 06_adult_sweetie_straw
+
+# Tilt left so Chomp rolls left -> straw cleanly routes around the left side of PLAY button!
+tilt -0.65 0.75 0.1
+wait 1.2
+snap 07_tilted_left_straw
+upright
+wait 0.6
+
+# Unplug charger -> straw disappears cleanly!
+cable 0
+wait 1.5
+snap 08_unplugged_after
+
+sheet 15_charging_straw.png 4

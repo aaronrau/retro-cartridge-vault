@@ -1,0 +1,77 @@
+# RETRO PING PONG — 1P, 3 Retro Themes, Fire Smash, 2P BLE Lobby & Match Showcase (ASan/UBSan)
+wait 0.4
+snap 01_title_crt
+status
+
+# 1. Tap 1P ARCADE -> CRT 1972 live rally!
+tap 116 105
+expect_play
+boot
+set p1 4
+set p2 3
+auto_rally 1.8
+expect_rally_ge 1
+snap 02_play_crt
+status
+
+# 2. Switch to CLUB TABLE theme + Fire Smash!
+set theme 1
+set smash 1
+auto_rally 1.2
+snap 03_play_club_smash
+status
+
+# 3. Switch to SYNTHWAVE theme + gyro tilt test!
+set theme 2
+tilt 0.25 0.35
+auto_rally 0.8
+snap 04_play_synth
+status
+
+# 4. Pause Menu
+pwr
+wait 0.1
+snap 05_pause
+pwr
+
+# 5. Return to Title & enter 2P BLE DUEL Lobby!
+set mode 1
+wait 0.4
+expect_lobby
+snap 06_ble_lobby
+status
+
+# 6. Simulate Watch 2 linking over BLE -> instant 2P BLE Duel!
+ble_link
+expect_play
+set p1 5
+set p2 4
+boot
+auto_rally 0.9
+snap 07_ble_duel_live
+status
+
+# 7. Switch to 2P TABLETOP local mode on CRT 72
+set theme 0
+set mode 2
+boot
+auto_rally 0.7
+snap 08_2p_tabletop
+
+# 8. Match Victory Screen (6-4 -> score 7th point!)
+set mode 0
+set p1 6
+set p2 4
+set diff 0
+boot
+wait 0.3
+# Let P1 score quickly by positioning ball heading up past top baseline
+set p1 7
+# Trigger match end cleanly via fast rally / timeout if needed; let's test real score:
+set p1 6
+set p2 6
+wait 6.5
+status
+snap 09_match_end
+
+sheet pong_showcase.png 3

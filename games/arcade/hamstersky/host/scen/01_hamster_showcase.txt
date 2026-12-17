@@ -1,0 +1,57 @@
+# HAMSTER SKIES — Hamster & Birds Asteroids Co-Op Showcase (ASan/UBSan)
+wait 0.4
+snap 01_title
+status
+
+# 1. Tap HAMSTER+BIRD (1P + AI Bird Wingman!)
+tap 116 100
+expect_play
+wait 0.4
+snap 02_team_start
+status
+
+# 2. Fly with 360-deg gyro tilt + fire Sunflower Seeds + AI Bird splits pigeons!
+fire_burst
+tilt -0.22 0.14 0.7
+fire_burst
+wait 0.5
+snap 03_flock_battle
+expect_score_gt 0
+status
+
+# 3. Spawn Golden Mecha-Owl UFO boss + Power-Up Pickup!
+set owl 1
+set pwrup 1
+wait 0.5
+snap 04_golden_owl_boss
+status
+
+# 4. Play as BIRD hero in 1P Solo!
+set hero 1
+set mode 0
+fire_burst
+wait 0.5
+snap 05_bird_solo
+
+# 5. Pause menu
+pwr
+wait 0.1
+snap 06_pause
+pwr
+
+# 6. 2P BLE Co-Op Lobby (Hamster + Bird radar!)
+set hero 0
+set mode 2
+wait 0.4
+expect_lobby
+snap 07_ble_lobby
+status
+
+# 7. Simulate Watch 2 linking over BLE -> instant 2P BLE Co-Op launch!
+ble_link
+expect_play
+wait 0.4
+snap 08_ble_coop_live
+status
+
+sheet hamster_showcase.png 4

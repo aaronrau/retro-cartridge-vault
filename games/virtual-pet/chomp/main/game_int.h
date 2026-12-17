@@ -424,6 +424,8 @@ typedef struct {
     int pinball_hits;
     int straw_tugs;
     float straw_t;
+    float sip_t;                 /* active slurping/drinking animation timer while charging */
+    float next_sip;              /* next autonomous straw slurp while charging */
     float startle_until, startle_cool;
     float cliff_t, cliff_cool;
     bool cliff_on;

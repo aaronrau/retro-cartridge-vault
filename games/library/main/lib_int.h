@@ -29,7 +29,7 @@ typedef struct {
     int              ngames;
     int              cur;        /* selected cartridge index */
     int              note_page;  /* scrolling/page offset in MODE_INFO */
-    uint16_t         save_mask;  /* bit i = 1 if games[i] has persistent saved data in flash */
+    uint32_t         save_mask;  /* bit i = 1 if games[i] has persistent saved data in flash */
     bool             initial_synced; /* true once first remote catalog sync has landed */
     bool             manual_sync_pending; /* true when user pressed PWR to trigger an immediate sync */
     bool             joining_wifi;   /* true while an explicit user Wi-Fi join is in progress */

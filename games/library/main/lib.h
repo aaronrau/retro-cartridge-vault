@@ -16,7 +16,7 @@ typedef struct {
     int      y0, y1;
 } band_t;
 
-#define LIB_MAX_GAMES 16
+#define LIB_MAX_GAMES 24
 #define LIB_MAX_NOTES 5
 #define LIB_MAX_SCAN  12
 

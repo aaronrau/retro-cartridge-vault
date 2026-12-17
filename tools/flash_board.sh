@@ -32,7 +32,11 @@ case "$TARGET" in
     isekai)     GAME="games/story/isekai" ;;
     novawing)   GAME="games/shooter/novawing" ;;
     botanica)   GAME="games/sim/botanica" ;;
-    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica]"; exit 1 ;;
+    discodrop)  GAME="games/puzzle/discodrop" ;;
+    pingpong)   GAME="games/sports/pingpong" ;;
+    hamstersky) GAME="games/arcade/hamstersky" ;;
+    ventbuddy)  GAME="games/virtual-pet/ventbuddy" ;;
+    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica|discodrop|pingpong|hamstersky|ventbuddy]"; exit 1 ;;
 esac
 
 PORT="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${MAC}-if00"
