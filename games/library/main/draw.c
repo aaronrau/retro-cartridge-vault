@@ -61,7 +61,7 @@ static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 16) {
+    switch (icon % 17) {
     case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
         static const char *const MV_ICON[16] = {
             "..KK.....KK.....",
@@ -360,6 +360,28 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
             "bbbbbbbbbbbbbbbb",
         };
         blit_icon16(B, ox, oy, VB_ICON);
+        break;
+    }
+    case 16: { /* PAW POUNCE: Top-Down Cat-Play Mouse with Pink Ears & Curling Tail */
+        static const char *const PP_ICON[16] = {
+            "CCCCCCCCCCCCCCCC",
+            "CCCCCCKKKKCCCCCC",
+            "CCCCCCKRRKCCCCCC",
+            "CCCCKSKSSKSKCCCC",
+            "CCKKKSSSSSSKKKCC",
+            "CKRRKSSWWSSKRRKC",
+            "CKRRKSSWWSSKRRKC",
+            "CCKKKSSSSSSKKKCC",
+            "CCCCKSSWWSSKCCCC",
+            "CCCCKSSSSDSKCCCC",
+            "CCCCCKSDDDKCCCCC",
+            "CCCCCCKKKKCCCCCC",
+            "CCCCCCCKRRKCCCCC",
+            "CCCCCCCCKRRKCCCC",
+            "CCCCCCCKRRKCCCCC",
+            "CCCCCCKRRKCCCCCC",
+        };
+        blit_icon16(B, ox, oy, PP_ICON);
         break;
     }
     default: /* GENERIC RETRO GAME STAR */

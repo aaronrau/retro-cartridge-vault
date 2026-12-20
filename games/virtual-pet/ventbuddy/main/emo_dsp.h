@@ -1,15 +1,15 @@
-// VENT BUDDY — Real-Time Embedded Prosodic & Nonlinear Emotional Voice Detection Engine.
-// Portable C99: runs identically on ESP32-S3 (16 kHz ES7210 dual-mic I2S) and PC host simulator.
+// VENT BUDDY — Real-Time Embedded eGeMAPS + MFCC + Distilled Neural Emotional Voice Engine.
+// Portable C99: runs identically on ESP32-S3 (16 kHz ES7210 dual-mic I2S), PC host sim, and Python ctypes trainer.
 //
-// Acoustic & affective DSP pipeline (512-sample = 32 ms frames @ 16 kHz):
-//   1. DC-blocking high-pass filter + adaptive ambient noise-floor & speech-band VAD
-//   2. YIN pitch tracker (F0 @ 8 kHz, 70..444 Hz) + Harmonics-to-Noise Ratio (HNR) + Jitter
-//   3. Kaiser Teager Energy Operator (TEO) nonlinear vocal stress ratio & AM/FM modulation
-//   4. 256-pt Radix-2 FFT: Spectral Centroid, Hammarberg Index (0-2 kHz vs 2-5 kHz tilt),
-//      High-Frequency Vocal Effort Ratio, and Wiener Spectral Flatness
-//   5. Amplitude Dynamics: SNR loudness, Shimmer, Crest Factor, and Onset Punch
-//   6. Prosodic Cadence: Syllable Rate (syl/s), Natural Phrase-Pause Nod pulses, Sigh & Laugh detectors
-//   7. Speaker-Adaptive Online Baseline (semitone F0 normalization) -> Russell Arousal/Valence/Stress/Calmness
+// Acoustic & affective DSP + ML pipeline (512-sample = 32 ms frames @ 16 kHz):
+//   1. DC-blocking HPF + adaptive ambient noise-floor & speech-band VAD
+//   2. 256-pt Radix-2 FFT + analytical pre-emphasis -> 16-band Mel filterbank -> 12 MFCCs (c1..c12) + Delta-MFCC
+//   3. openSMILE eGeMAPS spectral features: Alpha Ratio (100-1k vs 1k-5k), Hammarberg Index,
+//      Spectral Slopes (125-500 & 500-2k), Log Centroid, 85% Rolloff, Wiener Flatness, Normalized Flux, ZCR
+//   4. YIN F0 (70..444 Hz @ 8 kHz) + HNR + Jitter + Shimmer + Kaiser TEO nonlinear vocal stress
+//   5. Speech-band syllable nucleus rate + active-utterance rolling 64-frame (2.05 s) functional pooling (52-d)
+//   6. Embedded Neural MLP (52 -> 64 -> 32 -> 5 classes + 3 continuous Russell Affect heads) distilled from
+//      open-source Wav2Vec2 SER models & multi-speaker real human emotional corpora (RAVDESS, CREMA-D, JL, EMNS)
 #pragma once
 
 #include <stdbool.h>
@@ -18,14 +18,36 @@
 #define EMO_SR        16000
 #define EMO_FRAME     512     /* 32 ms per frame at 16 kHz */
 #define EMO_FRAME_SEC (512.0f / 16000.0f)
+#define EMO_WIN       112     /* Rolling active-speech window (~3.58 s full-sentence context) */
+#define EMO_NMFCC     12
+#define EMO_NMEL      16
+
+#ifdef EMO_NO_MODEL
+#define EMO_FEAT_DIM 52
+#define EMO_SEQ_T    32
+#define EMO_SEQ_C    26
+#define EMO_C1_OUT   48
+#define EMO_C2_OUT   64
+#define EMO_KSIZE    5
+#define EMO_C3_K     3
+#define EMO_ATT_H    32
+#define EMO_G_OUT    48
+#define EMO_FUS_IN   (EMO_C2_OUT * 2 + EMO_G_OUT)
+#define EMO_FUS_OUT  64
+#define EMO_NCLS     5
+#define EMO_NCONT    3
+#define EMO_MODEL_TRAINED 0
+#else
+#include "emo_model.h"
+#endif
 
 typedef enum {
     EMO_QUIET = 0,     /* Room calm / idle listening */
     EMO_CALM,          /* Grounded, smooth harmonic voice, steady cadence */
     EMO_HAPPY,         /* Buoyant pitch contour, bright warm timbre, laughter */
-    EMO_STRESSED,      /* Rapid speech, high jitter/TEO, vocal strain / anxiety */
-    EMO_ANGRY,         /* Loud volume, sharp plosive attacks, flat spectral tilt, high TEO */
-    EMO_SAD,           /* Soft/quiet, falling/flat pitch, steep tilt (high Hammarberg), sighs */
+    EMO_STRESSED,      /* Rapid/anxious speech, vocal tremor/tension, high jitter/TEO */
+    EMO_ANGRY,         /* Intense vocal effort, sharp attacks, flat spectral tilt, high flux */
+    EMO_SAD,           /* Subdued/soft, falling/flat pitch, steep tilt, sighs */
     EMO_COUNT
 } emo_state_t;
 
@@ -34,6 +56,7 @@ typedef struct {
     /* Primary classified emotion & confidence */
     emo_state_t emo;
     float       confidence;     /* 0..1 certainty of current emotion */
+    float       probs[EMO_NCLS];/* Live 5-class probabilities [CALM, HAPPY, STRESSED, ANGRY, SAD] */
 
     /* Continuous affective space (smoothed) */
     float       arousal;        /* 0 (sleepy/flat) .. 1 (intense/loud/fast) */
@@ -83,17 +106,43 @@ typedef enum {
 
 typedef struct {
     uint8_t mic_gain;       /* 1..5 (default 3): ES7210 preamp + VAD noise gate */
-    uint8_t stress_bias;    /* 1..5 (default 3): TEO/jitter/shimmer/anger sensitivity */
-    uint8_t pitch_react;    /* 1..5 (default 3): YIN F0 pitch contour & happy/sad weight */
+    uint8_t stress_bias;    /* 1..5 (default 3): STRESSED/ANGRY sensitivity */
+    uint8_t pitch_react;    /* 1..5 (default 3): HAPPY/SAD expressiveness sensitivity */
     uint8_t smoothing;      /* 1..5 (default 3): 1=fast snappy .. 5=slow calm blend */
     uint8_t preset;         /* algo_preset_t */
 } emo_algo_cfg_t;
 
-/* Internal persistent DSP state (~3 KB, zero dynamic allocation). */
+/* Compact per-frame acoustic record stored in rolling active-speech buffer */
+typedef struct {
+    uint32_t frame_idx;      /* Monotonic frame index for exact windowed syllable rate */
+    float   lmel[EMO_NMEL];  /* 16 voice-band (100..3600 Hz) log-Mel energies for CMVN 1D-CNN */
+    float   mfcc[EMO_NMFCC]; /* c1..c12 */
+    float   dmfcc;
+    float   alpha_db;
+    float   hammarberg_db;
+    float   slope_lo;
+    float   slope_hi;
+    float   centroid_log;
+    float   rolloff_log;
+    float   flatness;
+    float   flux;
+    float   zcr;
+    float   f0_hz;           /* 0 if unvoiced */
+    float   hnr_db;
+    float   jitter;
+    float   shimmer;
+    float   teo_ratio;
+    float   sb_db;
+    float   attack_db;
+    float   crest;
+    float   snr_db;
+} emo_frame_feat_t;
+
+/* Internal persistent DSP + ML state (~9 KB, zero dynamic allocation). */
 typedef struct {
     /* Live tunable algorithm config */
     emo_algo_cfg_t cfg;
-    int      sens;          /* Legacy 0..2 mirror */
+    int      sens;
 
     /* DC blocker state */
     float    dc_x1, dc_y1;
@@ -101,6 +150,7 @@ typedef struct {
     /* Ambient noise & VAD */
     float    noise_db;
     float    prev_db;
+    float    prev_sb_db;
     float    prev_rms;
     int      vad_on_cnt;
     int      vad_off_cnt;
@@ -111,6 +161,21 @@ typedef struct {
     float    phrase_peak_vol;
     float    phrase_emo_acc[EMO_COUNT];
     uint32_t frame_idx;
+
+    /* Previous frame spectral state for Delta-MFCC & Spectral Flux */
+    float    prev_mfcc[EMO_NMFCC];
+    float    prev_mag[96];
+    bool     has_prev_spec;
+
+    /* Active-speech rolling functional window */
+    emo_frame_feat_t win[EMO_WIN];
+    int      win_head;
+    int      win_count;
+    int      win_syls;
+    float    last_feat[EMO_FEAT_DIM];
+    bool     last_feat_valid;
+    float    nn_probs[EMO_NCLS];
+    float    nn_cont[EMO_NCONT];
 
     /* YIN & pitch contour ring buffer */
     float    prev_period;
@@ -127,11 +192,11 @@ typedef struct {
     float    hammarberg_ema;
     float    attack_ema;
 
-    /* Syllable / laugh / sigh tracking */
-    float    env_fast, env_slow;
+    /* Speech-band syllable / laugh / sigh tracking */
+    float    sb_fast, sb_slow;
     bool     syl_armed;
     int      syl_refractory;
-    uint32_t syl_frames[24];
+    uint32_t syl_frames[48];
     int      syl_head, syl_count;
     int      laugh_pulses;
     int      laugh_gap;
@@ -148,11 +213,23 @@ typedef struct {
 
     /* Output snapshot */
     emo_snapshot_t out;
+
+    /* Scratch work buffers (in struct BSS instead of RTOS task stack -> <512 B stack usage!) */
+    float    w_s16[EMO_FRAME];
+    float    w_s8[256];
+    float    w_re[256];
+    float    w_im[256];
+    float    w_P[128];
+    float    w_mag[96];
+    float    w_seq[EMO_SEQ_T][EMO_SEQ_C];
+    float    w_c1[16][EMO_C1_OUT];
+    float    w_c2[8][EMO_C2_OUT];
+    float    w_c3[8][EMO_C2_OUT];
 } emo_dsp_t;
 
 void emo_dsp_init(emo_dsp_t *d);
 void emo_dsp_reset_baseline(emo_dsp_t *d);
-void emo_dsp_set_sensitivity(emo_dsp_t *d, int sens);   /* 0=Low, 1=Normal, 2=High */
+void emo_dsp_set_sensitivity(emo_dsp_t *d, int sens);
 void emo_dsp_set_config(emo_dsp_t *d, const emo_algo_cfg_t *cfg);
 void emo_algo_preset(algo_preset_t preset, emo_algo_cfg_t *out);
 const char *emo_preset_name(algo_preset_t p);
@@ -160,7 +237,12 @@ const char *emo_preset_name(algo_preset_t p);
 /* Feed one 512-sample (32 ms) 16 kHz mono PCM frame into the emotion engine. */
 void emo_dsp_process_frame(emo_dsp_t *d, const int16_t *pcm, int n);
 
-/* Get latest snapshot (safe to call after process_frame). */
-static inline emo_snapshot_t emo_dsp_snapshot(const emo_dsp_t *d) { return d->out; }
+/* Compute latest 52-d eGeMAPS/MFCC/Prosodic utterance feature vector (returns false if <6 active frames). */
+bool emo_dsp_get_features(const emo_dsp_t *d, float out[EMO_FEAT_DIM]);
 
+/* Compute latest 32x22 utterance-CMVN temporal spectrogram+prosody sequence (EQ-invariant!). */
+bool emo_dsp_get_sequence(const emo_dsp_t *d, float out_seq[EMO_SEQ_T][EMO_SEQ_C]);
+
+/* Copy latest snapshot safely. */
+static inline emo_snapshot_t emo_dsp_snapshot(const emo_dsp_t *d) { return d->out; }
 const char *emo_name(emo_state_t e);

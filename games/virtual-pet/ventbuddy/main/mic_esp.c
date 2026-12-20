@@ -13,12 +13,20 @@ static const char *TAG = "mic_dsp";
 
 static emo_dsp_t       s_dsp;
 static emo_snapshot_t  s_snap;
+static float           s_feat[EMO_FEAT_DIM];
+static bool            s_feat_ok = false;
 static emo_algo_cfg_t  s_req_cfg = {3, 3, 3, 3, ALGO_PRESET_BALANCED};
 static portMUX_TYPE    s_mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool   s_cfg_dirty = true;
 static volatile bool   s_req_reset = false;
 static volatile bool   s_ready = false;
 static volatile float  s_dsp_ms = 0.0f;
+
+/* Optional on-demand raw PCM capture (used only by serial debug `rec` command) */
+static int16_t *volatile s_cap_buf = NULL;
+static volatile int      s_cap_len = 0;
+static volatile int      s_cap_pos = 0;
+static volatile int      s_cap_ch  = 0;
 
 static void mic_task(void *arg)
 {
@@ -71,9 +79,22 @@ static void mic_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
-        /* Dual-mic coherent mono mix (MIC1 + MIC2 on ES7210) */
+        /* Use primary MIC1 cleanly (avoids off-axis 4.3 kHz comb-filter cancellation between opposite watch mics!) */
         for (int i = 0; i < EMO_FRAME; i++) {
-            mono[i] = (int16_t)(((int32_t)stereo[2 * i] + (int32_t)stereo[2 * i + 1]) >> 1);
+            mono[i] = stereo[2 * i];
+        }
+        if (s_cap_buf && s_cap_pos < s_cap_len) {
+            int16_t *cb = s_cap_buf;
+            int pos = s_cap_pos;
+            int rem = s_cap_len - pos;
+            int take = rem < EMO_FRAME ? rem : EMO_FRAME;
+            int ch = s_cap_ch;
+            for (int i = 0; i < take; i++) {
+                if (ch == 1)      cb[pos + i] = stereo[2 * i + 1];
+                else if (ch == 2) cb[pos + i] = (int16_t)(((int32_t)stereo[2 * i] + (int32_t)stereo[2 * i + 1]) >> 1);
+                else              cb[pos + i] = stereo[2 * i];
+            }
+            s_cap_pos = pos + take;
         }
 
         int64_t t0 = esp_timer_get_time();
@@ -82,8 +103,14 @@ static void mic_task(void *arg)
         frames++;
 
         emo_snapshot_t snap = emo_dsp_snapshot(&s_dsp);
+        float tmp_feat[EMO_FEAT_DIM];
+        bool f_ok = emo_dsp_get_features(&s_dsp, tmp_feat);
         portENTER_CRITICAL(&s_mux);
         s_snap = snap;
+        if (f_ok) {
+            memcpy(s_feat, tmp_feat, sizeof(s_feat));
+            s_feat_ok = true;
+        }
         portEXIT_CRITICAL(&s_mux);
 
         if (frames >= 156) {   /* Log telemetry every ~5 seconds */
@@ -100,7 +127,7 @@ static void mic_task(void *arg)
 
 esp_err_t mic_start(void)
 {
-    BaseType_t ok = xTaskCreatePinnedToCore(mic_task, "mic_dsp", 8192, NULL, 6, NULL, 0);
+    BaseType_t ok = xTaskCreatePinnedToCore(mic_task, "mic_dsp", 12288, NULL, 6, NULL, 0);
     return ok == pdPASS ? ESP_OK : ESP_FAIL;
 }
 
@@ -111,6 +138,17 @@ bool mic_get_emotion(emo_snapshot_t *out)
     *out = s_snap;
     portEXIT_CRITICAL(&s_mux);
     return true;
+}
+
+bool mic_get_features(float out[EMO_FEAT_DIM])
+{
+    if (!s_ready || !out) return false;
+    bool ok;
+    portENTER_CRITICAL(&s_mux);
+    ok = s_feat_ok;
+    if (ok) memcpy(out, s_feat, sizeof(s_feat));
+    portEXIT_CRITICAL(&s_mux);
+    return ok;
 }
 
 void mic_set_sens(int sens)
@@ -139,4 +177,22 @@ void mic_reset_baseline(void)
 void mic_stats(float *dsp_ms)
 {
     if (dsp_ms) *dsp_ms = s_dsp_ms;
+}
+
+int mic_capture_pcm(int16_t *dst, int n_samples, int ch)
+{
+    if (!s_ready || !dst || n_samples <= 0) return 0;
+    s_cap_ch = ch;
+    s_cap_pos = 0;
+    s_cap_len = n_samples;
+    s_cap_buf = dst;
+    int wait_ms = (n_samples * 1000) / EMO_SR + 600;
+    int elapsed = 0;
+    while (s_cap_pos < n_samples && elapsed < wait_ms) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        elapsed += 10;
+    }
+    int got = s_cap_pos;
+    s_cap_buf = NULL;
+    return got;
 }

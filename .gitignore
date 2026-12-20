@@ -68,6 +68,9 @@ games/sports/pingpong/host/save.bin
 games/arcade/hamstersky/host/hs-sim
 games/arcade/hamstersky/host/out/
 games/arcade/hamstersky/host/save.bin
+games/arcade/pawpounce/host/pp-sim
+games/arcade/pawpounce/host/out/
+games/arcade/pawpounce/host/save.bin
 games/library/host/lib-sim
 games/library/host/out/
 

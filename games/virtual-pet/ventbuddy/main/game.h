@@ -29,6 +29,7 @@ typedef enum {
     EV_PWR_HOLD,
     EV_TRICK,               /* Trigger a specific cheer-up action (a = act_t, -1 = random) */
     EV_SIM_EMO,             /* Console/host debug override (a = emo_state_t, b = duration_ds) */
+    EV_SET_PRESET,          /* Console/host algo preset sync (a = algo_preset_t) */
 } ev_type_t;
 
 typedef struct {

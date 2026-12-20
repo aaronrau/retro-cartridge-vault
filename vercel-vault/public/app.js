@@ -294,6 +294,25 @@ const ICONS_SVG = [
     "bbbbbbKKKKKbbbbb",
     "bbbbbbbbbbbbbbbb",
   ], "b"),
+  // 16: Paw Pounce (Top-Down Cat-Play Mouse with Pink Ears & Curling Tail)
+  pxIconSvg([
+    "CCCCCCCCCCCCCCCC",
+    "CCCCCCKKKKCCCCCC",
+    "CCCCCCKRRKCCCCCC",
+    "CCCCKSKSSKSKCCCC",
+    "CCKKKSSSSSSKKKCC",
+    "CKRRKSSWWSSKRRKC",
+    "CKRRKSSWWSSKRRKC",
+    "CCKKKSSSSSSKKKCC",
+    "CCCCKSSWWSSKCCCC",
+    "CCCCKSSSSDSKCCCC",
+    "CCCCCKSDDDKCCCCC",
+    "CCCCCCKKKKCCCCCC",
+    "CCCCCCCKRRKCCCCC",
+    "CCCCCCCCKRRKCCCC",
+    "CCCCCCCKRRKCCCCC",
+    "CCCCCCKRRKCCCCCC",
+  ], "C"),
 ];
 
 function esc(s) {
@@ -968,11 +987,19 @@ const HERO_SCREENS = [
   },
   {
     id: "ventbuddy",
-    title: "VENT BUDDY v1.0.0",
-    sub: "Silent Visual Emotional Support Buddy: Passively Listens to Your Voice Tone & Volume via On-Device YIN + TEO Affective DSP, Morphs Mood Colors, Nods Along & Cheers You Up with 12 Funny Visual Antics!",
+    title: "VENT BUDDY v1.1.0",
+    sub: "Silent Visual Emotional Support Buddy: Passively Listens to Your Voice Tone & Volume via On-Device YIN + TEO Affective DSP, 2nd-Button Live Algorithm Tuner & 32 Funny Visual Cheer-Up Antics!",
     img: "/previews/ventbuddy.png",
     dl: "/api/games/ventbuddy.bin",
     dlLabel: "DOWNLOAD VENT BUDDY .BIN",
+  },
+  {
+    id: "pawpounce",
+    title: "PAW POUNCE v1.0.0",
+    sub: "Top-Down Cat-Play Mouse Chase: Realistic Mouse with 10-Segment Whipping Tail Scurries, Freezes & Peeks from 6 Rim Burrows; Swat It to Squeak & Hide for a Few Seconds Before Returning!",
+    img: "/previews/pawpounce.png",
+    dl: "/api/games/pawpounce.bin",
+    dlLabel: "DOWNLOAD PAW POUNCE .BIN",
   },
 ];
 

@@ -1,0 +1,107 @@
+# PAW POUNCE — Comprehensive Cat-Chase Top-Down Verification Scenario
+# mstate enum: 0=PEEK, 1=SCURRY, 2=SNIFF, 3=DART, 4=CAUGHT_FLEE, 5=HIDDEN
+
+# 1. Startup peek from a rim burrow!
+run 0.35
+status
+expect ui == 0
+expect mstate == 0
+expect sfx_peek >= 1
+shot out/01_peek.png
+
+# 2. Mouse scurries out into the middle of the wooden playfloor with articulated tail
+run 1.80
+status
+expect mstate >= 1
+expect mstate <= 3
+expect tail_len >= 38
+shot out/02_scurry_wood.png
+
+# 3. Near-miss paw swipe spooks the mouse into an exciting dart + paw print!
+near_miss
+run 0.08
+status
+expect sfx_spook >= 1
+shot out/03_near_miss_spook.png
+
+# 4. Cat swats the mouse! Immediate hit starburst, golden paw print, squeak, and flee!
+run 0.50
+swat_mouse
+status
+expect catches == 1
+expect total == 1
+expect sfx_hit == 1
+expect mstate == 4
+shot out/04_hit_starburst.png
+
+# 5. Mouse zips away under the bezel and stays HIDDEN for a few seconds!
+run 0.80
+status
+expect mstate == 5
+# Stray paw smack on the empty floor while hiding leaves a soft paw print and respects hide timer
+tap 116 116
+run 0.15
+expect mstate == 5
+shot out/05_hidden_away.png
+
+# 6. After a few seconds (~3-5s), mouse peeks back out from a new rim burrow and scurries in!
+run 5.20
+status
+expect mstate != 5
+expect sfx_peek >= 2
+run 1.00
+shot out/06_returned_mouse.png
+
+# 7. Swatting the MOUSE'S TAIL also counts as a catch!
+swat_tail
+status
+expect catches == 2
+expect sfx_hit == 2
+expect mstate == 4
+
+# 8. Wait for it to hide and return again, then test Cat-Proof PWR Settings Menu + Dimmer!
+run 6.00
+pwr
+status
+expect ui == 1
+expect bright == 5
+expect bright_raw == 248
+# Tap [-] three times on BRIGHT row (x=47, y=136): 5(MAX) -> 4(HIGH) -> 3(MED) -> 2(DIM)
+tap 47 136
+tap 47 136
+tap 47 136
+expect bright == 2
+expect bright_raw == 72
+shot out/07_settings_menu.png
+# Tap BOOT inside settings to step down to level 1 (NIGHT = 30), then [+] back up to 2 (DIM)
+boot
+expect bright == 1
+expect bright_raw == 30
+tap 184 136
+expect bright == 2
+
+# 9. Switch to Midnight High-Contrast Floor + Cat-Vis Neon Mouse (Yellow+Cyan)!
+# MOUSE row (y=78..99): GREY(0) -> WHITE(1) -> CAT-VIS(2)
+tap 116 88
+tap 116 88
+# FLOOR row (y=102..123): WOOD(0) -> NIGHT(1)
+tap 116 112
+expect fur == 2
+expect floor == 1
+# Tap PLAY button (x=44..113, y=176..200)
+tap 78 188
+expect ui == 0
+run 0.90
+shot out/08_midnight_catvis.png
+
+# 10. Switch to Meadow Floor + Snowy White Mouse
+pwr
+# MOUSE: CAT-VIS(2) -> CYCLE(3) -> GREY(0) -> WHITE(1)
+tap 116 88
+tap 116 88
+tap 116 88
+# FLOOR: NIGHT(1) -> MEADOW(2)
+tap 116 112
+tap 78 188
+run 0.80
+shot out/09_meadow_white.png

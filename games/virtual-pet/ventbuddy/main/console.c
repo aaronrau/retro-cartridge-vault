@@ -69,9 +69,21 @@ static void run(char *line)
     int v = 0;
     float f0 = 0, f1 = 0;
     if (!strcmp(line, "status")) {
-        char st[320];
+        char st[384];
         game_status(st, sizeof(st));
         ESP_LOGI(TAG, "%s", st);
+    } else if (!strcmp(line, "feat")) {
+        float fv[EMO_FEAT_DIM];
+        if (mic_get_features(fv)) {
+            char fbuf[640];
+            int pos = snprintf(fbuf, sizeof(fbuf), "FEAT:");
+            for (int i = 0; i < EMO_FEAT_DIM && pos < (int)sizeof(fbuf) - 16; i++) {
+                pos += snprintf(fbuf + pos, sizeof(fbuf) - (size_t)pos, "%s%.4f", i ? "," : " ", fv[i]);
+            }
+            ESP_LOGI(TAG, "%s", fbuf);
+        } else {
+            ESP_LOGW(TAG, "FEAT: none");
+        }
     } else if (sscanf(line, "emo %31s", a) == 1) {
         static const char *const EN[EMO_COUNT] = {"quiet", "calm", "happy", "stressed", "angry", "sad"};
         for (int i = 0; i < EMO_COUNT; i++) {
@@ -88,6 +100,7 @@ static void run(char *line)
         emo_algo_cfg_t c;
         emo_algo_preset((algo_preset_t)(v & 3), &c);
         mic_set_algo_cfg(&c);
+        game_post_simple(EV_SET_PRESET, v & 3, 0);
     } else if (!strcmp(line, "rezero")) {
         mic_reset_baseline();
     } else if (!strcmp(line, "library")) {
@@ -114,6 +127,28 @@ static void run(char *line)
         game_post_simple(EV_PWR_TAP, 0, 0);
     } else if (!strcmp(line, "shot")) {
         shot_dump();
+    } else if (!strncmp(line, "rec", 3)) {
+        int ms = 3000, ch = 0;
+        sscanf(line + 3, "%d %d", &ms, &ch);
+        if (ms < 200) ms = 200;
+        if (ms > 6000) ms = 6000;
+        int nsamp = (ms * EMO_SR) / 1000;
+        int16_t *pcm = heap_caps_malloc((size_t)nsamp * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+        if (!pcm) {
+            ESP_LOGE(TAG, "REC ERR no psram");
+        } else {
+            int got = mic_capture_pcm(pcm, nsamp, ch);
+            esp_log_level_set("*", ESP_LOG_NONE);
+            fflush(stdout);
+            vTaskDelay(pdMS_TO_TICKS(10));
+            usb_serial_jtag_write_bytes("\n", 1, portMAX_DELAY);
+            b64_lines("PCM", (const uint8_t *)pcm, got * 2);
+            char endb[64];
+            int el = snprintf(endb, sizeof(endb), "PCM END %d %d\n", got, ch);
+            usb_serial_jtag_write_bytes(endb, (size_t)el, portMAX_DELAY);
+            esp_log_level_set("*", ESP_LOG_INFO);
+            free(pcm);
+        }
     } else if (!strcmp(line, "wipe")) {
         store_wipe();
         ESP_LOGI(TAG, "save wiped");

@@ -24,14 +24,52 @@ static float rand_sym(void)
     return ((float)((int32_t)(s_noise_rng >> 8) - 0x800000) / 8388608.0f);
 }
 
+/* Formant-shaped harmonic vocal synth helper for realistic PC host testing of the neural SER engine */
+static float formant_voice_sample(double t, double dur, double *phase,
+                                  float f0_base, float f0_arch, float f0_mod, float f0_mod_f,
+                                  float syl_f, float duty, float sharp, float h_pow, int nharm,
+                                  float f1_c, float f1_sw, float f2_c, float f2_sw,
+                                  float asp, float gain, float drive)
+{
+    const double dt = 1.0 / (double)EMO_SR;
+    float cyc = fmodf((float)(t * syl_f), 1.0f);
+    float env = (cyc < sharp) ? (cyc / (sharp > 0.01f ? sharp : 0.01f))
+              : (cyc < duty   ? (1.0f - 0.55f * (cyc - sharp) / ((duty - sharp) > 0.01f ? (duty - sharp) : 0.01f)) : 0.02f);
+    float u = (float)(t / (dur > 0.1 ? dur : 0.1));
+    if (u < 0.0f) u = 0.0f;
+    if (u > 1.0f) u = 1.0f;
+    float word_mod = 0.65f + 0.35f * sinf(PI_F * u);
+    env *= word_mod;
+
+    float f0 = f0_base + f0_arch * sinf(PI_F * u) + f0_mod * sinf((float)(2.0 * PI_F * f0_mod_f * t));
+    if (f0 < 75.0f) f0 = 75.0f;
+    if (f0 > 420.0f) f0 = 420.0f;
+    *phase += 2.0 * PI_F * f0 * dt;
+
+    float f1 = f1_c + f1_sw * sinf((float)(2.0 * PI_F * (syl_f * 0.65f) * t));
+    float f2 = f2_c + f2_sw * cosf((float)(2.0 * PI_F * (syl_f * 0.85f) * t));
+    float v = 0.0f;
+    for (int k = 1; k <= nharm; k++) {
+        float fk = (float)k * f0;
+        float d1 = (fk - f1) / 140.0f;
+        float d2 = (fk - f2) / 260.0f;
+        float amp = powf((float)k, -h_pow) * (0.15f + 1.0f / (1.0f + d1 * d1) + 0.7f / (1.0f + d2 * d2));
+        v += amp * sinf((float)(k * (*phase)));
+    }
+    v = tanhf(v * drive) / (drive > 0.2f ? drive : 0.2f);
+    float cons = rand_sym() * ((cyc < sharp * 1.4f) ? asp : (asp * 0.25f));
+    return (v * env + cons * word_mod) * gain;
+}
+
 /* Synthesize 1 frame (512 samples @ 16 kHz = 32 ms) of realistic emotional speech / room audio */
-static void gen_voice_frame(const char *kind, double t0, int16_t *pcm)
+static void gen_voice_frame(const char *kind, double t0, double t_rel, double dur, int16_t *pcm)
 {
     static double phase = 0.0;
     const double dt = 1.0 / (double)EMO_SR;
 
     for (int i = 0; i < EMO_FRAME; i++) {
         double t = t0 + i * dt;
+        double tr = t_rel + i * dt;
         float noise = rand_sym() * 0.0018f;   /* ~ -56 dBFS quiet room floor */
         float sig = noise;
 
@@ -49,44 +87,20 @@ static void gen_voice_frame(const char *kind, double t0, int16_t *pcm)
                     + 0.02f * sinf((float)(4.0 * phase));
             sig += v * syl * 0.042f;
         } else if (!strcmp(kind, "happy")) {
-            /* Bouncy rising/melodic 180..255 Hz pitch contour, rhythmic 4.6 Hz laugh/chatter bursts, bright clean HNR */
-            float burst = sinf((float)(2.0 * PI_F * 4.6 * t));
-            float env = burst > -0.1f ? powf((burst + 0.1f) / 1.1f, 0.8f) : 0.05f;
-            float f0 = 205.0f + 42.0f * sinf((float)(2.0 * PI_F * 1.4 * t)) + 16.0f * sinf((float)(2.0 * PI_F * 3.1 * t));
-            phase += 2.0 * PI_F * f0 * dt;
-            float v = 0.50f * sinf((float)phase)
-                    + 0.30f * sinf((float)(2.0 * phase))
-                    + 0.14f * sinf((float)(3.0 * phase))
-                    + 0.06f * sinf((float)(5.0 * phase));
-            sig += v * env * 0.068f;
+            /* Buoyant smiling formant-modulated voice: bright F1/F2 transitions & melodic 269 Hz contour */
+            sig += formant_voice_sample(tr, dur, &phase,
+                                        268.8f, 12.4f, 38.7f, 15.3f, 3.38f, 0.80f, 0.051f, 0.674f, 14,
+                                        790.0f, 239.0f, 1956.0f, 321.0f, 0.099f, 0.042f, 1.62f);
         } else if (!strcmp(kind, "stressed")) {
-            /* Rapid 5.8 syl/s anxious rant, high F0 jitter + shimmer + high-freq TEO vocal tension */
-            float syl = sinf((float)(2.0 * PI_F * 5.8 * t));
-            float env = syl > -0.25f ? 0.35f + 0.65f * ((syl + 0.25f) / 1.25f) : 0.08f;
-            float jitter_fm = 26.0f * sinf((float)(2.0 * PI_F * 19.0 * t)) + 18.0f * sinf((float)(2.0 * PI_F * 31.0 * t));
-            float f0 = 212.0f + jitter_fm;
-            phase += 2.0 * PI_F * f0 * dt;
-            float shimmer_am = 1.0f + 0.35f * sinf((float)(2.0 * PI_F * 27.0 * t));
-            float v = 0.34f * sinf((float)phase)
-                    + 0.22f * sinf((float)(3.0 * phase))
-                    + 0.22f * sinf((float)(6.0 * phase))
-                    + 0.14f * sinf((float)(9.0 * phase))
-                    + 0.22f * rand_sym();
-            sig += v * env * shimmer_am * 0.075f;
+            /* Rapid 5.7 syl/s anxious tense voice: high trembling 308 Hz pitch, sharp staccato syllables */
+            sig += formant_voice_sample(tr, dur, &phase,
+                                        308.4f, -20.5f, 18.7f, 18.8f, 5.68f, 0.460f, 0.038f, 0.737f, 5,
+                                        751.0f, 127.0f, 1829.0f, 838.0f, 0.055f, 0.061f, 0.71f);
         } else if (!strcmp(kind, "angry")) {
-            /* Loud harsh venting / shouting: sharp plosive attacks, flat spectral tilt (strong 2-4.5 kHz), high TEO */
-            float cyc = fmodf((float)(t * 3.2), 1.0f);
-            float env = (cyc < 0.08f) ? (cyc / 0.08f) : (cyc < 0.72f ? 1.0f - 0.3f * (cyc - 0.08f) : 0.06f);
-            float f0 = 235.0f + 35.0f * sinf((float)(2.0 * PI_F * 14.0 * t));
-            phase += 2.0 * PI_F * f0 * dt;
-            float v = 0.25f * sinf((float)phase)
-                    + 0.24f * sinf((float)(2.0 * phase))
-                    + 0.24f * sinf((float)(4.0 * phase))
-                    + 0.28f * sinf((float)(9.0 * phase))    /* ~2.1 kHz vocal effort */
-                    + 0.32f * sinf((float)(13.0 * phase))   /* ~3.1 kHz flat Hammarberg! */
-                    + 0.26f * sinf((float)(17.0 * phase))   /* ~4.0 kHz harsh edge */
-                    + 0.18f * rand_sym();
-            sig += v * env * 0.22f;
+            /* Loud harsh shouting: saturated glottal harmonics, wide F1/F2 sweeps & sharp explosive bursts */
+            sig += formant_voice_sample(tr, dur, &phase,
+                                        183.4f, 19.6f, 49.8f, 4.22f, 2.55f, 0.551f, 0.153f, 0.251f, 13,
+                                        810.0f, 312.0f, 1547.0f, 657.0f, 0.206f, 0.102f, 2.31f);
         } else if (!strcmp(kind, "sad")) {
             /* Soft, low falling monotone 132 -> 108 Hz, very steep spectral tilt, slow hesitant cadence */
             float syl = sinf((float)(2.0 * PI_F * 1.35 * t));
@@ -118,7 +132,7 @@ static void step_audio(const char *kind, float secs)
     int16_t pcm[EMO_FRAME];
     game_motion_t m = {0};
     for (int f = 0; f < frames; f++) {
-        gen_voice_frame(kind, host_t, pcm);
+        gen_voice_frame(kind, host_t, (double)f * EMO_FRAME_SEC, (double)secs, pcm);
         emo_dsp_process_frame(&host_dsp, pcm, EMO_FRAME);
         /* Two 16 ms visual ticks per 32 ms audio frame (~62.5 FPS) */
         for (int k = 0; k < 2; k++) {

@@ -549,6 +549,13 @@ static void process_events(void)
             }
             break;
 
+        case EV_SET_PRESET:
+            if (e.a >= 0 && e.a < 4) {
+                emo_algo_preset((algo_preset_t)e.a, &V.save.algo);
+                apply_algo_cfg(false);
+            }
+            break;
+
         case EV_TOUCH_DOWN:
             V.touch_down = true;
             V.tx0 = V.tx = e.x;
@@ -1727,9 +1734,11 @@ uint8_t  game_brightness(void)  { return 235; }
 void game_status(char *buf, int n)
 {
     snprintf(buf, (size_t)n,
-             "emo=%s conf=%.2f spk=%d vol=%.2f snr=%.1fdB f0=%.0f(b=%.0f) hnr=%.1f teo=%.2f ham=%.1f syl=%.1f "
+             "emo=%s pemo=%s conf=%.2f probs=[%.2f,%.2f,%.2f,%.2f,%.2f] spk=%d vol=%.2f snr=%.1fdB f0=%.0f(b=%.0f) hnr=%.1f teo=%.2f ham=%.1f syl=%.1f "
              "ar=%.2f st=%.2f ca=%.2f va=%.2f act=%d algo=%s(%u,%u,%u,%u) ui=%d vents=%lu nods=%lu",
-             emo_name(V.emo.emo), V.emo.confidence, V.emo.speaking ? 1 : 0,
+             emo_name(V.emo.emo), emo_name(V.emo.phrase_emo), V.emo.confidence,
+             V.emo.probs[0], V.emo.probs[1], V.emo.probs[2], V.emo.probs[3], V.emo.probs[4],
+             V.emo.speaking ? 1 : 0,
              V.emo.volume, V.emo.snr_db, V.emo.f0_hz, V.emo.base_f0_hz,
              V.emo.hnr_db, V.emo.teo_stress, V.emo.hammarberg_db, V.emo.syl_rate,
              V.emo.arousal, V.emo.stress, V.emo.calmness, V.emo.valence,
