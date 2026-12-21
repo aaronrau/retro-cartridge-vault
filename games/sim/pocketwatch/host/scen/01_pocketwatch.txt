@@ -78,3 +78,23 @@ view 1
 tilt 28 20
 step 1.20
 shot out/11_retro_1978_caseback.png
+
+# 12. Roma Antiqua Theme — Starry Ptolemaic Night (Travertine Marble, Roman Numerals, Pompeian Red & Antikythera Bronze!)
+view 0
+settime 2026-12-20 22:10:36
+finish 5
+tilt 0 0
+step 0.40
+shot out/12_roma_antiqua_night.png
+
+# 13. Roma Antiqua Theme — Simultaneous Real Sol Invictus Sun + Setting Luna Moon!
+settime 2026-12-29 10:10:36
+tilt -20 16
+step 0.40
+shot out/13_roma_antiqua_day.png
+
+# 14. Roma Antiqua Theme — Ancient Corinthian Bronze Exhibition Caseback (SPQR)!
+view 1
+tilt 26 18
+step 1.20
+shot out/14_roma_antiqua_caseback.png

@@ -58,6 +58,7 @@ typedef struct {
     bool  guilloche;                    /* Clous-de-Paris fine diamond texture (Savoy Ivory) */
     bool  light_dial;                   /* True for light enamel dial (dark ink markings) */
     bool  retro;                        /* True for Retro 1978: checkered rally track, CRT sky & VFD phosphor! */
+    bool  roman;                        /* True for Roma Antiqua: travertine marble, Roman numerals & Antikythera bronze! */
     uint16_t ink_main, ink_dim, ink_accent;
     uint16_t metal_hi, metal_mid, metal_lo;     /* Applied indices, sub-bezels & bridges */
     uint16_t hr_hi, hr_mid, hr_lo, hr_lume;     /* Central HOUR Dauphine hand (distinct warm color!) */
@@ -228,6 +229,38 @@ static const watch_pal_t PALS[FINISH_COUNT] = {
         .bridge_hi  = 0xF690, /* Warm antique champagne-brass bridges */
         .bridge_mid = 0xB467,
         .bridge_lo  = 0x5A22,
+    },
+    /* 5: ROMA ANTIQUA (Ancient Roman Imperial Astrolabe: Travertine Marble, Roman Numerals, Pompeian Red & Antikythera Bronze!) */
+    {
+        .dial_r = 96, .dial_g = 22, .dial_b = 26,     /* Imperial Pompeian Crimson fresco chapter ring */
+        .sheen_r = 42, .sheen_g = 24, .sheen_b = 14,
+        .tachy_r = 218, .tachy_g = 198, .tachy_b = 160,/* Carved Roman Travertine marble outer ring */
+        .sub_r = 34, .sub_g = 24, .sub_b = 14,        /* Smoked antique amber-bronze crystal */
+        .guilloche = false, .light_dial = false, .retro = false, .roman = true,
+        .ink_main   = 0xFF79, /* Warm parchment ivory */
+        .ink_dim    = 0xDE10, /* Aged weathered Roman bronze */
+        .ink_accent = 0xFEA8, /* Hammered Imperial Aureus gold */
+        .metal_hi   = 0xFF0E, /* Hammered Roman Aureus gold */
+        .metal_mid  = 0xC465, /* Aged Corinthian bronze-gold */
+        .metal_lo   = 0x5181, /* Deep weathered bronze shadow */
+        .hr_hi      = 0xFF10, /* Imperial Aureus Gold Roman Gladius HOUR sword! */
+        .hr_mid     = 0xCC24,
+        .hr_lo      = 0x5981,
+        .hr_lume    = 0xFFBC, /* Warm aged ivory-parchment core */
+        .min_hi     = 0xFFFF, /* Carved Carrara Marble-Ivory MINUTE spear-sword! */
+        .min_mid    = 0xDE96,
+        .min_lo     = 0x6B0B,
+        .min_lume   = 0xFFFE, /* Pure sunlit marble-white core */
+        .chrono_col = 0xE944, /* Imperial Pompeian Vermilion spear lancet */
+        .chrono_hi  = 0xFC8E,
+        .win_bg     = 0xEF38, /* Carved Travertine Ivory stone cartouche */
+        .win_fg     = 0x28A1, /* Deep chiseled Roman bronze-espresso ink */
+        .rotor_hi   = 0xFF10, /* Hammered Imperial Aureus gold gravity weight */
+        .rotor_mid  = 0xC444,
+        .rotor_lo   = 0x5981,
+        .bridge_hi  = 0xE5EE, /* Hammered ancient Corinthian bronze bridges */
+        .bridge_mid = 0xA3C6,
+        .bridge_lo  = 0x4962,
     },
 };
 
@@ -1004,6 +1037,72 @@ static void IRAM_ATTR draw_fine_gear_aa(const band_t *B, float cx, float cy,
  * MASTER 464x464 STATIC DIAL & EXHIBITION CASEBACK PLATE BAKERS (PSRAM)
  * ========================================================================= */
 
+/* Chiseled Vector Serif Roman Numerals (XII..XI) radially inscribed around the Travertine Marble Ring! */
+static void draw_roman_numeral_radial(uint16_t *buf, float angle_rad, const char *str,
+                                      float r_mid, float half_h, uint16_t col, uint16_t hi_col)
+{
+    int n = (int)strlen(str);
+    float sn = sinf(angle_rad), cs = -cosf(angle_rad); /* Outward radial unit vector */
+    float rx = sn, ry = cs;                             /* Outward = top of numeral */
+    float tx = cosf(angle_rad), ty = sinf(angle_rad);   /* Tangential = left-to-right reading */
+    if (cs > 0.55f) { /* Bottom sector (5, 6, 7 o'clock): flip upright! */
+        rx = -rx; ry = -ry;
+        tx = -tx; ty = -ty;
+    }
+
+    float cx0 = (float)VIEW_CX + sn * r_mid;
+    float cy0 = (float)VIEW_CY + cs * r_mid;
+
+    float cw[5], total_w = 0.0f;
+    float gap = (n >= 4) ? 2.6f : 3.2f;
+    for (int i = 0; i < n && i < 5; i++) {
+        cw[i] = (str[i] == 'I') ? ((n >= 4) ? 3.2f : 4.2f) : ((n >= 4) ? 7.8f : 9.4f);
+        total_w += cw[i] + (i > 0 ? gap : 0.0f);
+    }
+
+    for (int pass = 0; pass < 2; pass++) {
+        uint16_t c = (pass == 0) ? hi_col : col;
+        uint8_t  a = (pass == 0) ? 175 : 246;
+        float ox = (pass == 0) ? 0.9f : 0.0f;
+        float oy = (pass == 0) ? 0.9f : 0.0f;
+        float hw = (n >= 4) ? 1.05f : 1.22f;
+        float ser = (n >= 4) ? 1.8f : 2.3f;
+
+        float u = -0.5f * total_w;
+        for (int i = 0; i < n && i < 5; i++) {
+            float uc = u + 0.5f * cw[i];
+            float w2 = 0.5f * cw[i];
+            float bx = cx0 + tx * uc + ox, by = cy0 + ty * uc + oy;
+
+            float top_l_x = bx - tx * w2 + rx * half_h, top_l_y = by - ty * w2 + ry * half_h;
+            float top_r_x = bx + tx * w2 + rx * half_h, top_r_y = by + ty * w2 + ry * half_h;
+            float bot_l_x = bx - tx * w2 - rx * half_h, bot_l_y = by - ty * w2 - ry * half_h;
+            float bot_r_x = bx + tx * w2 - rx * half_h, bot_r_y = by + ty * w2 - ry * half_h;
+            float bot_c_x = bx - rx * half_h,           bot_c_y = by - ry * half_h;
+
+            if (str[i] == 'I') {
+                float t_x = bx + rx * half_h, t_y = by + ry * half_h;
+                draw_line_buf(buf, 0, LH, t_x, t_y, bot_c_x, bot_c_y, hw, c, a);
+                draw_line_buf(buf, 0, LH, t_x - tx * ser, t_y - ty * ser, t_x + tx * ser, t_y + ty * ser, 0.72f, c, a);
+                draw_line_buf(buf, 0, LH, bot_c_x - tx * ser, bot_c_y - ty * ser, bot_c_x + tx * ser, bot_c_y + ty * ser, 0.72f, c, a);
+            } else if (str[i] == 'V') {
+                draw_line_buf(buf, 0, LH, top_l_x, top_l_y, bot_c_x, bot_c_y, hw, c, a);
+                draw_line_buf(buf, 0, LH, top_r_x, top_r_y, bot_c_x, bot_c_y, hw * 0.88f, c, a);
+                draw_line_buf(buf, 0, LH, top_l_x - tx * ser, top_l_y - ty * ser, top_l_x + tx * ser, top_l_y + ty * ser, 0.70f, c, a);
+                draw_line_buf(buf, 0, LH, top_r_x - tx * ser, top_r_y - ty * ser, top_r_x + tx * ser, top_r_y + ty * ser, 0.70f, c, a);
+            } else if (str[i] == 'X') {
+                draw_line_buf(buf, 0, LH, top_l_x, top_l_y, bot_r_x, bot_r_y, hw, c, a);
+                draw_line_buf(buf, 0, LH, top_r_x, top_r_y, bot_l_x, bot_l_y, hw * 0.90f, c, a);
+                draw_line_buf(buf, 0, LH, top_l_x - tx * ser, top_l_y - ty * ser, top_l_x + tx * ser, top_l_y + ty * ser, 0.68f, c, a);
+                draw_line_buf(buf, 0, LH, top_r_x - tx * ser, top_r_y - ty * ser, top_r_x + tx * ser, top_r_y + ty * ser, 0.68f, c, a);
+                draw_line_buf(buf, 0, LH, bot_l_x - tx * ser, bot_l_y - ty * ser, bot_l_x + tx * ser, bot_l_y + ty * ser, 0.68f, c, a);
+                draw_line_buf(buf, 0, LH, bot_r_x - tx * ser, bot_r_y - ty * ser, bot_r_x + tx * ser, bot_r_y + ty * ser, 0.68f, c, a);
+            }
+            u += cw[i] + gap;
+        }
+    }
+}
+
 static void bake_dial_plate(uint8_t finish)
 {
     if (!s_dial_bg) return;
@@ -1026,16 +1125,26 @@ static void bake_dial_plate(uint8_t finish)
 
             int cr, cg, cb;
             if (r > 203.0f) {
-                /* Outer sloped Tachymeter Ring (r=203..231) + subtle physical bezel seam vignette! */
+                /* Outer sloped Tachymeter Ring (r=203..231) OR Carved Roman Travertine Marble Ring! */
                 float vig = smoothstep(231.5f, 224.0f, r);
-                float ang = atan2f(dy, dx);
-                float sat = 0.5f + 0.5f * cosf(2.0f * (ang + 0.7f));
-                cr = (int)((P->tachy_r + sat * (P->light_dial ? 10 : 12)) * (0.62f + 0.38f * vig));
-                cg = (int)((P->tachy_g + sat * (P->light_dial ? 10 : 14)) * (0.62f + 0.38f * vig));
-                cb = (int)((P->tachy_b + sat * (P->light_dial ? 8  : 18)) * (0.62f + 0.38f * vig));
+                if (P->roman) {
+                    float fx = (float)x + 0.5f, fy = (float)y + 0.5f;
+                    float vein = sinf(fx * 0.048f + fy * 0.032f + 2.4f * sinf(fx * 0.019f - fy * 0.029f));
+                    float trav = (vein > 0.72f) ? -22.0f * (vein - 0.72f) * 3.5f : (vein * 7.0f);
+                    float grain = sinf(fx * 0.45f) * cosf(fy * 0.45f) * 3.5f;
+                    float lit = 0.78f + 0.22f * vig + ((-dx * 0.6f - dy * 0.8f) / 232.0f) * 0.08f;
+                    cr = (int)((P->tachy_r + trav + grain) * lit);
+                    cg = (int)((P->tachy_g + trav * 0.92f + grain) * lit);
+                    cb = (int)((P->tachy_b + trav * 0.82f + grain * 0.8f) * lit);
+                } else {
+                    float ang = atan2f(dy, dx);
+                    float sat = 0.5f + 0.5f * cosf(2.0f * (ang + 0.7f));
+                    cr = (int)((P->tachy_r + sat * (P->light_dial ? 10 : 12)) * (0.62f + 0.38f * vig));
+                    cg = (int)((P->tachy_g + sat * (P->light_dial ? 10 : 14)) * (0.62f + 0.38f * vig));
+                    cb = (int)((P->tachy_b + sat * (P->light_dial ? 8  : 18)) * (0.62f + 0.38f * vig));
+                }
             } else if (r < 165.0f) {
-                /* Continuous Recessed Openworked Skeleton Movement Chamber (r < 165) BEHIND transparent crystal dials!
-                 * Deep engine-turned Perlage mainplate + subtle sculpted anthracite/rhodium caliber bridge ribs! */
+                /* Continuous Recessed Openworked Skeleton Movement Chamber (r < 165) BEHIND transparent crystal dials! */
                 float fx = (float)x + 0.5f, fy = (float)y + 0.5f;
                 float px = fmodf(fx + 256.0f, 16.0f) - 8.0f;
                 float py = fmodf(fy + 256.0f, 16.0f) - 8.0f;
@@ -1046,7 +1155,26 @@ static void bake_dial_plate(uint8_t finish)
                 float b_col = fabsf((-dx * 0.72f + (fy - 232.0f) * 0.69f) + 64.0f) - 4.5f;
                 float d_rib = fminf(b_top, fminf(b_bar, b_col));
                 float rim_v = smoothstep(165.0f, 152.0f, r);
-                if (P->retro) {
+                if (P->roman) {
+                    /* Ancient Antikythera Verdigris-Patina Dark Bronze Floor + Etched Astrolabe Degree Rings! */
+                    float pat = 0.5f + 0.5f * sinf(fx * 0.07f + sinf(fy * 0.06f) * 2.1f);
+                    bool ast_ring = (fabsf(fmodf(r, 26.0f) - 13.0f) < 0.75f);
+                    float k = 0.55f + 0.45f * rim_v;
+                    if (d_rib < 0.0f && r > 44.0f) {
+                        float bevl = (d_rib > -1.4f) ? 22.0f : 0.0f;
+                        cr = (int)((58 + pat * 14 + bevl) * (0.68f + 0.32f * rim_v));
+                        cg = (int)((42 + pat * 12 + bevl * 0.85f) * (0.68f + 0.32f * rim_v));
+                        cb = (int)((20 + pat * 6 + bevl * 0.45f) * (0.68f + 0.32f * rim_v));
+                    } else if (ast_ring) {
+                        cr = (int)(54 * k);
+                        cg = (int)(48 * k);
+                        cb = (int)(26 * k);
+                    } else {
+                        cr = (int)((16 + pat * 12) * k);
+                        cg = (int)((26 + pat * 22) * k);
+                        cb = (int)((22 + pat * 18) * k);
+                    }
+                } else if (P->retro) {
                     /* 1978 Retro CRT Observatory Precision Drafting Grid over Deep Emerald-Walnut Floor! */
                     bool gx = ((x % 16) == 0);
                     bool gy = ((y % 16) == 0);
@@ -1079,9 +1207,15 @@ static void bake_dial_plate(uint8_t finish)
                     cb = (int)((18 + perl * 15) * k);
                 }
             } else {
-                /* Outer Luxury Chapter Ring (r=165..203): Radial Sunburst, Clous-de-Paris OR 1978 Retro Scanlines! */
+                /* Outer Luxury Chapter Ring (r=165..203): Radial Sunburst, Clous-de-Paris, 1978 Retro OR Pompeian Fresco! */
                 float rad_grad = clampf(1.0f - (r - 165.0f) * (0.18f / 38.0f), 0.78f, 1.0f);
-                if (P->retro) {
+                if (P->roman) {
+                    /* Imperial Pompeian Crimson Hand-Plastered Fresco Chapter Ring! */
+                    float pl = sinf((float)x * 0.14f + sinf((float)y * 0.11f) * 2.0f) * 5.5f;
+                    cr = (int)(P->dial_r * rad_grad + pl);
+                    cg = (int)(P->dial_g * rad_grad + pl * 0.5f);
+                    cb = (int)(P->dial_b * rad_grad + pl * 0.5f);
+                } else if (P->retro) {
                     int scan = (y & 1) ? -4 : 4;
                     float ang = atan2f(dy, dx);
                     float grain = sinf(ang * 240.0f) * 2.0f;
@@ -1109,39 +1243,79 @@ static void bake_dial_plate(uint8_t finish)
         }
     }
 
-    /* 2. Exact Logarithmic Tachymeter Scale (60..500) + TACHYMETER Signature on r=204..226! */
-    static const int TACHY_VALS[] = {
-        60, 65, 70, 75, 80, 85, 90, 100, 110, 120, 130, 150, 180, 200, 240, 300, 400, 500
-    };
-    const int n_tachy = (int)(sizeof(TACHY_VALS) / sizeof(TACHY_VALS[0]));
-    for (int i = 0; i < n_tachy; i++) {
-        int v = TACHY_VALS[i];
-        float deg = (v == 60) ? 0.0f : (21600.0f / (float)v);
-        float a = deg * (PI_F / 180.0f);
-        float sn = sinf(a), cs = -cosf(a);
-        draw_line_buf(s_dial_bg, 0, LH,
-                      VIEW_CX + sn * 204.0f, VIEW_CY + cs * 204.0f,
-                      VIEW_CX + sn * 208.5f, VIEW_CY + cs * 208.5f,
-                      0.75f, P->ink_main, 220);
-        char buf[6];
-        snprintf(buf, sizeof(buf), "%d", v);
-        draw_micro_text_buf(s_dial_bg, 0, LH,
-                            (int)roundf(VIEW_CX + sn * 214.5f),
-                            (int)roundf(VIEW_CY + cs * 214.5f),
-                            buf, 1, (v == 60 || v == 120 || v == 240) ? P->ink_accent : P->ink_dim, 230);
-    }
-    /* Classic Tachymeter signature tucked cleanly in the 12:30 gap between 60 and 500! */
-    {
-        float ta = 21.5f * (PI_F / 180.0f);
-        draw_micro_text_buf(s_dial_bg, 0, LH,
-                            (int)roundf(VIEW_CX + sinf(ta) * 214.5f),
-                            (int)roundf(VIEW_CY - cosf(ta) * 214.5f),
-                            "TACHY", 1, P->ink_dim, 195);
+    /* 2. Outer Ring Scale: Chiseled Roman Numerals (XII..XI) for ROMA ANTIQUA OR Logarithmic Tachymeter (60..500)! */
+    band_t fullB = {s_dial_bg, 0, LH};
+    if (P->roman) {
+        static const char *const ROMANS[12] = {
+            "XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"
+        };
+        uint16_t r_crim = r3d_rgb565(136, 20, 24);  /* Chiseled Pompeian crimson at XII, III, VI, IX */
+        uint16_t r_ink  = r3d_rgb565(34, 22, 12);   /* Carved obsidian-bronze ink at remaining hours */
+        uint16_t r_hi   = r3d_rgb565(246, 234, 204);/* Sunlit marble chisel edge */
+        for (int h = 0; h < 12; h++) {
+            float a = ((float)h / 12.0f) * 2.0f * PI_F;
+            bool card = (h % 3) == 0;
+            draw_roman_numeral_radial(s_dial_bg, a, ROMANS[h], 215.5f, card ? 7.6f : 6.6f,
+                                      card ? r_crim : r_ink, r_hi);
+            float am = (((float)h + 0.5f) / 12.0f) * 2.0f * PI_F;
+            r3d_fill_circle_aa(&fullB, VIEW_CX + sinf(am) * 215.5f, VIEW_CY - cosf(am) * 215.5f,
+                               2.2f, P->metal_mid, 235);
+            r3d_fill_circle_aa(&fullB, VIEW_CX + sinf(am) * 215.5f - 0.5f, VIEW_CY - cosf(am) * 215.5f - 0.5f,
+                               0.9f, P->metal_hi, 220);
+        }
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 228.8f, 1.8f, P->metal_lo, 225);
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 203.2f, 1.8f, P->metal_mid, 245);
+    } else {
+        static const int TACHY_VALS[] = {
+            60, 65, 70, 75, 80, 85, 90, 100, 110, 120, 130, 150, 180, 200, 240, 300, 400, 500
+        };
+        const int n_tachy = (int)(sizeof(TACHY_VALS) / sizeof(TACHY_VALS[0]));
+        for (int i = 0; i < n_tachy; i++) {
+            int v = TACHY_VALS[i];
+            float deg = (v == 60) ? 0.0f : (21600.0f / (float)v);
+            float a = deg * (PI_F / 180.0f);
+            float sn = sinf(a), cs = -cosf(a);
+            draw_line_buf(s_dial_bg, 0, LH,
+                          VIEW_CX + sn * 204.0f, VIEW_CY + cs * 204.0f,
+                          VIEW_CX + sn * 208.5f, VIEW_CY + cs * 208.5f,
+                          0.75f, P->ink_main, 220);
+            char buf[6];
+            snprintf(buf, sizeof(buf), "%d", v);
+            draw_micro_text_buf(s_dial_bg, 0, LH,
+                                (int)roundf(VIEW_CX + sn * 214.5f),
+                                (int)roundf(VIEW_CY + cs * 214.5f),
+                                buf, 1, (v == 60 || v == 120 || v == 240) ? P->ink_accent : P->ink_dim, 230);
+        }
+        {
+            float ta = 21.5f * (PI_F / 180.0f);
+            draw_micro_text_buf(s_dial_bg, 0, LH,
+                                (int)roundf(VIEW_CX + sinf(ta) * 214.5f),
+                                (int)roundf(VIEW_CY - cosf(ta) * 214.5f),
+                                "TACHY", 1, P->ink_dim, 195);
+        }
     }
 
-    /* 3. Precision 300-Tick 1/5-Second Chronograph Railroad Track (or 1978 Checkered Rally Track for RETRO!) */
-    band_t fullB = {s_dial_bg, 0, LH};
-    if (P->retro) {
+    /* 3. Precision 300-Tick Railroad Track (OR 1978 Checkered Rally Track OR Roman Imperial Laurel & Bronze Studs!) */
+    if (P->roman) {
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 201.5f, 1.6f, P->metal_hi, 240);
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 189.2f, 1.5f, P->metal_hi, 235);
+        for (int s = 0; s < 60; s++) {
+            float a = ((float)s / 60.0f) * 2.0f * PI_F;
+            float sn = sinf(a), cs = -cosf(a);
+            bool m5 = (s % 5) == 0;
+            if (m5) {
+                draw_line_buf(s_dial_bg, 0, LH,
+                              VIEW_CX + sn * 190.5f, VIEW_CY + cs * 190.5f,
+                              VIEW_CX + sn * 200.2f, VIEW_CY + cs * 200.2f,
+                              1.85f, P->metal_hi, 248);
+            } else {
+                r3d_fill_circle_aa(&fullB, VIEW_CX + sn * 195.4f, VIEW_CY + cs * 195.4f,
+                                   1.55f, P->metal_mid, 235);
+                r3d_fill_circle_aa(&fullB, VIEW_CX + sn * 195.4f - 0.4f, VIEW_CY + cs * 195.4f - 0.4f,
+                                   0.7f, P->metal_hi, 220);
+            }
+        }
+    } else if (P->retro) {
         /* Iconic 1970s Checkered Racing Flag Track (alternating Vintage Radium-Cream & Burnt-Tangerine blocks!) */
         for (int s = 0; s < 60; s++) {
             float a0 = ((float)s / 60.0f) * 360.0f - 90.0f;
@@ -1215,11 +1389,11 @@ static void bake_dial_plate(uint8_t finish)
                                   (m == 0 || tel) ? P->ink_accent : (m5 ? P->ink_main : P->ink_dim),
                                   (m5 || tel) ? 250 : 210);
                 }
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBR_CX,      (int)(SUBR_CY - 31), "30", 1, P->ink_accent, 252);
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBR_CX+27), (int)(SUBR_CY + 16), "10", 1, P->ink_main,   248);
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBR_CX-27), (int)(SUBR_CY + 16), "20", 1, P->ink_main,   248);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBR_CX,      (int)(SUBR_CY - 31), P->roman ? "XXX" : "30", 1, P->ink_accent, 252);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBR_CX+27), (int)(SUBR_CY + 16), P->roman ? "X"   : "10", 1, P->ink_main,   248);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBR_CX-27), (int)(SUBR_CY + 16), P->roman ? "XX"  : "20", 1, P->ink_main,   248);
             } else {
-                /* 9:00 Inner Ocean Tide Dual Arcs: Luminous Sapphire High-Tide (top) + Subtle Gold Low-Tide (bottom)! */
+                /* 9:00 Inner Ocean Tide Dual Arcs: Luminous Sapphire / Lapis High-Tide (top) + Gold / Terracotta Low-Tide (bottom)! */
                 for (int sy = 0; sy < SUB_SZ; sy++) {
                     float dy = (float)(y0 + sy) + 0.5f - SUBL_CY;
                     uint16_t *r = s_back_bg + (y0 + sy) * LW + x0;
@@ -1229,12 +1403,14 @@ static void bake_dial_plate(uint8_t finish)
                         if (dy < -2.0f && d >= 22.0f && d <= 33.0f) {
                             float ae = smoothstep(22.0f, 23.8f, d) * smoothstep(33.0f, 31.2f, d)
                                      * smoothstep(-2.0f, -5.5f, dy);
-                            uint16_t hi_arc = P->retro ? r3d_rgb565(52, 240, 194) : r3d_rgb565(36, 168, 255);
+                            uint16_t hi_arc = P->roman ? r3d_rgb565(48, 162, 198)
+                                            : (P->retro ? r3d_rgb565(52, 240, 194) : r3d_rgb565(36, 168, 255));
                             r[sx] = r3d_blend565(r[sx], hi_arc, (uint8_t)(232.0f * ae));
                         } else if (dy > 3.5f && d >= 24.5f && d <= 31.0f) {
                             float ae = smoothstep(24.5f, 26.0f, d) * smoothstep(31.0f, 29.5f, d)
                                      * smoothstep(3.5f, 7.0f, dy);
-                            r[sx] = r3d_blend565(r[sx], P->ink_accent, (uint8_t)(P->retro ? 195.0f * ae : 136.0f * ae));
+                            uint16_t lo_arc = P->roman ? r3d_rgb565(204, 62, 42) : P->ink_accent;
+                            r[sx] = r3d_blend565(r[sx], lo_arc, (uint8_t)((P->retro || P->roman) ? 195.0f * ae : 136.0f * ae));
                         }
                     }
                 }
@@ -1249,8 +1425,8 @@ static void bake_dial_plate(uint8_t finish)
                                   SUBL_CX + sn * r1, SUBL_CY + cs * r1,
                                   q ? 0.95f : 0.48f, q ? P->ink_main : P->ink_dim, q ? 250 : 195);
                 }
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY - 36), "60", 1, P->ink_main, 250);
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY + 36), "30", 1, P->ink_dim,  240);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY - 36), P->roman ? "LX"  : "60", 1, P->ink_main, 250);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY + 36), P->roman ? "XXX" : "30", 1, P->ink_dim,  240);
                 draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY - 15), "HI", 1,
                                     P->light_dial ? r3d_rgb565(12, 46, 124) : r3d_rgb565(184, 240, 255), 252);
                 draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY + 16), "LO", 1, P->ink_accent, 250);
@@ -1334,16 +1510,16 @@ static void bake_caseback_plate(uint8_t finish)
             float dx = fx - VIEW_CX, dy = fy - VIEW_CY;
             float r = sqrtf(dx * dx + dy * dy);
 
-            /* 1. Edge-to-Edge Engine-Turned Perlage Mainplate + Subtle Inner Rim Vignette */
+            /* 1. Edge-to-Edge Engine-Turned Perlage Mainplate (or Antikythera Verdigris-Bronze for ROMA!) */
             float px = fmodf(fx + 320.0f, 18.0f) - 9.0f;
             float py = fmodf(fy + 320.0f, 18.0f) - 9.0f;
             float pr = sqrtf(px * px + py * py);
             float perl = 0.5f + 0.5f * sinf(pr * 2.05f);
             float rim_v = smoothstep(232.0f, 222.0f, r);
             float kbase = 0.58f + 0.42f * rim_v;
-            uint16_t c_base = r3d_rgb565((int)((18 + perl * 15) * kbase),
-                                         (int)((20 + perl * 15) * kbase),
-                                         (int)((26 + perl * 18) * kbase));
+            uint16_t c_base = P->roman
+                ? r3d_rgb565((int)((18 + perl * 12) * kbase), (int)((32 + perl * 20) * kbase), (int)((26 + perl * 16) * kbase))
+                : r3d_rgb565((int)((18 + perl * 15) * kbase), (int)((20 + perl * 15) * kbase), (int)((26 + perl * 18) * kbase));
 
             /* 2. Sculpted Multi-Bridge Movement Architecture (organic Swiss cutouts + bevel seams!)
              * Outer movement perimeter r <= 222 (no thick fake outer case bezel!) */
@@ -1426,12 +1602,15 @@ static void bake_caseback_plate(uint8_t finish)
 
     /* High-Contrast Recessed 24K Gilt Gold Caliber Engraving on the Upper Geneva Bridge! */
     uint16_t gilt_sh = r3d_rgb565(34, 26, 14);
-    uint16_t gilt_fg = P->retro ? r3d_rgb565(104, 250, 198) : r3d_rgb565(214, 168, 56);
-    const char *sub_eng = P->retro ? "RETRO 1978 * CHRONOGRAPHE" : "GENEVE * CHRONOGRAPHE";
-    draw_micro_text_buf(s_back_bg, 0, LH, 233, 75, "CAL. 28800 * 36 JEWELS", 2, gilt_sh, 210);
-    draw_micro_text_buf(s_back_bg, 0, LH, 232, 74, "CAL. 28800 * 36 JEWELS", 2, gilt_fg, 248);
-    draw_micro_text_buf(s_back_bg, 0, LH, 233, 93, sub_eng,  1, gilt_sh, 195);
-    draw_micro_text_buf(s_back_bg, 0, LH, 232, 92, sub_eng,  1, gilt_fg, 235);
+    uint16_t gilt_fg = P->roman ? r3d_rgb565(136, 20, 24)
+                     : (P->retro ? r3d_rgb565(104, 250, 198) : r3d_rgb565(214, 168, 56));
+    const char *top_eng = P->roman ? "HOROLOGIUM * ROMA" : "CAL. 28800 * 36 JEWELS";
+    const char *sub_eng = P->roman ? "ANNO MMXXVI * SPQR"
+                        : (P->retro ? "RETRO 1978 * CHRONOGRAPHE" : "GENEVE * CHRONOGRAPHE");
+    draw_micro_text_buf(s_back_bg, 0, LH, 233, 75, top_eng, 2, P->roman ? r3d_rgb565(246, 224, 174) : gilt_sh, 210);
+    draw_micro_text_buf(s_back_bg, 0, LH, 232, 74, top_eng, 2, gilt_fg, 248);
+    draw_micro_text_buf(s_back_bg, 0, LH, 233, 93, sub_eng, 1, P->roman ? r3d_rgb565(246, 224, 174) : gilt_sh, 195);
+    draw_micro_text_buf(s_back_bg, 0, LH, 232, 92, sub_eng, 1, gilt_fg, 235);
 }
 
 static void ensure_plates_baked(uint8_t fin)
@@ -1603,15 +1782,16 @@ static void IRAM_ATTR render_dial_sheen_band(const band_t *B)
  *   - Live 22K Gold Peripheral Gyroscope Oscillating Weight (r=141..164) swinging freely toward physical gravity! */
 static void IRAM_ATTR render_skeleton_gears_band(const band_t *B)
 {
-    uint16_t br_hi = s_pal.retro ? r3d_rgb565(248, 206, 108) : r3d_rgb565(236, 200, 112);
-    uint16_t br_mid = s_pal.retro ? r3d_rgb565(188, 122, 40) : r3d_rgb565(172, 126, 48);
-    uint16_t br_lo = s_pal.retro ? r3d_rgb565(88, 48, 14)    : r3d_rgb565(80, 52, 16);
-    uint16_t rg_hi = s_pal.retro ? r3d_rgb565(250, 164, 112) : r3d_rgb565(238, 188, 148);
-    uint16_t rg_mid = s_pal.retro ? r3d_rgb565(196, 98, 48)  : r3d_rgb565(178, 112, 70);
-    uint16_t rg_lo = s_pal.retro ? r3d_rgb565(92, 38, 16)    : r3d_rgb565(84, 46, 24);
-    uint16_t st_hi = s_pal.retro ? r3d_rgb565(184, 236, 224) : r3d_rgb565(218, 226, 238);
-    uint16_t st_mid = s_pal.retro ? r3d_rgb565(104, 158, 148): r3d_rgb565(142, 152, 170);
-    uint16_t st_lo = s_pal.retro ? r3d_rgb565(42, 72, 68)    : r3d_rgb565(62, 70, 84);
+    uint16_t br_hi  = s_pal.roman ? r3d_rgb565(250, 212, 118) : (s_pal.retro ? r3d_rgb565(248, 206, 108) : r3d_rgb565(236, 200, 112));
+    uint16_t br_mid = s_pal.roman ? r3d_rgb565(178, 124, 42)  : (s_pal.retro ? r3d_rgb565(188, 122, 40)  : r3d_rgb565(172, 126, 48));
+    uint16_t br_lo  = s_pal.roman ? r3d_rgb565(74, 44, 12)    : (s_pal.retro ? r3d_rgb565(88, 48, 14)    : r3d_rgb565(80, 52, 16));
+    uint16_t rg_hi  = s_pal.roman ? r3d_rgb565(234, 162, 104) : (s_pal.retro ? r3d_rgb565(250, 164, 112) : r3d_rgb565(238, 188, 148));
+    uint16_t rg_mid = s_pal.roman ? r3d_rgb565(166, 94, 44)   : (s_pal.retro ? r3d_rgb565(196, 98, 48)   : r3d_rgb565(178, 112, 70));
+    uint16_t rg_lo  = s_pal.roman ? r3d_rgb565(74, 34, 14)    : (s_pal.retro ? r3d_rgb565(92, 38, 16)    : r3d_rgb565(84, 46, 24));
+    /* Ancient Oxidized Verdigris-Patina Copper for ROMA ANTIQUA (authentic Antikythera bronze patina!) */
+    uint16_t st_hi  = s_pal.roman ? r3d_rgb565(136, 204, 180) : (s_pal.retro ? r3d_rgb565(184, 236, 224) : r3d_rgb565(218, 226, 238));
+    uint16_t st_mid = s_pal.roman ? r3d_rgb565(68, 134, 112)  : (s_pal.retro ? r3d_rgb565(104, 158, 148) : r3d_rgb565(142, 152, 170));
+    uint16_t st_lo  = s_pal.roman ? r3d_rgb565(26, 58, 48)    : (s_pal.retro ? r3d_rgb565(42, 72, 68)    : r3d_rgb565(62, 70, 84));
 
     /* Dramatic 3-layer QMI8658 gyroscope 3D depth parallax! */
     float px_d = -s_p.tilt_x * 11.0f, py_d = -s_p.tilt_y * 11.0f; /* Deep mainplate layer */
@@ -1891,13 +2071,13 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         float mlx  = -sinf(pa);
         float mlz  =  cosf(pa);
 
-        /* Sky zenith & horizon atmosphere RGB driven by REAL solar elevation! (Vintage CRT teal-amber palette in RETRO!) */
-        float zr = s_pal.retro ? ( 4.0f + 16.0f * day_k + 34.0f * twi_k) : ( 5.0f + 11.0f * day_k + 22.0f * twi_k);
-        float zg = s_pal.retro ? (18.0f + 54.0f * day_k + 28.0f * twi_k) : (12.0f + 40.0f * day_k + 22.0f * twi_k);
-        float zb = s_pal.retro ? (28.0f + 64.0f * day_k + 22.0f * twi_k) : (42.0f + 90.0f * day_k + 48.0f * twi_k);
-        float hr = s_pal.retro ? (12.0f + 42.0f * day_k + 188.0f * twi_k): (14.0f + 26.0f * day_k + 162.0f * twi_k);
-        float hg = s_pal.retro ? (46.0f + 98.0f * day_k +  82.0f * twi_k): (32.0f + 86.0f * day_k +  72.0f * twi_k);
-        float hb = s_pal.retro ? (54.0f + 92.0f * day_k +  18.0f * twi_k): (84.0f + 124.0f * day_k + 24.0f * twi_k);
+        /* Sky zenith & horizon atmosphere RGB driven by REAL solar elevation! (Lapis Fresco in ROMA, CRT in RETRO!) */
+        float zr = s_pal.roman ? ( 8.0f + 16.0f * day_k + 42.0f * twi_k) : (s_pal.retro ? ( 4.0f + 16.0f * day_k + 34.0f * twi_k) : ( 5.0f + 11.0f * day_k + 22.0f * twi_k));
+        float zg = s_pal.roman ? (14.0f + 42.0f * day_k + 18.0f * twi_k) : (s_pal.retro ? (18.0f + 54.0f * day_k + 28.0f * twi_k) : (12.0f + 40.0f * day_k + 22.0f * twi_k));
+        float zb = s_pal.roman ? (54.0f + 76.0f * day_k + 30.0f * twi_k) : (s_pal.retro ? (28.0f + 64.0f * day_k + 22.0f * twi_k) : (42.0f + 90.0f * day_k + 48.0f * twi_k));
+        float hr = s_pal.roman ? (22.0f + 46.0f * day_k + 186.0f * twi_k): (s_pal.retro ? (12.0f + 42.0f * day_k + 188.0f * twi_k): (14.0f + 26.0f * day_k + 162.0f * twi_k));
+        float hg = s_pal.roman ? (34.0f + 86.0f * day_k +  70.0f * twi_k): (s_pal.retro ? (46.0f + 98.0f * day_k +  82.0f * twi_k): (32.0f + 86.0f * day_k +  72.0f * twi_k));
+        float hb = s_pal.roman ? (88.0f + 96.0f * day_k +  26.0f * twi_k): (s_pal.retro ? (54.0f + 92.0f * day_k +  18.0f * twi_k): (84.0f + 124.0f * day_k + 24.0f * twi_k));
 
         /* Sweeping 5-Peak Sculpted 18K Gold Rolling Hills spanning edge-to-edge across all 308px (x=78..386)! */
         const float cl_x[5] = {SKY_CX - 118.0f, SKY_CX - 62.0f, SKY_CX, SKY_CX + 62.0f, SKY_CX + 118.0f};
@@ -2076,8 +2256,9 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
 
         /* B. REAL J2000.0 CONSTELLATION STICK-LINES & 115 NAMED CATALOG STARS (REAL LST, MAGNITUDES & SPECTRAL COLORS!) */
         float star_vis = 0.42f + 0.58f * (1.0f - day_k);
-        uint16_t line_col = s_pal.retro ? r3d_rgb565(92, 248, 200) : r3d_rgb565(126, 184, 255);
-        uint8_t  line_alp = (uint8_t)((s_pal.retro ? 132.0f : 108.0f) * star_vis);
+        uint16_t line_col = s_pal.roman ? r3d_rgb565(246, 206, 114)
+                          : (s_pal.retro ? r3d_rgb565(92, 248, 200) : r3d_rgb565(126, 184, 255));
+        uint8_t  line_alp = (uint8_t)(((s_pal.retro || s_pal.roman) ? 132.0f : 108.0f) * star_vis);
 
         /* Draw delicate astronomical constellation stick-lines connecting visible real star pairs! */
         for (int ei = 0; ei < NUM_CONSTELL_EDGES; ei++) {
@@ -2154,8 +2335,9 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                 draw_micro_text_buf(B->px, B->y0, B->y1, (int)SKY_CX, 165, hbuf, 1, r3d_rgb565(175, 18, 22), 252);
             } else {
                 int tx_cx = (int)SKY_CX + (!show_moon ? 9 : 0);
-                snprintf(hbuf, sizeof(hbuf), "MOON %d%%", clampi(s_p.moon_illum_pct, 0, 100));
-                draw_micro_text_buf(B->px, B->y0, B->y1, tx_cx, 165, hbuf, 1, r3d_rgb565(12, 22, 48), 248);
+                snprintf(hbuf, sizeof(hbuf), "%s %d%%", s_pal.roman ? "LUNA" : "MOON", clampi(s_p.moon_illum_pct, 0, 100));
+                draw_micro_text_buf(B->px, B->y0, B->y1, tx_cx, 165, hbuf, 1,
+                                    s_pal.roman ? r3d_rgb565(116, 18, 20) : r3d_rgb565(12, 22, 48), 248);
                 /* When the real Moon is set below Earth's horizon, nestle a live 14px 3D Moon Phase Jewel right beside MOON %! */
                 if (!show_moon) {
                     float jx = SKY_CX - 34.0f, jy = 165.0f, jr = 6.2f;
@@ -2203,10 +2385,22 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         r3d_fill_rrect_aa(B, DATE_CX - 15, DATE_CY - 8, DATE_CX + 20, DATE_CY + 14, 3.8f, r3d_rgb565(3, 5, 9), 110);
         r3d_fill_rrect_aa(B, DATE_CX - 17, DATE_CY - 11, DATE_CX + 17, DATE_CY + 11, 3.5f, s_pal.win_bg, 170);
         r3d_stroke_rrect_aa(B, DATE_CX - 17, DATE_CY - 11, DATE_CX + 17, DATE_CY + 11, 3.5f, 1.6f, s_pal.metal_hi, 245);
-        char dbuf[6];
-        snprintf(dbuf, sizeof(dbuf), "%02d", s_p.day_num);
+        char dbuf[8];
+        int dscale = 2;
+        if (s_pal.roman) {
+            static const char *const RDAY[31] = {
+                "I","II","III","IV","V","VI","VII","VIII","IX","X",
+                "XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX",
+                "XXI","XXII","XXIII","XXIV","XXV","XXVI","XXVII","XXVIII","XXIX","XXX","XXXI"
+            };
+            const char *rd = RDAY[clampi(s_p.day_num - 1, 0, 30)];
+            snprintf(dbuf, sizeof(dbuf), "%s", rd);
+            dscale = (strlen(rd) <= 3) ? 2 : 1;
+        } else {
+            snprintf(dbuf, sizeof(dbuf), "%02d", s_p.day_num);
+        }
         draw_micro_text_buf(B->px, B->y0, B->y1, (int)DATE_CX + px_cal, (int)DATE_CY + py_cal,
-                            dbuf, 2, s_pal.win_fg, 254);
+                            dbuf, dscale, s_pal.win_fg, 254);
     }
 
     /* 7:30 ALWAYS-VISIBLE LUXURY BATTERY POWER-RESERVE COMPLICATION (mirrors 4:30 Date Window cleanly below 9:00 sub-dial!) */
@@ -2214,9 +2408,11 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         bool has_bat = (s_p.bat_valid && s_p.bat_present && s_p.bat_pct >= 0);
         int  pct     = has_bat ? clampi(s_p.bat_pct, 0, 100) : 100;
         bool low_bat = has_bat && (pct <= 20) && !s_p.bat_charging;
-        uint16_t b_col = s_p.bat_charging ? r3d_rgb565(76, 238, 142)
-                       : (low_bat         ? r3d_rgb565(255, 76, 68)
-                       : (!has_bat && s_p.bat_usb ? r3d_rgb565(96, 218, 255) : s_pal.metal_hi));
+        bool light_box = (s_pal.light_dial || s_pal.roman);
+        uint16_t b_col = s_p.bat_charging ? (light_box ? r3d_rgb565(22, 134, 68) : r3d_rgb565(76, 238, 142))
+                       : (low_bat         ? (light_box ? r3d_rgb565(184, 24, 24) : r3d_rgb565(255, 76, 68))
+                       : (!has_bat && s_p.bat_usb ? r3d_rgb565(96, 218, 255)
+                       : (light_box ? r3d_rgb565(152, 86, 18) : s_pal.metal_hi)));
 
         r3d_fill_rrect_aa(B, 126, 307, 184, 335, 4.2f, r3d_rgb565(3, 5, 9), 115);
         r3d_fill_rrect_aa(B, 124, 304, 181, 332, 4.0f, s_pal.win_bg, 180);

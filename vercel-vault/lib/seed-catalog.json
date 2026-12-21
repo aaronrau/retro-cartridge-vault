@@ -1050,30 +1050,38 @@
       "genre": "3D HOROLOGY",
       "players": "1P 464P",
       "project_dir": "games/sim/pocketwatch",
-      "version": "1.7.0",
+      "version": "1.8.0",
       "shell": 1,
       "icon": 18,
       "shell_hex": "#e8b838",
       "shell_dark": "#8f6512",
       "accent_hex": "#58a8ff",
       "is_new_update": true,
-      "size": 919744,
-      "sha256": "98b726ccceb9e4b582392b10386951cac5931807586ceccab2abb117a3a45ca3",
+      "size": 924144,
+      "sha256": "d0df397d56ee0247af4d37802e4d89acd40ba67c72154a17bb73f3f465f6a0dc",
       "updated_at": "2026-12-21",
       "device_notes": [
+        "NEW ROMA ANTIQUA THEME",
         "NEW RETRO 1978 THEME",
         "REAL SKY & CALIBRATED ",
         "FULL SKY LIVING GEARS",
-        "SKY SUN MOON CHRONO",
-        "BLUE GOLD BATT MOON TI"
+        "SKY SUN MOON CHRONO"
       ],
       "whats_new": [
+        "Added selectable 6th ancient Roman-era watch style ROMA ANTIQUA (via PWR Deck -> DIAL): carved Travertine marble outer ring with chiseled vector serif Roman numerals (XII..XI), Pompeian crimson fresco chapter ring, Antikythera verdigris-patina bronze gears & floor, gold-leaf Ptolemaic constellations, Roman-numeral date/sub-dials & SPQR Corinthian bronze caseback \u2014 keeping all 5 existing themes intact.",
         "Added selectable 5th watch style RETRO 1978 (via PWR Deck -> DIAL): 1970s checkered rally track, CRT scanline teal planetarium sky with VFD mint constellations, vintage drafting-grid floor, tangerine/mint bold luminous hands, aged brass/copper gears & antique brass caseback \u2014 keeping all 4 existing luxury themes intact.",
         "Ultra-visible bold outlined Super-LumiNova Hour & Minute hands, real J2000.0 115-star / 22-constellation sidereal sky chart with true solar/lunar positions & spectral colors, and every visible gear calibrated to measure real time, chrono, battery reserve, calendar, escapement & gravity.",
-        "Edge-to-edge full-circle Sun, Moon, Stars & 5-peak 18K gold rolling hills sky dome (zero left/right gaps) + all 14 visible dial and caseback gears functionally interlocking and actively moving.",
-        "Grand 180px panoramic top Celestial Sun, Moon & Stars dome (24-hour daytime/twilight/night sky, 24K golden radiant Sun with 12 rays, 43px 3D cratered Jean Meeus Moon phase with earthshine, 34 parallax twinkling stars & sculpted 18K gold clouds), enlarged 100px translucent smoked-sapphire Chronograph & Ocean Tide sub-dials, live AXP2101 Battery Power Reserve gauge, front 22K gold peripheral gyroscope pendulum & 6:00 Gyrotourbillon."
+        "Edge-to-edge full-circle Sun, Moon, Stars & 5-peak 18K gold rolling hills sky dome (zero left/right gaps) + all 14 visible dial and caseback gears functionally interlocking and actively moving."
       ],
       "history": [
+        {
+          "version": "1.8.0",
+          "date": "2026-12-21",
+          "title": "Update v1.8.0",
+          "changes": [
+            "Added selectable 6th ancient Roman-era watch style ROMA ANTIQUA (via PWR Deck -> DIAL): carved Travertine marble outer ring with chiseled vector serif Roman numerals (XII..XI), Pompeian crimson fresco chapter ring, Antikythera verdigris-patina bronze gears & floor, gold-leaf Ptolemaic constellations, Roman-numeral date/sub-dials & SPQR Corinthian bronze caseback \u2014 keeping all 5 existing themes intact."
+          ]
+        },
         {
           "version": "1.7.0",
           "date": "2026-12-21",

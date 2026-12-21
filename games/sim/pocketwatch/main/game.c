@@ -67,7 +67,7 @@ void pw_toast(const char *msg, float secs)
 const char *game_finish_name(watch_finish_t fin)
 {
     static const char *const N[FINISH_COUNT] = {
-        "GENEVA BLUE", "SAVOY IVORY", "GLASHUTTE", "NOIR CHRONO", "RETRO 1978"
+        "GENEVA BLUE", "SAVOY IVORY", "GLASHUTTE", "NOIR CHRONO", "RETRO 1978", "ROMA ANTIQUA"
     };
     return N[(int)fin % FINISH_COUNT];
 }

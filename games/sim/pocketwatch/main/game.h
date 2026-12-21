@@ -24,6 +24,7 @@ typedef enum {
     FINISH_PLATINUM,        /* Glashutte: Brushed Slate & Platinum / Rose Gold */
     FINISH_OBSIDIAN,        /* Noir Chrono: Piano Black & Gold / Ice-White */
     FINISH_RETRO,           /* Retro 1978: Vintage Racing Checkered Track, Aged Brass & VFD Phosphor-Mint! */
+    FINISH_ROMAN,           /* Roma Antiqua: Ancient Roman Travertine Marble, Roman Numerals & Antikythera Bronze! */
     FINISH_COUNT
 } watch_finish_t;
 
