@@ -67,7 +67,7 @@ void pw_toast(const char *msg, float secs)
 const char *game_finish_name(watch_finish_t fin)
 {
     static const char *const N[FINISH_COUNT] = {
-        "GENEVA BLUE", "SAVOY IVORY", "GLASHUTTE", "NOIR CHRONO"
+        "GENEVA BLUE", "SAVOY IVORY", "GLASHUTTE", "NOIR CHRONO", "RETRO 1978"
     };
     return N[(int)fin % FINISH_COUNT];
 }
@@ -430,6 +430,7 @@ static void drain_events(void)
         case EV_SET_FINISH:
             W.save.finish = (uint8_t)(e.a % FINISH_COUNT);
             W.flash_t = 0.8f;
+            pw_save_now();
             break;
         case EV_SET_SPEED:
             W.speed_idx = e.a & 3;

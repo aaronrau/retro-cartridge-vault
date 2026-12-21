@@ -56,3 +56,25 @@ shot out/07_watchmaker_deck.png
 tap 232 235
 step 0.15
 shot out/08_set_clock_tide.png
+
+# 9. Retro 1978 Theme — Starry Winter Night (Checkered Rally Track, VFD Mint Constellations & Tangerine/Mint Hands!)
+tap 310 340
+step 0.15
+settime 2026-12-20 22:10:36
+finish 4
+tilt 18 -14
+step 0.40
+shot out/09_retro_1978_night.png
+
+# 10. Retro 1978 Theme — Simultaneous Real Daytime Sun + Setting Moon + Active Chrono!
+settime 2026-12-29 10:10:36
+chrono
+tilt -22 18
+step 12.50
+shot out/10_retro_1978_day.png
+
+# 11. Retro 1978 Theme — Vintage Antique Brass Exhibition Caseback!
+view 1
+tilt 28 20
+step 1.20
+shot out/11_retro_1978_caseback.png

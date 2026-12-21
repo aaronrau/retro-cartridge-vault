@@ -57,6 +57,7 @@ typedef struct {
     int   sub_r, sub_g, sub_b;          /* Recessed azurage sub-dial base RGB */
     bool  guilloche;                    /* Clous-de-Paris fine diamond texture (Savoy Ivory) */
     bool  light_dial;                   /* True for light enamel dial (dark ink markings) */
+    bool  retro;                        /* True for Retro 1978: checkered rally track, CRT sky & VFD phosphor! */
     uint16_t ink_main, ink_dim, ink_accent;
     uint16_t metal_hi, metal_mid, metal_lo;     /* Applied indices, sub-bezels & bridges */
     uint16_t hr_hi, hr_mid, hr_lo, hr_lume;     /* Central HOUR Dauphine hand (distinct warm color!) */
@@ -195,6 +196,38 @@ static const watch_pal_t PALS[FINISH_COUNT] = {
         .bridge_hi  = 0x9CF5, /* Dark ruthenium Geneva bridges */
         .bridge_mid = 0x632D,
         .bridge_lo  = 0x2966,
+    },
+    /* 4: RETRO 1978 (Vintage 70s Racing Checkered Chrono + Aged Brass + VFD Mint-Phosphor & Tangerine!) */
+    {
+        .dial_r = 18, .dial_g = 52, .dial_b = 48,   /* Vintage 1970s deep patina teal-emerald dial */
+        .sheen_r = 34, .sheen_g = 64, .sheen_b = 52,
+        .tachy_r = 24, .tachy_g = 15, .tachy_b = 10, /* Warm vintage espresso-bakelite tachymeter */
+        .sub_r = 15, .sub_g = 28, .sub_b = 24,      /* Smoked vintage teal-amber crystal */
+        .guilloche = false, .light_dial = false, .retro = true,
+        .ink_main   = 0xFF78, /* Warm vintage radium-cream */
+        .ink_dim    = 0xCD0C, /* Aged antique amber-tan */
+        .ink_accent = 0xFB44, /* 1970s retro racing tangerine-orange! */
+        .metal_hi   = 0xFF0E, /* Warm aged antique brass highlight */
+        .metal_mid  = 0xCC66, /* Patina brushed brass */
+        .metal_lo   = 0x59A2, /* Deep antique bronze shadow */
+        .hr_hi      = 0xFCCA, /* Bold 1970s Racing Tangerine-Orange HOUR sword! */
+        .hr_mid     = 0xEAA2,
+        .hr_lo      = 0x68E1,
+        .hr_lume    = 0xFFD8, /* Warm vintage radium-cream lume blade */
+        .min_hi     = 0x87FC, /* Glowing VFD Phosphor-Mint MINUTE sword! */
+        .min_mid    = 0x2E53,
+        .min_lo     = 0x0AC9,
+        .min_lume   = 0xE7FE, /* Pure blazing mint-white lume blade */
+        .chrono_col = 0xF9A4, /* Hot retro racing vermilion lancet */
+        .chrono_hi  = 0xFCEF,
+        .win_bg     = 0x00A2, /* Deep CRT dark-emerald VFD display well */
+        .win_fg     = 0x7FF8, /* Glowing 1978 VFD Mint-Phosphor digits! */
+        .rotor_hi   = 0xFECB, /* Aged vintage copper-gold oscillating rotor */
+        .rotor_mid  = 0xC405,
+        .rotor_lo   = 0x6182,
+        .bridge_hi  = 0xF690, /* Warm antique champagne-brass bridges */
+        .bridge_mid = 0xB467,
+        .bridge_lo  = 0x5A22,
     },
 };
 
@@ -1013,7 +1046,27 @@ static void bake_dial_plate(uint8_t finish)
                 float b_col = fabsf((-dx * 0.72f + (fy - 232.0f) * 0.69f) + 64.0f) - 4.5f;
                 float d_rib = fminf(b_top, fminf(b_bar, b_col));
                 float rim_v = smoothstep(165.0f, 152.0f, r);
-                if (d_rib < 0.0f && r > 44.0f) {
+                if (P->retro) {
+                    /* 1978 Retro CRT Observatory Precision Drafting Grid over Deep Emerald-Walnut Floor! */
+                    bool gx = ((x % 16) == 0);
+                    bool gy = ((y % 16) == 0);
+                    float k = 0.56f + 0.44f * rim_v;
+                    if (d_rib < 0.0f && r > 44.0f) {
+                        float bevl = (d_rib > -1.4f) ? 20.0f : 0.0f;
+                        cr = (int)((44 + bevl) * (0.68f + 0.32f * rim_v));
+                        cg = (int)((36 + bevl) * (0.68f + 0.32f * rim_v));
+                        cb = (int)((24 + bevl * 0.6f) * (0.68f + 0.32f * rim_v));
+                    } else if (gx || gy) {
+                        cr = (int)(18 * k);
+                        cg = (int)((gx && gy ? 74 : 46) * k);
+                        cb = (int)((gx && gy ? 62 : 40) * k);
+                    } else {
+                        int sl = (y & 1) ? -2 : 2;
+                        cr = (int)((9 + sl) * k);
+                        cg = (int)((18 + sl) * k);
+                        cb = (int)((16 + sl) * k);
+                    }
+                } else if (d_rib < 0.0f && r > 44.0f) {
                     float wave = 0.5f + 0.5f * sinf((fx * 0.42f + fy * 0.20f));
                     float bevl = (d_rib > -1.4f) ? 18.0f : 0.0f;
                     cr = (int)((32 + wave * 14 + bevl) * (0.68f + 0.32f * rim_v));
@@ -1026,9 +1079,16 @@ static void bake_dial_plate(uint8_t finish)
                     cb = (int)((18 + perl * 15) * k);
                 }
             } else {
-                /* Outer Luxury Chapter Ring (r=165..203): Silky Radial Sunburst OR Grand Feu Clous-de-Paris! */
+                /* Outer Luxury Chapter Ring (r=165..203): Radial Sunburst, Clous-de-Paris OR 1978 Retro Scanlines! */
                 float rad_grad = clampf(1.0f - (r - 165.0f) * (0.18f / 38.0f), 0.78f, 1.0f);
-                if (P->guilloche) {
+                if (P->retro) {
+                    int scan = (y & 1) ? -4 : 4;
+                    float ang = atan2f(dy, dx);
+                    float grain = sinf(ang * 240.0f) * 2.0f;
+                    cr = (int)(P->dial_r * rad_grad + scan + grain);
+                    cg = (int)(P->dial_g * rad_grad + scan + grain);
+                    cb = (int)(P->dial_b * rad_grad + scan + grain);
+                } else if (P->guilloche) {
                     float gx = fabsf(fmodf((float)x * 0.25f + 100.0f, 1.0f) - 0.5f);
                     float gy = fabsf(fmodf((float)y * 0.25f + 100.0f, 1.0f) - 0.5f);
                     float hob = (gx + gy) * 18.0f - 7.0f;
@@ -1079,24 +1139,40 @@ static void bake_dial_plate(uint8_t finish)
                             "TACHY", 1, P->ink_dim, 195);
     }
 
-    /* 3. Precision 300-Tick 1/5-Second Chronograph Railroad Track (r=188..203)! */
+    /* 3. Precision 300-Tick 1/5-Second Chronograph Railroad Track (or 1978 Checkered Rally Track for RETRO!) */
     band_t fullB = {s_dial_bg, 0, LH};
-    r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 202.5f, 1.0f, P->ink_dim, 165);
-    r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 189.0f, 0.9f, P->ink_dim, 140);
-    for (int k = 0; k < 300; k++) {
-        float a = ((float)k / 300.0f) * 2.0f * PI_F;
-        float sn = sinf(a), cs = -cosf(a);
-        bool major5 = (k % 25) == 0;
-        bool sec1   = (k % 5)  == 0;
-        float r0 = major5 ? 189.0f : (sec1 ? 190.5f : 196.0f);
-        float r1 = 202.0f;
-        float hw = major5 ? 1.05f : (sec1 ? 0.65f : 0.42f);
-        uint16_t col = major5 ? P->ink_accent : (sec1 ? P->ink_main : P->ink_dim);
-        uint8_t  alp = major5 ? 245 : (sec1 ? 215 : 150);
-        draw_line_buf(s_dial_bg, 0, LH,
-                      VIEW_CX + sn * r0, VIEW_CY + cs * r0,
-                      VIEW_CX + sn * r1, VIEW_CY + cs * r1,
-                      hw, col, alp);
+    if (P->retro) {
+        /* Iconic 1970s Checkered Racing Flag Track (alternating Vintage Radium-Cream & Burnt-Tangerine blocks!) */
+        for (int s = 0; s < 60; s++) {
+            float a0 = ((float)s / 60.0f) * 360.0f - 90.0f;
+            float a1 = ((float)(s + 1) / 60.0f) * 360.0f - 90.0f;
+            bool odd = (s & 1) != 0;
+            bool m5  = (s % 5) == 0;
+            uint16_t outer_c = m5 ? P->ink_accent : (odd ? P->ink_main : r3d_rgb565(32, 22, 16));
+            uint16_t inner_c = m5 ? P->ink_main   : (odd ? r3d_rgb565(32, 22, 16) : P->ink_accent);
+            r3d_draw_arc_aa(&fullB, VIEW_CX, VIEW_CY, 198.6f, 5.2f, a0 + 0.4f, a1 - 0.4f, outer_c, 225);
+            r3d_draw_arc_aa(&fullB, VIEW_CX, VIEW_CY, 192.4f, 5.2f, a0 + 0.4f, a1 - 0.4f, inner_c, 210);
+        }
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 202.2f, 1.3f, P->metal_hi, 230);
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 189.0f, 1.2f, P->metal_mid, 210);
+    } else {
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 202.5f, 1.0f, P->ink_dim, 165);
+        r3d_stroke_circle_aa(&fullB, VIEW_CX, VIEW_CY, 189.0f, 0.9f, P->ink_dim, 140);
+        for (int k = 0; k < 300; k++) {
+            float a = ((float)k / 300.0f) * 2.0f * PI_F;
+            float sn = sinf(a), cs = -cosf(a);
+            bool major5 = (k % 25) == 0;
+            bool sec1   = (k % 5)  == 0;
+            float r0 = major5 ? 189.0f : (sec1 ? 190.5f : 196.0f);
+            float r1 = 202.0f;
+            float hw = major5 ? 1.05f : (sec1 ? 0.65f : 0.42f);
+            uint16_t col = major5 ? P->ink_accent : (sec1 ? P->ink_main : P->ink_dim);
+            uint8_t  alp = major5 ? 245 : (sec1 ? 215 : 150);
+            draw_line_buf(s_dial_bg, 0, LH,
+                          VIEW_CX + sn * r0, VIEW_CY + cs * r0,
+                          VIEW_CX + sn * r1, VIEW_CY + cs * r1,
+                          hw, col, alp);
+        }
     }
 
     /* 3b. Single Unified Sculpted Diamond-Beveled Inner Chapter Ring Rim framing the Openworked Caliber! */
@@ -1153,11 +1229,12 @@ static void bake_dial_plate(uint8_t finish)
                         if (dy < -2.0f && d >= 22.0f && d <= 33.0f) {
                             float ae = smoothstep(22.0f, 23.8f, d) * smoothstep(33.0f, 31.2f, d)
                                      * smoothstep(-2.0f, -5.5f, dy);
-                            r[sx] = r3d_blend565(r[sx], r3d_rgb565(36, 168, 255), (uint8_t)(232.0f * ae));
+                            uint16_t hi_arc = P->retro ? r3d_rgb565(52, 240, 194) : r3d_rgb565(36, 168, 255);
+                            r[sx] = r3d_blend565(r[sx], hi_arc, (uint8_t)(232.0f * ae));
                         } else if (dy > 3.5f && d >= 24.5f && d <= 31.0f) {
                             float ae = smoothstep(24.5f, 26.0f, d) * smoothstep(31.0f, 29.5f, d)
                                      * smoothstep(3.5f, 7.0f, dy);
-                            r[sx] = r3d_blend565(r[sx], P->ink_accent, (uint8_t)(136.0f * ae));
+                            r[sx] = r3d_blend565(r[sx], P->ink_accent, (uint8_t)(P->retro ? 195.0f * ae : 136.0f * ae));
                         }
                     }
                 }
@@ -1349,11 +1426,12 @@ static void bake_caseback_plate(uint8_t finish)
 
     /* High-Contrast Recessed 24K Gilt Gold Caliber Engraving on the Upper Geneva Bridge! */
     uint16_t gilt_sh = r3d_rgb565(34, 26, 14);
-    uint16_t gilt_fg = r3d_rgb565(214, 168, 56);
+    uint16_t gilt_fg = P->retro ? r3d_rgb565(104, 250, 198) : r3d_rgb565(214, 168, 56);
+    const char *sub_eng = P->retro ? "RETRO 1978 * CHRONOGRAPHE" : "GENEVE * CHRONOGRAPHE";
     draw_micro_text_buf(s_back_bg, 0, LH, 233, 75, "CAL. 28800 * 36 JEWELS", 2, gilt_sh, 210);
     draw_micro_text_buf(s_back_bg, 0, LH, 232, 74, "CAL. 28800 * 36 JEWELS", 2, gilt_fg, 248);
-    draw_micro_text_buf(s_back_bg, 0, LH, 233, 93, "GENEVE * CHRONOGRAPHE",  1, gilt_sh, 195);
-    draw_micro_text_buf(s_back_bg, 0, LH, 232, 92, "GENEVE * CHRONOGRAPHE",  1, gilt_fg, 235);
+    draw_micro_text_buf(s_back_bg, 0, LH, 233, 93, sub_eng,  1, gilt_sh, 195);
+    draw_micro_text_buf(s_back_bg, 0, LH, 232, 92, sub_eng,  1, gilt_fg, 235);
 }
 
 static void ensure_plates_baked(uint8_t fin)
@@ -1525,9 +1603,15 @@ static void IRAM_ATTR render_dial_sheen_band(const band_t *B)
  *   - Live 22K Gold Peripheral Gyroscope Oscillating Weight (r=141..164) swinging freely toward physical gravity! */
 static void IRAM_ATTR render_skeleton_gears_band(const band_t *B)
 {
-    uint16_t br_hi = r3d_rgb565(236, 200, 112), br_mid = r3d_rgb565(172, 126, 48), br_lo = r3d_rgb565(80, 52, 16);
-    uint16_t rg_hi = r3d_rgb565(238, 188, 148), rg_mid = r3d_rgb565(178, 112, 70), rg_lo = r3d_rgb565(84, 46, 24);
-    uint16_t st_hi = r3d_rgb565(218, 226, 238), st_mid = r3d_rgb565(142, 152, 170), st_lo = r3d_rgb565(62, 70, 84);
+    uint16_t br_hi = s_pal.retro ? r3d_rgb565(248, 206, 108) : r3d_rgb565(236, 200, 112);
+    uint16_t br_mid = s_pal.retro ? r3d_rgb565(188, 122, 40) : r3d_rgb565(172, 126, 48);
+    uint16_t br_lo = s_pal.retro ? r3d_rgb565(88, 48, 14)    : r3d_rgb565(80, 52, 16);
+    uint16_t rg_hi = s_pal.retro ? r3d_rgb565(250, 164, 112) : r3d_rgb565(238, 188, 148);
+    uint16_t rg_mid = s_pal.retro ? r3d_rgb565(196, 98, 48)  : r3d_rgb565(178, 112, 70);
+    uint16_t rg_lo = s_pal.retro ? r3d_rgb565(92, 38, 16)    : r3d_rgb565(84, 46, 24);
+    uint16_t st_hi = s_pal.retro ? r3d_rgb565(184, 236, 224) : r3d_rgb565(218, 226, 238);
+    uint16_t st_mid = s_pal.retro ? r3d_rgb565(104, 158, 148): r3d_rgb565(142, 152, 170);
+    uint16_t st_lo = s_pal.retro ? r3d_rgb565(42, 72, 68)    : r3d_rgb565(62, 70, 84);
 
     /* Dramatic 3-layer QMI8658 gyroscope 3D depth parallax! */
     float px_d = -s_p.tilt_x * 11.0f, py_d = -s_p.tilt_y * 11.0f; /* Deep mainplate layer */
@@ -1807,13 +1891,13 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         float mlx  = -sinf(pa);
         float mlz  =  cosf(pa);
 
-        /* Sky zenith & horizon atmosphere RGB driven by REAL solar elevation! */
-        float zr = 5.0f  + 11.0f * day_k + 22.0f * twi_k;
-        float zg = 12.0f + 40.0f * day_k + 22.0f * twi_k;
-        float zb = 42.0f + 90.0f * day_k + 48.0f * twi_k;
-        float hr = 14.0f + 26.0f * day_k + 162.0f * twi_k;
-        float hg = 32.0f + 86.0f * day_k +  72.0f * twi_k;
-        float hb = 84.0f + 124.0f * day_k + 24.0f * twi_k;
+        /* Sky zenith & horizon atmosphere RGB driven by REAL solar elevation! (Vintage CRT teal-amber palette in RETRO!) */
+        float zr = s_pal.retro ? ( 4.0f + 16.0f * day_k + 34.0f * twi_k) : ( 5.0f + 11.0f * day_k + 22.0f * twi_k);
+        float zg = s_pal.retro ? (18.0f + 54.0f * day_k + 28.0f * twi_k) : (12.0f + 40.0f * day_k + 22.0f * twi_k);
+        float zb = s_pal.retro ? (28.0f + 64.0f * day_k + 22.0f * twi_k) : (42.0f + 90.0f * day_k + 48.0f * twi_k);
+        float hr = s_pal.retro ? (12.0f + 42.0f * day_k + 188.0f * twi_k): (14.0f + 26.0f * day_k + 162.0f * twi_k);
+        float hg = s_pal.retro ? (46.0f + 98.0f * day_k +  82.0f * twi_k): (32.0f + 86.0f * day_k +  72.0f * twi_k);
+        float hb = s_pal.retro ? (54.0f + 92.0f * day_k +  18.0f * twi_k): (84.0f + 124.0f * day_k + 24.0f * twi_k);
 
         /* Sweeping 5-Peak Sculpted 18K Gold Rolling Hills spanning edge-to-edge across all 308px (x=78..386)! */
         const float cl_x[5] = {SKY_CX - 118.0f, SKY_CX - 62.0f, SKY_CX, SKY_CX + 62.0f, SKY_CX + 118.0f};
@@ -1835,9 +1919,10 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
             /* Vertical sky gradient factor (0 = top zenith y=67.5, 1 = golden hills horizon y=174) */
             float gy_t = clampf((fy - (SKY_CY - SKY_R)) * (1.0f / (SKY_BOT - (SKY_CY - SKY_R))), 0.0f, 1.0f);
             float gy2  = gy_t * gy_t;
-            int sky_r0 = (int)(zr + (hr - zr) * gy2);
-            int sky_g0 = (int)(zg + (hg - zg) * gy2);
-            int sky_b0 = (int)(zb + (hb - zb) * gy2);
+            int r_scan = s_pal.retro ? ((y & 1) ? -5 : 4) : 0;
+            int sky_r0 = (int)(zr + (hr - zr) * gy2) + r_scan;
+            int sky_g0 = (int)(zg + (hg - zg) * gy2) + r_scan;
+            int sky_b0 = (int)(zb + (hb - zb) * gy2) + r_scan;
 
             float sdy = fy - sun_y,  sdy2 = sdy * sdy;
             float mdy = fy - moon_y, mdy2 = mdy * mdy;
@@ -1989,10 +2074,10 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
             }
         }
 
-        /* B. REAL J2000.0 CONSTELLATION STICK-LINES & 86 NAMED CATALOG STARS (REAL LST, MAGNITUDES & SPECTRAL COLORS!) */
+        /* B. REAL J2000.0 CONSTELLATION STICK-LINES & 115 NAMED CATALOG STARS (REAL LST, MAGNITUDES & SPECTRAL COLORS!) */
         float star_vis = 0.42f + 0.58f * (1.0f - day_k);
-        uint16_t line_col = r3d_rgb565(126, 184, 255);
-        uint8_t  line_alp = (uint8_t)(108.0f * star_vis);
+        uint16_t line_col = s_pal.retro ? r3d_rgb565(92, 248, 200) : r3d_rgb565(126, 184, 255);
+        uint8_t  line_alp = (uint8_t)((s_pal.retro ? 132.0f : 108.0f) * star_vis);
 
         /* Draw delicate astronomical constellation stick-lines connecting visible real star pairs! */
         for (int ei = 0; ei < NUM_CONSTELL_EDGES; ei++) {

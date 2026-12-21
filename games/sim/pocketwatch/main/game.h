@@ -19,10 +19,11 @@ typedef struct {
 } band_t;
 
 typedef enum {
-    FINISH_GOLD = 0,        /* 24K Royal Yellow Gold + Platinum Bridges + Blued Hands */
-    FINISH_ROSE,            /* Burnished Rose Gold + Anthracite Bridges + Gold/Blued */
-    FINISH_PLATINUM,        /* Mirror Geneva Platinum + 24K Gold Gears + Blued Hands */
-    FINISH_OBSIDIAN,        /* Stealth Black Rhodium + 24K Gold & Rose Gears + Gold Hands */
+    FINISH_GOLD = 0,        /* Geneva Blue: Royal Sapphire Blue & 18K Warm Gold */
+    FINISH_ROSE,            /* Savoy Ivory: Clous-de-Paris Cream & Thermal-Blued Steel */
+    FINISH_PLATINUM,        /* Glashutte: Brushed Slate & Platinum / Rose Gold */
+    FINISH_OBSIDIAN,        /* Noir Chrono: Piano Black & Gold / Ice-White */
+    FINISH_RETRO,           /* Retro 1978: Vintage Racing Checkered Track, Aged Brass & VFD Phosphor-Mint! */
     FINISH_COUNT
 } watch_finish_t;
 
