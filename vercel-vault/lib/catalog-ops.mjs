@@ -45,7 +45,7 @@ export async function commitGameUpload({
       ? ((shell % SHELL_PALETTE.length) + SHELL_PALETTE.length) % SHELL_PALETTE.length
       : cat.games.length % SHELL_PALETTE.length;
     const pal = SHELL_PALETTE[shIdx];
-    const icIdx = Number.isInteger(icon) ? ((icon % 13) + 13) % 13 : 12;
+    const icIdx = Number.isInteger(icon) && icon >= 0 ? (icon % 32) : 12;
     target = {
       id: cleanId,
       name: String(name || cleanId).trim().slice(0, 28) || cleanId,
@@ -77,8 +77,8 @@ export async function commitGameUpload({
       target.shell_hex = pal.hex;
       target.shell_dark = pal.dark;
     }
-    if (Number.isInteger(icon)) {
-      target.icon = ((icon % 13) + 13) % 13;
+    if (Number.isInteger(icon) && icon >= 0) {
+      target.icon = icon % 32;
     }
   }
 

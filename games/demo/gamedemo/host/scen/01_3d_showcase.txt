@@ -1,0 +1,63 @@
+# GAME DEMO v2 — Native 464x464 Retina PBR Verification Scenario
+# Tests all 4 native 464p worlds, live MatCap finish swaps, orbit drag, and Demo Control Deck!
+
+# World 0: AURELIA 3D (24K Gold + Chrome Ring + Faceted Diamond, 64-ray Baked AO)
+wait 0.40
+expect_scene 0
+expect_mat 1
+shot out/01_aurelia_gold.png
+shot out/preview.png
+status
+
+# Tap to cycle finish -> Rosso Corsa Clearcoat, then Chrome!
+tap 232 232
+wait 0.45
+expect_mat 2
+shot out/02_aurelia_rosso.png
+
+mat 0
+wait 0.25
+shot out/03_aurelia_chrome.png
+
+# World 1: BLUE MARBLE (Native 464p NASA Real-Geography Earth + Clouds + Night Cities + Moon)
+boot
+wait 0.45
+expect_scene 1
+shot out/04_blue_marble.png
+status
+
+# Drag globe & orbit sun terminator
+drag 260 232 160 218
+tap 232 232
+wait 0.45
+shot out/05_blue_marble_sunset.png
+
+# World 2: TOURBILLON (Articulated 3D Swiss Mechanical Watch Movement — 24K Gold & Platinum Chrome)
+boot
+wait 0.45
+expect_scene 2
+expect_mat 1
+shot out/06_tourbillon_gold.png
+status
+
+# Swap case/gear finish to Platinum Chrome + tilt movement in 3D!
+mat 0
+drag 180 280 290 190
+wait 0.35
+shot out/07_tourbillon_chrome.png
+
+# World 3: STUDIO ORBS (Native 464p Mirror Chrome, Snell Crystal Glass, 24K Gold & Plasma)
+boot
+wait 0.45
+expect_scene 3
+tap 210 290
+wait 0.25
+shot out/08_studio_orbs.png
+status
+
+# Demo Control Deck (PWR tap)
+pwr
+expect_ui 1
+shot out/09_demo_deck.png
+pwr
+expect_ui 0

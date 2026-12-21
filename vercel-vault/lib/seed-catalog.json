@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.2.13",
+  "library_version": "1.2.15",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -1000,8 +1000,110 @@
           ]
         }
       ]
+    },
+    {
+      "id": "gamedemo",
+      "name": "Game Demo",
+      "tagline": "Native 464\u00d7464 1:1 Retina PBR 3D graphics showcase on ESP32-S3: 4 interactive worlds powered by offline path-traced studio MatCaps, 64-ray Monte Carlo baked AO, a 2,160-tri Aurelia sculpture, NASA Blue Marble Earth, articulated 3D Swiss Tourbillon & Snell-refraction Crystal Orbs!",
+      "genre": "3D PBR 464P",
+      "players": "1P 3D",
+      "project_dir": "games/demo/gamedemo",
+      "version": "1.0.0",
+      "shell": 2,
+      "icon": 17,
+      "shell_hex": "#2d7ff9",
+      "shell_dark": "#163b8c",
+      "accent_hex": "#ffd63e",
+      "is_new_update": true,
+      "size": 1298736,
+      "sha256": "994a239632d6f3e8b8f183ab94edbfbc8aad459a0bf4794c4281d64d2eb5eedf",
+      "updated_at": "2026-12-20",
+      "device_notes": [
+        "TRUE NATIVE 464X464",
+        "PATH-TRACED MATCAPS",
+        "64-RAY BAKED 3D AO",
+        "4 WORLDS + 6 FINISHES",
+        "BOOT: NEXT | PWR: DECK"
+      ],
+      "whats_new": [
+        "Initial release! True 1:1 native 464\u00d7464 Retina 16-bit RGB565 PBR 3D showcase (zero pixel scaling \u2014 9\u00d7 sharper than 155p!) using dual-core band-binned rendering, offline path-traced studio PBR MatCaps (Liquid Chrome, 24K Gold, Rosso Clearcoat, Sapphire Crystal, Stealth Carbon, Imperial Jade), and 64-ray Monte Carlo baked ambient occlusion!",
+        "World 1 \u2014 Aurelia 3D: 2,160-triangle sculpted trefoil torus knot, laser-smooth 56-segment machined ring & brilliant-cut faceted diamond core hovering over a glossy obsidian studio turntable. Tap to swap all 6 path-traced PBR finishes live!",
+        "World 2 \u2014 Blue Marble: Native 464p NASA real-geography Earth (512\u00d7256 continents, turquoise coastal reefs, ocean sun glint, bilinear volumetric clouds + 3D shadows, golden twilight city lights, Rayleigh atmosphere corona & orbiting cratered 3D Moon).",
+        "World 3 \u2014 Tourbillon & World 4 \u2014 Studio Orbs: Living articulated 3D Swiss mechanical watch movement (meshing toothed 24K gold & chrome gears, oscillating balance wheel, arched bridge & crimson ruby jewel bearings) plus native 464p Mirror Chrome, Snell-refractive Crystal Glass, 24K Gold & Cyan Plasma orbs over a veined Carrara/Nero marble floor!"
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "title": "Initial Release \u2014 Native 464\u00d7464 Retina PBR 3D Showcase",
+          "changes": [
+            "True 1:1 native 464\u00d7464 dual-core band-binned RGB565 engine with 6 offline path-traced 128\u00d7128 Studio PBR MatCaps, 64-ray Monte Carlo baked vertex AO, Internal-SRAM triangle/cloud residency, and frosted-glass anti-aliased UI",
+            "4 playable 3D worlds (Aurelia 3D, Blue Marble Earth, articulated Swiss Tourbillon, Snell-refraction Studio Orbs) with live material swapping, QMI8658 gyro parallax, touch orbit/tap interaction, and PWR Demo Control Deck"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pocketwatch",
+      "name": "Pocket Watch",
+      "tagline": "Bezel-free native 464\u00d7464 openworked mechanical 3D watch interior with 6-axis gyro-driven automatic gravity winding rotor, 11 interlocking gears, live sweeping seconds hand, exhibition caseback, atomic SNTP time, date, Jean Meeus astronomical moonphase & ocean tide \u2014 100% silent!",
+      "genre": "3D HOROLOGY",
+      "players": "1P 464P",
+      "project_dir": "games/sim/pocketwatch",
+      "version": "1.2.0",
+      "shell": 1,
+      "icon": 18,
+      "shell_hex": "#e8b838",
+      "shell_dark": "#8f6512",
+      "accent_hex": "#58a8ff",
+      "is_new_update": true,
+      "size": 929984,
+      "sha256": "3c825669de087f2af02f89f88dd8eb0d85621d840d27ce2171a5a6bc7b3c3de2",
+      "updated_at": "2026-12-20",
+      "device_notes": [
+        "LUXURY CHRONOGRAPH",
+        "BEZEL-FREE GYRO ROTOR",
+        "11 GEARS + LIVE SECS",
+        "BOOT: DIM BRIGHTNESS",
+        "100% SILENT HOROLOGY"
+      ],
+      "whats_new": [
+        "Complete horological redesign inspired by Patek Philippe 5270, A. Lange & Sohne Datograph & Breguet Classique: 4 luxury dial editions (Geneva Blue sunburst, Savoy Ivory Clous de Paris guilloche, Glashutte Slate, Noir Chrono), working 1/5-second mechanical chronograph with 30-min counter & flyback reset, 6:00 open-heart escapement with gyro parallax, sculpted Cotes de Geneve Exhibition Caseback with 8-pillar blued column wheel & gravity-driven 22K gold automatic rotor, silent operation, and 5-level AMOLED brightness control.",
+        "Bezel-free full-interior redesign with live QMI8658 gyro-driven mechanics & 100% silent operation! Removed the fake outer watch case so the physical round AMOLED bezel IS the watch rim, expanding the intricate openworked interior to fill 100% of the circular glass: added a 3D skeletonized Automatic Gravity Winding Rotor that physically swings under real gravity & wrist twists (mechanically winding the 11:00 Reverser Pinion & Mainspring Barrel!), 11 interlocking spinning gears across 5 depth layers, bold live-sweeping mechanical seconds hand with gyro-shifted drop shadows, off-axis 3D parallax, 64\u00d764 all-L1-resident Horology PBR MatCaps, and zero sound effects!",
+        "Initial release! True 1:1 native 464\u00d7464 Retina PBR 3D Grand Complication mechanical pocket watch built on our dual-core path-traced Studio MatCap + Monte Carlo baked-AO engine with 7 horological finishes (24K Gold, Mirror Platinum, 290\u00b0C Thermal-Blued Steel, Pigeon-Blood Ruby, Brushed Anthracite, Burnished Rose Brass & Grand Feu Enamel)!",
+        "Every single complication is driven by multi-layer meshing 3D involute gears at 6 Z-depths: fluted coin-edge pocket-watch case with 12 o'clock knurled onion crown & articulated bow ring, Mainspring Barrel, Center Great Wheel, Third Wheel, Fourth/Seconds Wheel, 12-tooth Club-Tooth Escape Wheel, rocking Swiss Lever Pallet Fork, 4 Hz oscillating free-sprung Balance Wheel with breathing blue-steel hairspring, and elevated 3D Breguet Pomme hands!"
+      ],
+      "history": [
+        {
+          "version": "1.2.0",
+          "date": "2026-12-20",
+          "title": "Update v1.2.0",
+          "changes": [
+            "Complete horological redesign inspired by Patek Philippe 5270, A. Lange & Sohne Datograph & Breguet Classique: 4 luxury dial editions (Geneva Blue sunburst, Savoy Ivory Clous de Paris guilloche, Glashutte Slate, Noir Chrono), working 1/5-second mechanical chronograph with 30-min counter & flyback reset, 6:00 open-heart escapement with gyro parallax, sculpted Cotes de Geneve Exhibition Caseback with 8-pillar blued column wheel & gravity-driven 22K gold automatic rotor, silent operation, and 5-level AMOLED brightness control."
+          ]
+        },
+        {
+          "version": "1.1.0",
+          "date": "2026-12-20",
+          "title": "Bezel-Free Gyro-Driven Intricate Interior & Silent Operation",
+          "changes": [
+            "Removed outer watch bezel so the physical circular AMOLED rim acts as the watch case, filling 100% of the round glass with intricate exposed mechanics",
+            "Added a real-physics 3D skeletonized Automatic Gravity Winding Rotor that physically swings under QMI8658 gravity & gyroscope rates and drives the 11:00 Automatic Reverser Pinion & Mainspring Barrel",
+            "Expanded to 11 interlocking spinning gears, S-curved Swiss filigree bridges, live sweeping mechanical seconds hand with gyro-shifted 3D drop shadows, 64\u00d764 L1-resident Horology MatCaps, and 100% silent zero-audio operation"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-20",
+          "title": "Initial Release \u2014 Mechanical 3D Grand Complication Pocket Watch",
+          "changes": [
+            "True native 464\u00d7464 dual-core 3D mechanical pocket watch with 7 path-traced horology MatCaps, CSR zero-overflow band binning, 12 articulated 3D CAD parts (case, onion crown, bow, bridges, 7 meshing gears, balance wheel, pallet fork, 5 Breguet hands), and 180\u00b0 Exhibition Caseback",
+            "Accurate atomic SNTP + RTC/NVS timekeeping, leap-year Pointer Date, Jean Meeus astronomical Moonphase behind 3D parallax lunette, semidiurnal M2+S2 Ocean Tide sub-dial, 6-axis gyro 3D tilt-view, mechanical tick-tock SFX, and PWR Watchmaker Deck"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 1010112,
-  "library_sha256": "e95068f5c3506cc6ab3a10726ffcc6cc0d3a24abee97bcdfd8189b51c3e5d6da"
+  "library_size": 1010976,
+  "library_sha256": "bfbe71c1d5853e641bd5202aa687e0a32869554e4475ffd9a87f4d4880ce34ee"
 }

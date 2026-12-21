@@ -313,6 +313,44 @@ const ICONS_SVG = [
     "CCCCCCCKRRKCCCCC",
     "CCCCCCKRRKCCCCCC",
   ], "C"),
+  // 17: Game Demo (Photorealistic 3D Chrome Orb & 24K Gold Ring over Marble Checker)
+  pxIconSvg([
+    "bbbbbbbbbbbbbbbb",
+    "bbbbBBccBBBBbbbb",
+    "bbBBcKKKKcBBYbbb",
+    "bbBcKWWWWKcBYybb",
+    "bbBKWWccWWKBybbb",
+    "bbBKWccccWKbbbbb",
+    "bbBKcBBBBcKbbbbb",
+    "bYYKBBddBBKbbbbb",
+    "YyyKBBBBbBKYYbbb",
+    "bbYKKddddKKyyYbb",
+    "bbbYYKKKKYYYbbbb",
+    "bDDbbYYYYbbDDbbb",
+    "WWDWWDDWWDDWWDWW",
+    "DDWDDWWDDWWDDWDD",
+    "WWDWWccWWDDWWDWW",
+    "DDWDDccDDWWDDWDD",
+  ], "b"),
+  // 18: Pocket Watch (24K Gold Grand Complication Mechanical Pocket Watch w/ Crown, Bow & Blued Hands)
+  pxIconSvg([
+    "KKKKKYYYYYYKKKKK",
+    "KKKKYKKKKKKYKKKK",
+    "KKKKYKYYYYKYKKKK",
+    "KKKKKYYYYYYKKKKK",
+    "KKKYYYYYYYYYYKKK",
+    "KKYYKKbYYbKKYYKK",
+    "KYYKOYKbbKYSKYYK",
+    "KYKOOYKKKKYSWKYK",
+    "KYKKBKKRRKKBKKYK",
+    "KYKSWKBKKBKYOKYK",
+    "KYYKSKYYYYKOYKYY",
+    "KKYYKKYKKYKKYYKK",
+    "KKKYYYYYYYYYYKKK",
+    "KKKKyyyyyyyyKKKK",
+    "KKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKK",
+  ], "K"),
 ];
 
 function esc(s) {
@@ -995,11 +1033,27 @@ const HERO_SCREENS = [
   },
   {
     id: "pawpounce",
-    title: "PAW POUNCE v1.0.0",
+    title: "PAW POUNCE v1.1.0",
     sub: "Top-Down Cat-Play Mouse Chase: Realistic Mouse with 10-Segment Whipping Tail Scurries, Freezes & Peeks from 6 Rim Burrows; Swat It to Squeak & Hide for a Few Seconds Before Returning!",
     img: "/previews/pawpounce.png",
     dl: "/api/games/pawpounce.bin",
     dlLabel: "DOWNLOAD PAW POUNCE .BIN",
+  },
+  {
+    id: "gamedemo",
+    title: "GAME DEMO v1.0.0",
+    sub: "Native 464×464 Retina PBR 3D Showcase: Path-Traced Studio MatCaps + 64-Ray Baked AO (2,160-Tri Aurelia Sculpture, NASA Blue Marble Earth, Living 3D Swiss Tourbillon & Snell Crystal Orbs)!",
+    img: "/previews/gamedemo.png",
+    dl: "/api/games/gamedemo.bin",
+    dlLabel: "DOWNLOAD GAME DEMO .BIN",
+  },
+  {
+    id: "pocketwatch",
+    title: "POCKET WATCH v1.0.0",
+    sub: "Native 464×464 Mechanical 3D Grand Complication Pocket Watch: 6-Axis Gyro 3D Tilt View, Multi-Layer Meshing Involute Gears, Exhibition Caseback, Accurate Time, Date, Astronomical Moonphase & Ocean Tide!",
+    img: "/previews/pocketwatch.png",
+    dl: "/api/games/pocketwatch.bin",
+    dlLabel: "DOWNLOAD POCKET WATCH .BIN",
   },
 ];
 

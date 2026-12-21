@@ -61,7 +61,7 @@ static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 17) {
+    switch (icon % 19) {
     case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
         static const char *const MV_ICON[16] = {
             "..KK.....KK.....",
@@ -382,6 +382,50 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
             "CCCCCCKRRKCCCCCC",
         };
         blit_icon16(B, ox, oy, PP_ICON);
+        break;
+    }
+    case 17: { /* GAME DEMO: Photorealistic 3D Chrome Orb & 24K Gold Ring over Marble Checker */
+        static const char *const GD_ICON[16] = {
+            "bbbbbbbbbbbbbbbb",
+            "bbbbBBccBBBBbbbb",
+            "bbBBcKKKKcBBYbbb",
+            "bbBcKWWWWKcBYybb",
+            "bbBKWWccWWKBybbb",
+            "bbBKWccccWKbbbbb",
+            "bbBKcBBBBcKbbbbb",
+            "bYYKBBddBBKbbbbb",
+            "YyyKBBBBbBKYYbbb",
+            "bbYKKddddKKyyYbb",
+            "bbbYYKKKKYYYbbbb",
+            "bDDbbYYYYbbDDbbb",
+            "WWDWWDDWWDDWWDWW",
+            "DDWDDWWDDWWDDWDD",
+            "WWDWWccWWDDWWDWW",
+            "DDWDDccDDWWDDWDD",
+        };
+        blit_icon16(B, ox, oy, GD_ICON);
+        break;
+    }
+    case 18: { /* POCKET WATCH: 24K Gold Grand Complication Pocket Watch w/ Crown, Bow, Moonphase & Blued Hands */
+        static const char *const PW_ICON[16] = {
+            "KKKKKYYYYYYKKKKK",
+            "KKKKYKKKKKKYKKKK",
+            "KKKKYKYYYYKYKKKK",
+            "KKKKKYYYYYYKKKKK",
+            "KKKYYYYYYYYYYKKK",
+            "KKYYKKbYYbKKYYKK",
+            "KYYKOYKbbKYSKYYK",
+            "KYKOOYKKKKYSWKYK",
+            "KYKKBKKRRKKBKKYK",
+            "KYKSWKBKKBKYOKYK",
+            "KYYKSKYYYYKOYKYY",
+            "KKYYKKYKKYKKYYKK",
+            "KKKYYYYYYYYYYKKK",
+            "KKKKyyyyyyyyKKKK",
+            "KKKKKKKKKKKKKKKK",
+            "KKKKKKKKKKKKKKKK",
+        };
+        blit_icon16(B, ox, oy, PW_ICON);
         break;
     }
     default: /* GENERIC RETRO GAME STAR */

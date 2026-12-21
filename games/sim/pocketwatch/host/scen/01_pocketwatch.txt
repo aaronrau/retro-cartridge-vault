@@ -1,0 +1,57 @@
+# Native 464x464 Swiss Grand Complication Chronograph — Real-Watch Horology QA Suite
+
+# 1. Geneva Blue (Patek 5270R style) — Classic 10:10:36 Full Moon Pose!
+settime 2026-12-23 10:10:36
+tilt 0 0
+step 0.25
+shot out/01_dial_geneva_blue.png
+
+# 2. Geneva Blue + Gyro Tilt (+32, +22) + Working Chronograph Started (tap 3:00 -> runs 14.4s!)
+tilt 32 22
+tap 326 232
+step 14.40
+shot out/02_dial_chrono_active.png
+
+# 3. Savoy Ivory (Breguet Classique / Lange 1815 Grand Feu Guilloche + Blued Steel Hands!)
+tap 138 232
+step 1.20
+settime 2026-12-14 10:10:38
+finish 1
+tilt -24 18
+step 0.40
+shot out/03_savoy_ivory.png
+
+# 4. Glashutte Slate (A. Lange & Sohne Datograph Brushed Slate + Crimson Chrono!)
+settime 2026-12-20 08:25:46
+finish 2
+tilt 24 -18
+step 0.40
+shot out/04_glashutte_slate.png
+
+# 5. Noir Chrono (Omega Speedmaster / Patek 5270P Piano-Black + Telemetry Pills!)
+finish 3
+tap 232 232
+tilt -20 18
+step 0.50
+shot out/05_noir_chrono_hud.png
+
+# 6. Exhibition Sapphire Caseback (Perlage + Cotes de Geneve 3/4 Bridges + Column Wheel + Swinging 24K Gold Gyro Rotor!)
+tap 232 232
+finish 0
+view 1
+chrono
+tilt 34 22
+step 1.50
+shot out/06_exhibition_caseback.png
+
+# 7. Watchmaker Deck (4 Luxury Editions, Chrono, Brightness Staircase Bar, Set Time/TZ/Tide!)
+view 0
+tilt 0 0
+pwr
+step 0.15
+shot out/07_watchmaker_deck.png
+
+# 8. Set Clock / Timezone / Tide Port Screen
+tap 232 235
+step 0.15
+shot out/08_set_clock_tide.png
