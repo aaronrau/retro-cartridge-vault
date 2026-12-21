@@ -1,21 +1,22 @@
 # Native 464x464 Swiss Grand Complication Chronograph — Real-Watch Horology QA Suite
 
-# 1. Geneva Blue (Patek 5270R style) — Classic 10:10:36 Full Moon Pose!
+# 1. Geneva Blue — Daytime 10:10:36 (Radiant 24K Sun + Huge Full Moon + Stars + Bigger Chrono/Tide + Battery!)
 settime 2026-12-23 10:10:36
 tilt 0 0
 step 0.25
 shot out/01_dial_geneva_blue.png
 
-# 2. Geneva Blue + Gyro Tilt (+32, +22) + Working Chronograph Started (tap 3:00 -> runs 14.4s!)
+# 2. Geneva Blue — Starry Night 21:30:10 + Gyro Tilt (+32, +22) + Working Chronograph Started (tap 3:00 -> runs 14.4s!)
+settime 2026-12-20 21:30:10
 tilt 32 22
-tap 326 232
+tap 330 238
 step 14.40
 shot out/02_dial_chrono_active.png
 
-# 3. Savoy Ivory (Breguet Classique / Lange 1815 Grand Feu Guilloche + Blued Steel Hands!)
-tap 138 232
+# 3. Savoy Ivory — Golden Sunset Twilight 17:45:38 (Rose-Gold Horizon Sun + Waxing Crescent Moon!)
+tap 134 238
 step 1.20
-settime 2026-12-14 10:10:38
+settime 2026-12-14 17:45:38
 finish 1
 tilt -24 18
 step 0.40

@@ -326,14 +326,14 @@ static void chrono_reset(void)
 static void handle_watch_tap(float x, float y)
 {
     /* Direct sub-dial touch pushers on Chronograph Dial:
-     *   3:00 (326, 232) = Chronograph Start / Stop pusher!
-     *   9:00 (138, 232) = Chronograph Flyback Reset (when stopwatch active)! */
+     *   3:00 (330, 238) = Chronograph Start / Stop pusher!
+     *   9:00 (134, 238) = Chronograph Flyback Reset (when stopwatch active)! */
     if (!W.caseback) {
-        if (hypotf(x - 326.0f, y - 232.0f) < 54.0f) {
+        if (hypotf(x - 330.0f, y - 238.0f) < 56.0f) {
             chrono_toggle();
             return;
         }
-        if (W.chrono_active && hypotf(x - 138.0f, y - 232.0f) < 54.0f) {
+        if (W.chrono_active && hypotf(x - 134.0f, y - 238.0f) < 56.0f) {
             chrono_reset();
             return;
         }
@@ -645,6 +645,8 @@ void game_frame_begin(void)
         .month_num       = W.astro.month,
         .wday_num        = W.astro.wday,
         .moon_illum_pct  = (int)round(W.astro.moon_illum_pct),
+        .moon_phase      = (float)W.astro.moon_phase,
+        .local_hour_f    = (float)W.astro.hour + (float)W.astro.minute / 60.0f + (float)W.astro.second / 3600.0f,
         .tide_pct        = (int)round(W.astro.tide_height_pct),
         .bat_pct         = W.bat.percent,
         .bat_mv          = W.bat.mv,

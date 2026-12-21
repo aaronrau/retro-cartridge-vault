@@ -39,6 +39,8 @@ typedef struct {
     int     month_num;          /* 1..12 for 12:00 right calendar aperture */
     int     wday_num;           /* 0..6 for 12:00 left calendar aperture */
     int     moon_illum_pct;     /* 0..100 live Jean Meeus lunar illumination % */
+    float   moon_phase;         /* 0..1 synodic phase (0=New, 0.25=1st Qtr, 0.5=Full, 0.75=3rd Qtr) */
+    float   local_hour_f;       /* 0..24 local solar time for panoramic Sun / Sky / Star dome */
     int     tide_pct;           /* 0..100 live M2+S2 ocean tide height % */
     int     bat_pct;            /* 0..100 AXP2101 battery power reserve (-1 if absent) */
     int     bat_mv;             /* Live battery voltage in mV */
