@@ -1050,30 +1050,38 @@
       "genre": "3D HOROLOGY",
       "players": "1P 464P",
       "project_dir": "games/sim/pocketwatch",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "shell": 1,
       "icon": 18,
       "shell_hex": "#e8b838",
       "shell_dark": "#8f6512",
       "accent_hex": "#58a8ff",
       "is_new_update": true,
-      "size": 902720,
-      "sha256": "793b42298c4e59c870e35af17d9f8c72726b689846216fbd3aab4794f1149c25",
+      "size": 915584,
+      "sha256": "6a0fda24a9222b23fbd6391252b36b24409689eaabeb7df98a9ab34b631bfc91",
       "updated_at": "2026-12-20",
       "device_notes": [
+        "REAL SKY & CALIBRATED ",
         "FULL SKY LIVING GEARS",
         "SKY SUN MOON CHRONO",
         "BLUE GOLD BATT MOON TI",
-        "LUXURY CHRONOGRAPH",
-        "BEZEL-FREE GYRO ROTOR"
+        "LUXURY CHRONOGRAPH"
       ],
       "whats_new": [
+        "Ultra-visible bold outlined Super-LumiNova Hour & Minute hands, real J2000.0 115-star / 22-constellation sidereal sky chart with true solar/lunar positions & spectral colors, and every visible gear calibrated to measure real time, chrono, battery reserve, calendar, escapement & gravity.",
         "Edge-to-edge full-circle Sun, Moon, Stars & 5-peak 18K gold rolling hills sky dome (zero left/right gaps) + all 14 visible dial and caseback gears functionally interlocking and actively moving.",
         "Grand 180px panoramic top Celestial Sun, Moon & Stars dome (24-hour daytime/twilight/night sky, 24K golden radiant Sun with 12 rays, 43px 3D cratered Jean Meeus Moon phase with earthshine, 34 parallax twinkling stars & sculpted 18K gold clouds), enlarged 100px translucent smoked-sapphire Chronograph & Ocean Tide sub-dials, live AXP2101 Battery Power Reserve gauge, front 22K gold peripheral gyroscope pendulum & 6:00 Gyrotourbillon.",
-        "Royal Sapphire Blue & 18K Gold grand complication chronograph with live AXP2101 Battery Power Reserve gauge (5-bar meter + charging status), engraved 12:00 Starry Moonphase illumination %, upgraded 9:00 HI/EB/LO/FL Ocean Tide + Running Seconds translucent smoked-sapphire register, live front 22K gold peripheral gyroscope pendulum & 6:00 Gyrotourbillon gimbal, multi-color floating hands with 2-pass shadows, silent operation, and 5-level AMOLED brightness control.",
-        "Complete horological redesign inspired by Patek Philippe 5270, A. Lange & Sohne Datograph & Breguet Classique: 4 luxury dial editions (Geneva Blue sunburst, Savoy Ivory Clous de Paris guilloche, Glashutte Slate, Noir Chrono), working 1/5-second mechanical chronograph with 30-min counter & flyback reset, 6:00 open-heart escapement with gyro parallax, sculpted Cotes de Geneve Exhibition Caseback with 8-pillar blued column wheel & gravity-driven 22K gold automatic rotor, silent operation, and 5-level AMOLED brightness control."
+        "Royal Sapphire Blue & 18K Gold grand complication chronograph with live AXP2101 Battery Power Reserve gauge (5-bar meter + charging status), engraved 12:00 Starry Moonphase illumination %, upgraded 9:00 HI/EB/LO/FL Ocean Tide + Running Seconds translucent smoked-sapphire register, live front 22K gold peripheral gyroscope pendulum & 6:00 Gyrotourbillon gimbal, multi-color floating hands with 2-pass shadows, silent operation, and 5-level AMOLED brightness control."
       ],
       "history": [
+        {
+          "version": "1.6.0",
+          "date": "2026-12-20",
+          "title": "Update v1.6.0",
+          "changes": [
+            "Ultra-visible bold outlined Super-LumiNova Hour & Minute hands, real J2000.0 115-star / 22-constellation sidereal sky chart with true solar/lunar positions & spectral colors, and every visible gear calibrated to measure real time, chrono, battery reserve, calendar, escapement & gravity."
+          ]
+        },
         {
           "version": "1.5.0",
           "date": "2026-12-20",

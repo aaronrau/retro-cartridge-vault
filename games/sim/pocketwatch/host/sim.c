@@ -76,6 +76,15 @@ static void verify_astronomy_self_test(void)
     printf("  [astro check] M2 Tide 12h25m14s wrap delta = %.4f (state=%s %s)\n",
            d_tide, t0.tide_state, t0.tide_spring_str);
     if (d_tide > 0.02) { fprintf(stderr, "FAIL: M2 tide cycle drift!\n"); exit(1); }
+
+    /* 5. Real Sidereal Time, Solar Solstice Dec (-23.4 deg) & Lunar Sky Position on 2026-12-20 21:30 PST! */
+    int64_t ep_win = astro_make_utc_epoch(2026, 12, 20, 21, 30, 0, -480);
+    astro_compute((double)ep_win, -480, 0, &a);
+    printf("  [astro check] 2026-12-20 21:30 PST: LST=%.2fh | Sun(Dec=%.1f Alt=%.1f) | Moon(Alt=%.1f Az=%.1f)\n",
+           a.lst_deg / 15.0, a.sun_dec_deg, a.sun_alt_deg, a.moon_alt_deg, a.moon_az_deg);
+    if (a.sun_dec_deg > -22.0 || a.sun_alt_deg > -40.0 || a.moon_alt_deg < 60.0) {
+        fprintf(stderr, "FAIL: Celestial Sun/Moon coordinates out of range!\n"); exit(1);
+    }
 }
 
 int main(int argc, char **argv)

@@ -180,4 +180,65 @@ void astro_compute(double utc_epoch_sec, int tz_offset_min, int tide_offset_min,
         out->tide_next_is_high = true;
         out->tide_next_mins = (int)round((1.0 - out->tide_phase) * M2_PERIOD_MIN);
     }
+
+    /* 4. Real Celestial Observatory Coordinates (Meeus Ch. 12 GMST/LST, Ch. 25 Sun & Ch. 47 Moon)
+     * Uses observer longitude derived from timezone meridian (lon = tz_hours * 15 deg) & +37.5 deg N latitude! */
+    double d_j2000 = jd - 2451545.0;
+    double gmst_deg = norm_deg(280.46061837 + 360.98564736629 * d_j2000);
+    double lon_deg  = ((double)tz_offset_min / 60.0) * 15.0;
+    double lat_deg  = 37.5;
+    out->lst_deg     = norm_deg(gmst_deg + lon_deg);
+    out->obs_lat_deg = lat_deg;
+
+    double eps_r = (23.439291 - 0.0130042 * T) * DEG2RAD_D;
+    double cos_eps = cos(eps_r), sin_eps = sin(eps_r);
+    double lat_r   = lat_deg * DEG2RAD_D;
+    double sin_lat = sin(lat_r), cos_lat = cos(lat_r);
+
+    /* Real Sun Ecliptic Longitude -> Equatorial (RA, Dec) -> Horizontal (Alt, Az) */
+    double L0_deg  = norm_deg(280.46646 + 36000.76983 * T + 0.0003032 * T2);
+    double sun_C   = (1.914602 - 0.004817 * T) * sin(Mr) + 0.019993 * sin(2.0 * Mr);
+    double sun_lon = norm_deg(L0_deg + sun_C) * DEG2RAD_D;
+    out->sun_ra_deg  = norm_deg(atan2(cos_eps * sin(sun_lon), cos(sun_lon)) / DEG2RAD_D);
+    out->sun_dec_deg = asin(sin_eps * sin(sun_lon)) / DEG2RAD_D;
+    {
+        double ha = (out->lst_deg - out->sun_ra_deg) * DEG2RAD_D;
+        double dr = out->sun_dec_deg * DEG2RAD_D;
+        double sin_a = sin_lat * sin(dr) + cos_lat * cos(dr) * cos(ha);
+        if (sin_a > 1.0) sin_a = 1.0; else if (sin_a < -1.0) sin_a = -1.0;
+        double E = -cos(dr) * sin(ha);
+        double N =  cos_lat * sin(dr) - sin_lat * cos(dr) * cos(ha);
+        out->sun_alt_deg = asin(sin_a) / DEG2RAD_D;
+        out->sun_az_deg  = norm_deg(atan2(E, N) / DEG2RAD_D);
+    }
+
+    /* Real Moon Ecliptic Longitude & Latitude (Meeus Ch. 47) -> Equatorial (RA, Dec) -> Horizontal (Alt, Az) */
+    double Lp_deg = norm_deg(218.3164477 + 481267.88123421 * T - 0.0015786 * T2);
+    double F_deg  = norm_deg(93.2720950  + 483202.0175233  * T - 0.0036539 * T2);
+    double Fr = F_deg * DEG2RAD_D;
+    double mlon_deg = norm_deg(
+        Lp_deg
+        + 6.288774 * sin(Mpr)
+        + 1.274027 * sin(2.0 * Dr - Mpr)
+        + 0.658314 * sin(2.0 * Dr)
+        + 0.213618 * sin(2.0 * Mpr)
+        - 0.185116 * sin(Mr)
+        - 0.114332 * sin(2.0 * Fr)
+    );
+    double mlat_deg = 5.128122 * sin(Fr) + 0.280602 * sin(Mpr + Fr) + 0.277693 * sin(Mpr - Fr);
+    double mlr = mlon_deg * DEG2RAD_D, mbr = mlat_deg * DEG2RAD_D;
+    out->moon_ra_deg  = norm_deg(atan2(sin(mlr) * cos_eps - tan(mbr) * sin_eps, cos(mlr)) / DEG2RAD_D);
+    double sin_mdec   = sin(mbr) * cos_eps + cos(mbr) * sin_eps * sin(mlr);
+    if (sin_mdec > 1.0) sin_mdec = 1.0; else if (sin_mdec < -1.0) sin_mdec = -1.0;
+    out->moon_dec_deg = asin(sin_mdec) / DEG2RAD_D;
+    {
+        double ha = (out->lst_deg - out->moon_ra_deg) * DEG2RAD_D;
+        double dr = out->moon_dec_deg * DEG2RAD_D;
+        double sin_a = sin_lat * sin(dr) + cos_lat * cos(dr) * cos(ha);
+        if (sin_a > 1.0) sin_a = 1.0; else if (sin_a < -1.0) sin_a = -1.0;
+        double E = -cos(dr) * sin(ha);
+        double N =  cos_lat * sin(dr) - sin_lat * cos(dr) * cos(ha);
+        out->moon_alt_deg = asin(sin_a) / DEG2RAD_D;
+        out->moon_az_deg  = norm_deg(atan2(E, N) / DEG2RAD_D);
+    }
 }

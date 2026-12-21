@@ -601,18 +601,23 @@ void game_frame_begin(void)
     float ang_bal  = 1.28f * sinf(beat_t * 2.0f * PI_F * 2.0f); /* 2 full cycles/sec = 4 impulses/sec */
     float ang_pal  = 0.22f * ((sinf(beat_t * 2.0f * PI_F * 2.0f) >= 0.0f) ? 1.0f : -1.0f);
 
-    /* Escapement 15T club-tooth wheel advances step-wise in lockstep with escapement beats! */
-    float esc_steps = floorf(W.t * 4.0f) + clampf((W.t * 4.0f - floorf(W.t * 4.0f)) * 4.0f, 0.0f, 1.0f);
+    /* Calibrated Real-Measurement Gear Train (EVERY SINGLE GEAR MEASURES A TRUE HOROLOGICAL QUANTITY!):
+     *   - 6:00 15T Escape Wheel:  4 beats/sec -> 1 rev = exact 7.50 s (measures escapement impulses!)
+     *   - 6:00 26T Steel Left:    meshes 15:26 w/ Escape -> 1 rev = exact 13.00 s
+     *   - 6:00 32T Gold Right:    meshes 26:32 w/ 26T    -> 1 rev = exact 16.00 s
+     *   - 9:00 30T Steel:         1 rev = exact 60.00 s (directly drives live Running Seconds!)
+     *   - Center 40T Gold Great:  meshes 30:40 w/ 9:00   -> 1 rev = exact 80.00 s (+ chrono clutch!)
+     *   - Center 24T Steel:       1 rev = exact 30.00 s (measures exact 30-second half-minutes!)
+     *   - 3:00 30T Gold Chrono:   1 rev = 60.00 s idle, kicks to 1 rev = exact 6.00 s (0.1 min!) when Chrono runs!
+     *   - 8:00 28T Steel Reserve: meshes 30:28 w/ 9:00 + live AXP2101 Battery Power-Reserve indicator!
+     *   - 4:30 31T Rose Calendar: 31 teeth (1/day), meshes 30:31 w/ 3:00 + live Day-of-Month progress! */
+    float esc_steps = floorf(beat_t * 4.0f) + clampf((beat_t * 4.0f - floorf(beat_t * 4.0f)) * 4.0f, 0.0f, 1.0f);
     float ang_esc   = -esc_steps * (2.0f * PI_F / 30.0f) - (W.speed_idx > 0 ? ang_sec_live * 4.0f : 0.0f);
-
-    /* Living, visibly interlocking mechanical gear-train ratios (EVERY single visible gear functions & moves!)
-     * Driven continuously by the 4 Hz Swiss escapement impulse + real gyro winding boost + chrono clutch acceleration! */
-    float drive = W.t * (W.speed_idx > 0 ? 1.8f : 1.0f);
-    float chrono_boost = W.chrono_running ? (W.chrono_sec * 1.15f) : 0.0f;
-    float g_fourth = -drive * 0.56f - ang_sec_live;                           /* 30T/32T active live seconds train */
-    float g_third  = -g_fourth * (30.0f / 26.0f) + 0.14f;                     /* 26T meshing transfer gear (exact inverse!) */
-    float g_center =  drive * 0.36f + chrono_boost * 0.38f + W.rotor_wind_acc * 0.18f; /* 40T Great Wheel (visibly turns!) */
-    float g_barrel = -g_center * (40.0f / 36.0f) + W.rotor_wind_acc * 0.45f;  /* 36T Caseback barrel wound by gyro rotor */
+    float g_third   = -ang_esc * (15.0f / 26.0f);                             /* 6:00 26T Left: 1 rev / 13.0s */
+    float g_fourth  = -g_third * (26.0f / 32.0f);                             /* 6:00 32T Right: 1 rev / 16.0s */
+    float chrono_boost = W.chrono_running ? ((W.chrono_sec / 6.0f) * 2.0f * PI_F * 0.25f) : 0.0f;
+    float g_center  = -ang_sec_live * (30.0f / 40.0f) - chrono_boost;         /* Center 40T Great: exact 30:40 mesh! */
+    float g_barrel  = -g_center * (40.0f / 36.0f) + W.rotor_wind_acc * 0.45f; /* Caseback 36T Barrel: gyro-wound! */
 
     /* Map smoothed QMI8658 gyroscope + touch tilt into [-1..+1] for sheen, facets & cavity parallax! */
     float tilt_x = clampf(sinf(W.yaw)   * 1.20f, -1.0f, 1.0f);
@@ -650,6 +655,12 @@ void game_frame_begin(void)
         .moon_illum_pct  = (int)round(W.astro.moon_illum_pct),
         .moon_phase      = (float)W.astro.moon_phase,
         .local_hour_f    = (float)W.astro.hour + (float)W.astro.minute / 60.0f + (float)W.astro.second / 3600.0f,
+        .lst_deg         = (float)W.astro.lst_deg,
+        .obs_lat_deg     = (float)W.astro.obs_lat_deg,
+        .sun_alt_deg     = (float)W.astro.sun_alt_deg,
+        .sun_az_deg      = (float)W.astro.sun_az_deg,
+        .moon_alt_deg    = (float)W.astro.moon_alt_deg,
+        .moon_az_deg     = (float)W.astro.moon_az_deg,
         .tide_pct        = (int)round(W.astro.tide_height_pct),
         .bat_pct         = W.bat.percent,
         .bat_mv          = W.bat.mv,

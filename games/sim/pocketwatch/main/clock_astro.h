@@ -26,6 +26,14 @@ typedef struct {
     bool   tide_next_is_high;       /* True if next turn is HIGH, false if LOW */
     const char *tide_state;         /* "HIGH", "EBBING", "LOW", "FLOOD" */
     const char *tide_spring_str;    /* "SPRING", "MID", "NEAP" */
+
+    /* Real Celestial Observatory Coordinates (J2000.0, Meeus Ch. 12, 25 & 47) */
+    double lst_deg;                 /* Local Sidereal Time in degrees [0, 360) */
+    double obs_lat_deg;             /* Observer latitude (+37.5 deg N mid-northern hemisphere) */
+    double sun_ra_deg,  sun_dec_deg;/* Real Solar Equatorial RA [0,360) & Dec [-23.44,+23.44] */
+    double sun_alt_deg, sun_az_deg; /* Real Solar Horizontal Altitude & Azimuth (0=N,90=E,180=S,270=W) */
+    double moon_ra_deg,  moon_dec_deg; /* Real Lunar Equatorial RA & Dec (Meeus Ch. 47, <0.3 deg) */
+    double moon_alt_deg, moon_az_deg;  /* Real Lunar Horizontal Altitude & Azimuth */
 } astro_state_t;
 
 void        astro_compute(double utc_epoch_sec, int tz_offset_min, int tide_offset_min, astro_state_t *out);

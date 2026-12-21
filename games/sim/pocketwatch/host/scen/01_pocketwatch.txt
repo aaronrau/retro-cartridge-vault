@@ -1,7 +1,7 @@
 # Native 464x464 Swiss Grand Complication Chronograph — Real-Watch Horology QA Suite
 
-# 1. Geneva Blue — Daytime 10:10:36 (Radiant 24K Sun + Huge Full Moon + Stars + Bigger Chrono/Tide + Battery!)
-settime 2026-12-23 10:10:36
+# 1. Geneva Blue — 22:10:36 Classic 10:10 Starry Winter Sky (Real Orion, Sirius, Taurus, Cetus + Huge 89% Real Moon!)
+settime 2026-12-20 22:10:36
 tilt 0 0
 step 0.25
 shot out/01_dial_geneva_blue.png
@@ -22,8 +22,8 @@ tilt -24 18
 step 0.40
 shot out/03_savoy_ivory.png
 
-# 4. Glashutte Slate (A. Lange & Sohne Datograph Brushed Slate + Crimson Chrono!)
-settime 2026-12-20 08:25:46
+# 4. Glashutte Slate — Real Simultaneous Daytime Sun + Real Waning Gibbous Moon (Dec 29 10:10 AM!)
+settime 2026-12-29 10:10:36
 finish 2
 tilt 24 -18
 step 0.40
