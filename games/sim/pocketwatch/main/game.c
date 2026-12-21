@@ -326,14 +326,14 @@ static void chrono_reset(void)
 static void handle_watch_tap(float x, float y)
 {
     /* Direct sub-dial touch pushers on Chronograph Dial:
-     *   3:00 (330, 238) = Chronograph Start / Stop pusher!
-     *   9:00 (134, 238) = Chronograph Flyback Reset (when stopwatch active)! */
+     *   3:00 (330, 244) = Chronograph Start / Stop pusher!
+     *   9:00 (134, 244) = Chronograph Flyback Reset (when stopwatch active)! */
     if (!W.caseback) {
-        if (hypotf(x - 330.0f, y - 238.0f) < 56.0f) {
+        if (hypotf(x - 330.0f, y - 244.0f) < 56.0f) {
             chrono_toggle();
             return;
         }
-        if (W.chrono_active && hypotf(x - 134.0f, y - 238.0f) < 56.0f) {
+        if (W.chrono_active && hypotf(x - 134.0f, y - 244.0f) < 56.0f) {
             chrono_reset();
             return;
         }
@@ -605,11 +605,14 @@ void game_frame_begin(void)
     float esc_steps = floorf(W.t * 4.0f) + clampf((W.t * 4.0f - floorf(W.t * 4.0f)) * 4.0f, 0.0f, 1.0f);
     float ang_esc   = -esc_steps * (2.0f * PI_F / 30.0f) - (W.speed_idx > 0 ? ang_sec_live * 4.0f : 0.0f);
 
-    /* Interlocking mechanical gear-train ratios */
-    float g_fourth = -ang_sec_live;                                         /* 32T 6:00 live seconds wheel */
-    float g_third  = -g_fourth * (32.0f / 26.0f) + 0.14f;                   /* 26T meshing intermediate wheel */
-    float g_center = -ang_min - W.t * 0.08f;                                /* 40T caseback great wheel */
-    float g_barrel = -g_center * (40.0f / 36.0f) + W.rotor_wind_acc * 0.35f;/* 36T barrel wound by gyro rotor */
+    /* Living, visibly interlocking mechanical gear-train ratios (EVERY single visible gear functions & moves!)
+     * Driven continuously by the 4 Hz Swiss escapement impulse + real gyro winding boost + chrono clutch acceleration! */
+    float drive = W.t * (W.speed_idx > 0 ? 1.8f : 1.0f);
+    float chrono_boost = W.chrono_running ? (W.chrono_sec * 1.15f) : 0.0f;
+    float g_fourth = -drive * 0.56f - ang_sec_live;                           /* 30T/32T active live seconds train */
+    float g_third  = -g_fourth * (30.0f / 26.0f) + 0.14f;                     /* 26T meshing transfer gear (exact inverse!) */
+    float g_center =  drive * 0.36f + chrono_boost * 0.38f + W.rotor_wind_acc * 0.18f; /* 40T Great Wheel (visibly turns!) */
+    float g_barrel = -g_center * (40.0f / 36.0f) + W.rotor_wind_acc * 0.45f;  /* 36T Caseback barrel wound by gyro rotor */
 
     /* Map smoothed QMI8658 gyroscope + touch tilt into [-1..+1] for sheen, facets & cavity parallax! */
     float tilt_x = clampf(sinf(W.yaw)   * 1.20f, -1.0f, 1.0f);

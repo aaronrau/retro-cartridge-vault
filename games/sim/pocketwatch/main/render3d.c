@@ -30,25 +30,25 @@
 #define PI_F 3.14159265358979323846f
 
 /* Exact Swiss Dial Layout Coordinates on 464x464 (Center 232,232, Radius 231) */
-#define SKY_CX   232.0f   /* Grand Panoramic Top Celestial Sun · Moon · Stars Hemisphere Arch! */
-#define SKY_CY   160.0f
-#define SKY_R     90.0f   /* 180px wide grand sky dome spanning y=70..156! */
-#define SKY_BOT  156.0f
+#define SKY_CX   232.0f   /* Edge-to-Edge Circular Top Celestial Sun · Moon · Stars · Hills Hemisphere! */
+#define SKY_CY   232.0f   /* Shares EXACT watch center & inner chapter radius (164.5) -> ZERO left/right gaps! */
+#define SKY_R    164.5f   /* 308px wide seamless circular sky dome spanning y=67.5..174! */
+#define SKY_BOT  174.0f
 
 #define SUBR_CX  330.0f   /* Bigger 3:00 30-Minute Chronograph Counter (100px diameter!) */
-#define SUBR_CY  238.0f
+#define SUBR_CY  244.0f
 #define SUBR_R    50.0f
 
 #define SUBL_CX  134.0f   /* Bigger 9:00 Running Seconds + Ocean Tide Sub-Dial (100px diameter!) */
-#define SUBL_CY  238.0f
+#define SUBL_CY  244.0f
 #define SUBL_R    50.0f
 
 #define HEART_CX 232.0f   /* 6:00 Open-Heart Mechanical Escapement, Balance & Gyrotourbillon */
-#define HEART_CY 338.0f
+#define HEART_CY 340.0f
 #define HEART_R   50.0f
 
 #define DATE_CX  312.0f   /* 4:30 Translucent Chamfered Date Aperture */
-#define DATE_CY  314.0f
+#define DATE_CY  318.0f
 
 typedef struct {
     int   dial_r, dial_g, dial_b;       /* Main dial base RGB */
@@ -1211,58 +1211,47 @@ static void IRAM_ATTR render_dial_sheen_band(const band_t *B)
     }
 }
 
-/* 1b. CONTINUOUS OPENWORKED SKELETON CHRONOGRAPH CALIBER + FRONT PERIPHERAL GYROSCOPE PENDULUM ROTOR!
- * Inspired by Hublot Big Bang Unico Sapphire / Zenith Defy El Primero 21 / Carl F. Bucherer Peripheral Rotor:
- *   - 11 interlocking gears shifting in deep 3-layer QMI8658 gyroscope parallax (up to +-12.5 px!)
- *   - 2 dedicated sub-dial drive gears spinning visibly RIGHT THROUGH the transparent smoked-sapphire 3:00 & 9:00 dials!
- *   - Live 22K Gold Peripheral Gyroscope Oscillating Weight (r=139..164) swinging toward physical gravity! */
+/* 1b. LIVING INTERLOCKING OPENWORKED CHRONOGRAPH CALIBER + FRONT PERIPHERAL GYROSCOPE PENDULUM ROTOR!
+ * EVERY SINGLE VISIBLE GEAR IS FUNCTIONALLY INTERLOCKED AND VISIBLY MOVING (ZERO DEAD/STATIC GEARS!):
+ *   - Upper sector (y < 174) belongs 100% edge-to-edge to the Grand Celestial Sun-Moon-Stars-Hills Dome (zero gaps!)
+ *   - Lower openworked caliber (y >= 174) houses 7 continuously meshing gears with deep 3-layer gyro parallax:
+ *       * Center 40T Gold Great Wheel <-> 24T Steel Live Chrono/Seconds Wheel
+ *       * 9:00 30T Steel Live Seconds Wheel (visible through transparent 9:00 sapphire crystal!)
+ *       * 3:00 30T Gold Live Chrono Drive Wheel (visible through transparent 3:00 sapphire crystal; speeds up on Chrono!)
+ *       * 8:00 28T Steel Transfer Wheel (meshing behind BAT power reserve!)
+ *       * 4:30 28T Rose-Gold Calendar Wheel (meshing behind 20 Date window!)
+ *   - Live 22K Gold Peripheral Gyroscope Oscillating Weight (r=141..164) swinging freely toward physical gravity! */
 static void IRAM_ATTR render_skeleton_gears_band(const band_t *B)
 {
     uint16_t br_hi = r3d_rgb565(236, 200, 112), br_mid = r3d_rgb565(172, 126, 48), br_lo = r3d_rgb565(80, 52, 16);
     uint16_t rg_hi = r3d_rgb565(238, 188, 148), rg_mid = r3d_rgb565(178, 112, 70), rg_lo = r3d_rgb565(84, 46, 24);
     uint16_t st_hi = r3d_rgb565(218, 226, 238), st_mid = r3d_rgb565(142, 152, 170), st_lo = r3d_rgb565(62, 70, 84);
-    uint16_t bl_hi = r3d_rgb565(98, 176, 250),  bl_mid = r3d_rgb565(32, 86, 198),  bl_lo = r3d_rgb565(12, 36, 92);
 
     /* Dramatic 3-layer QMI8658 gyroscope 3D depth parallax! */
-    float px_d = -s_p.tilt_x * 12.0f, py_d = -s_p.tilt_y * 12.0f; /* Deep mainplate layer */
-    float px_m = -s_p.tilt_x * 7.2f,  py_m = -s_p.tilt_y * 7.2f;  /* Mid gear train layer */
-    const float CR = 164.2f; /* Wide transparent openworked movement chamber! */
+    float px_d = -s_p.tilt_x * 11.0f, py_d = -s_p.tilt_y * 11.0f; /* Deep mainplate layer */
+    float px_m = -s_p.tilt_x * 6.8f,  py_m = -s_p.tilt_y * 6.8f;  /* Mid gear train layer */
+    const float CR = 164.2f;
 
-    /* Upper-Left 10:00 Flanking: 36T 24K Gold Mainspring Barrel framing the left wing of the Grand Celestial Arch! */
-    if (B->y1 > 88 && B->y0 < 204) {
-        draw_fine_gear_aa(B, 130.0f + px_d, 148.0f + py_d, 9.5f, 28.0f, 36.0f, 42.0f, 36, 5, false, s_p.ang_gear_barrel,
-                          br_hi, br_mid, br_lo, VIEW_CX, VIEW_CY, CR);
-        draw_fine_gear_aa(B, 168.0f + px_d, 174.0f + py_d, 4.8f, 11.0f, 15.0f, 19.5f, 18, 4, false, -s_p.ang_gear_barrel * 2.0f,
+    /* Exact interlocking angular drives so EVERY gear visibly moves in true meshing mechanical ratio! */
+    float ang_9_steel = -s_p.ang_gear_center * (40.0f / 30.0f);                 /* 9:00 30T Steel meshes w/ 40T Center! */
+    float ang_3_gold  = -s_p.ang_gear_center * (40.0f / 30.0f)                  /* 3:00 30T Gold meshes w/ 40T Center */
+                      + (s_p.chrono_running ? -s_p.ang_sec_center * 1.6f : 0.0f); /* + visibly accelerates on Chrono! */
+    float ang_8_steel = -ang_9_steel * (30.0f / 28.0f) + 0.12f;                 /* 8:00 28T Steel meshes w/ 9:00 30T! */
+    float ang_4_rose  = -ang_3_gold  * (30.0f / 28.0f) + 0.12f;                 /* 4:30 28T Rose meshes w/ 3:00 30T! */
+    float ang_c_steel = -s_p.ang_gear_center * (40.0f / 24.0f) - s_p.ang_sec_center; /* 24T Center Chrono/Seconds wheel */
+
+    /* Center (coaxial with hands at 232,232!) + Bigger 3:00 & 9:00 Under-Crystal Gears — ALL physically meshing! */
+    if (B->y1 > 170 && B->y0 < 316) {
+        draw_fine_gear_aa(B, SUBL_CX + px_m, SUBL_CY + py_m, 8.5f, 28.0f, 38.5f, 46.0f, 30, 5, false, ang_9_steel,
                           st_hi, st_mid, st_lo, VIEW_CX, VIEW_CY, CR);
-        draw_ruby_chaton_buf(B->px, B->y0, B->y1, 130.0f + px_d, 148.0f + py_d, 4.2f, 7.0f, s_lx, s_ly);
-    }
-
-    /* Upper-Right 2:00 Flanking: 8-Pillar Thermal-Blued Column Wheel + 26T Coupling Gear framing the right wing! */
-    if (B->y1 > 88 && B->y0 < 204) {
-        draw_fine_gear_aa(B, 298.0f + px_d, 170.0f + py_d, 6.0f, 16.5f, 22.0f, 27.5f, 26, 5, false,
-                          s_p.chrono_running ? s_p.ang_sec_center * 2.0f : s_p.ang_gear_center * 1.5f,
+        draw_fine_gear_aa(B, SUBR_CX + px_m, SUBR_CY + py_m, 8.5f, 28.0f, 38.5f, 46.0f, 30, 5, false, ang_3_gold,
                           br_hi, br_mid, br_lo, VIEW_CX, VIEW_CY, CR);
-        draw_fine_gear_aa(B, 334.0f + px_d, 146.0f + py_d, 7.8f, 14.5f, 20.0f, 26.0f, 8, 4, false, s_p.ang_column,
-                          bl_hi, bl_mid, bl_lo, VIEW_CX, VIEW_CY, CR);
-        draw_blued_screw_buf(B->px, B->y0, B->y1, 334.0f + px_d, 146.0f + py_d, 4.6f, s_p.ang_column, s_lx, s_ly);
-    }
-
-    /* Center + Bigger 3:00 & 9:00 Under-Crystal Gears (clearly visible THROUGH the translucent smoked-sapphire sub-dials!) */
-    if (B->y1 > 176 && B->y0 < 304) {
-        /* 9:00 30T Brushed Steel Running-Seconds Wheel visible right through the bigger 9:00 sapphire crystal! */
-        draw_fine_gear_aa(B, SUBL_CX + px_m, SUBL_CY + py_m, 8.0f, 24.0f, 33.0f, 40.0f, 30, 5, false, s_p.ang_sec_live,
-                          st_hi, st_mid, st_lo, VIEW_CX, VIEW_CY, CR);
-        /* 3:00 30T Warm Gold 30-Min Chrono Wheel visible right through the bigger 3:00 sapphire crystal! */
-        draw_fine_gear_aa(B, SUBR_CX + px_m, SUBR_CY + py_m, 8.0f, 24.0f, 33.0f, 40.0f, 30, 5, false,
-                          s_p.chrono_running ? -s_p.ang_sec_center * 0.5f : s_p.ang_chrono_min,
-                          br_hi, br_mid, br_lo, VIEW_CX, VIEW_CY, CR);
-        /* Center 44T Champagne-Gold Great Wheel + 26T Steel Center Chronograph Wheel */
-        draw_fine_gear_aa(B, 232.0f + px_d * 0.75f, 232.0f + py_d * 0.75f, 10.0f, 34.0f, 43.0f, 49.5f, 44, 5, false,
+        draw_fine_gear_aa(B, VIEW_CX + px_d * 0.72f, VIEW_CY + py_d * 0.72f, 10.5f, 36.0f, 46.0f, 53.0f, 40, 5, false,
                           s_p.ang_gear_center, br_hi, br_mid, br_lo, VIEW_CX, VIEW_CY, CR);
-        draw_fine_gear_aa(B, 232.0f + px_m * 0.65f, 232.0f + py_m * 0.65f, 7.5f, 18.0f, 24.0f, 29.5f, 26, 4, false,
-                          -s_p.ang_sec_center, st_hi, st_mid, st_lo, VIEW_CX, VIEW_CY, CR);
-        /* Slender openworked rhodium center bridge arm spanning cleanly behind the hands */
-        float by = 232.0f + py_m * 0.4f;
+        draw_fine_gear_aa(B, VIEW_CX + px_m * 0.62f, VIEW_CY + py_m * 0.62f, 7.5f, 18.5f, 24.5f, 30.0f, 24, 4, false,
+                          ang_c_steel, st_hi, st_mid, st_lo, VIEW_CX, VIEW_CY, CR);
+        /* Slender openworked rhodium center bridge arm coaxial behind the central hand pinion */
+        float by = VIEW_CY + py_m * 0.35f;
         draw_line_buf(B->px, B->y0, B->y1, 184.0f, by + 2.5f, 280.0f, by + 2.5f, 3.2f, r3d_rgb565(3, 5, 8), 95);
         draw_line_buf(B->px, B->y0, B->y1, 184.0f, by,        280.0f, by,        2.8f, s_pal.bridge_mid, 245);
         draw_line_buf(B->px, B->y0, B->y1, 186.0f, by - 2.0f, 278.0f, by - 2.0f, 0.7f, s_pal.bridge_hi, 230);
@@ -1270,15 +1259,15 @@ static void IRAM_ATTR render_skeleton_gears_band(const band_t *B)
         draw_blued_screw_buf(B->px, B->y0, B->y1, 272.0f, by, 3.4f, 2.1f, s_lx, s_ly);
     }
 
-    /* Lower-Left 8:00 & Lower-Right 4:30: Interlocking 30T Steel & 30T Rose-Gold Calendar Gears! */
-    if (B->y1 > 266 && B->y0 < 372) {
-        draw_fine_gear_aa(B, 148.0f + px_d, 314.0f + py_d, 7.5f, 22.0f, 29.5f, 36.0f, 30, 5, false, s_p.ang_sec_live,
+    /* Lower-Left 8:00 & Lower-Right 4:30: Continuously Meshing 28T Steel & 28T Rose-Gold Train Gears! */
+    if (B->y1 > 274 && B->y0 < 372) {
+        draw_fine_gear_aa(B, 152.0f + px_d, 318.0f + py_d, 7.5f, 21.5f, 28.5f, 34.5f, 28, 5, false, ang_8_steel,
                           st_hi, st_mid, st_lo, VIEW_CX, VIEW_CY, CR);
-        draw_ruby_chaton_buf(B->px, B->y0, B->y1, 148.0f + px_d, 314.0f + py_d, 4.0f, 6.8f, s_lx, s_ly);
+        draw_ruby_chaton_buf(B->px, B->y0, B->y1, 152.0f + px_d, 318.0f + py_d, 4.0f, 6.8f, s_lx, s_ly);
 
-        draw_fine_gear_aa(B, 316.0f + px_d, 314.0f + py_d, 7.5f, 22.0f, 29.5f, 36.0f, 30, 5, false,
-                          -s_p.ang_gear_third * 0.75f, rg_hi, rg_mid, rg_lo, VIEW_CX, VIEW_CY, CR);
-        draw_ruby_chaton_buf(B->px, B->y0, B->y1, 316.0f + px_d, 314.0f + py_d, 4.0f, 6.8f, s_lx, s_ly);
+        draw_fine_gear_aa(B, 312.0f + px_d, 318.0f + py_d, 7.5f, 21.5f, 28.5f, 34.5f, 28, 5, false, ang_4_rose,
+                          rg_hi, rg_mid, rg_lo, VIEW_CX, VIEW_CY, CR);
+        draw_ruby_chaton_buf(B->px, B->y0, B->y1, 312.0f + px_d, 318.0f + py_d, 4.0f, 6.8f, s_lx, s_ly);
     }
 
     /* LIVE FRONT 22K GOLD PERIPHERAL GYROSCOPE OSCILLATING WEIGHT (r=141..164, 96-deg gravity pendulum!)
@@ -1442,21 +1431,22 @@ static void IRAM_ATTR render_applied_indices_band(const band_t *B)
     }
 }
 
-/* 3. GRAND PANORAMIC TOP CELESTIAL SUN · MOON · STARS HEMISPHERE ARCH (180px WIDE!) + Calendar & Battery!
- * Inspired by Patek Philippe Sky Moon Tourbillon & Breguet Celestial:
- *   - Live 24-hour Solar Day / Golden Twilight / Cobalt Night sky gradient
- *   - 36 sparkling multi-size golden & diamond stars with QMI8658 gyroscope 3D parallax
- *   - Big 24K Golden Radiant Sun (14.5px orb + 12 engraved sunrays + warm corona) tracking live local solar time
- *   - Huge 3D Cratered Golden Moon (43px diameter!) with exact Jean Meeus crescent/quarter/gibbous/full phase
- *   - Sculpted 3-lobed 18K Gold Horizon Clouds + engraved MOON % / active CHRONO timer! */
+/* 3. EDGE-TO-EDGE CIRCULAR TOP CELESTIAL SUN · MOON · STARS · ROLLING HILLS DOME (308px WIDE — ZERO GAPS!)
+ * Shares the EXACT watch inner chapter circle (center 232,232, R=164.5) from 9:45 across 12:00 to 2:15!
+ *   - ZERO side gaps on left or right — flows seamlessly into the gleaming 18K gold inner chapter ring!
+ *   - Live 24-hour Solar Day / Golden Sunset Twilight / Starry Cobalt Night sky gradient
+ *   - 42 sparkling multi-size golden & diamond stars with deep QMI8658 gyroscope parallax
+ *   - Big 24K Golden Radiant Sun (17px orb + 12 engraved sunrays + warm halo) tracking live solar time
+ *   - Huge 3D Cratered Golden Moon (50px diameter!) with exact Jean Meeus phase terminator & earthshine
+ *   - Sweeping edge-to-edge 5-peak sculpted 18K Gold Rolling Hills & Horizon Bar + engraved MOON % / CHRONO! */
 static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
 {
-    /* A. Grand Panoramic Celestial Hemisphere Arch (cx=232, cy=160, R=90, y=70..157) */
-    int sy0 = clampi((int)floorf(SKY_CY - SKY_R - 4.0f), B->y0, B->y1);
-    int sy1 = clampi((int)ceilf(SKY_BOT + 6.0f),         B->y0, B->y1);
+    /* A. Seamless Edge-to-Edge Upper Circular Celestial Dome (r <= 164.5 around 232,232, y = 67..178) */
+    int sy0 = clampi((int)floorf(SKY_CY - SKY_R - 1.0f), B->y0, B->y1);
+    int sy1 = clampi((int)ceilf(SKY_BOT + 5.0f),         B->y0, B->y1);
     if (sy0 < sy1) {
-        const float r_in = SKY_R, r_out = SKY_R + 3.8f;
-        const float r_out2 = r_out * r_out;
+        const float r_in = SKY_R;
+        const float r_in2 = r_in * r_in;
 
         /* Live 24-hour astronomical Solar & Lunar dome positions + gyro 3D depth parallax */
         float sun_ha   = (s_p.local_hour_f - 12.0f) * (PI_F / 12.0f); /* 0 = 12:00 Noon top, -PI/2 = 6am, +PI/2 = 6pm */
@@ -1464,19 +1454,19 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         float day_k    = smoothstep(-0.18f, 0.45f, sun_elev);
         float twi_k    = clampf(1.0f - fabsf(sun_elev + 0.04f) * 3.1f, 0.0f, 1.0f);
 
-        float px_sky = -s_p.tilt_x * 9.5f, py_sky = -s_p.tilt_y * 9.5f;
-        float sun_x  = SKY_CX + sinf(sun_ha) * 56.0f + px_sky * 0.78f;
-        float sun_y  = SKY_CY - sun_elev * 54.0f - 8.0f + py_sky * 0.78f;
+        float px_sky = -s_p.tilt_x * 11.0f, py_sky = -s_p.tilt_y * 11.0f;
+        float sun_x  = SKY_CX + sinf(sun_ha) * 92.0f + px_sky * 0.78f;
+        float sun_y  = SKY_BOT - 12.0f - sun_elev * 66.0f + py_sky * 0.78f;
         bool  show_sun = (sun_elev > -0.22f);
 
-        /* Huge 3D Cratered Moon (r=21.5px = 43px diameter!):
-         * Center-stage at night, gracefully sharing the panoramic dome opposite the Sun during daytime! */
+        /* Huge 3D Cratered Moon (r=25px = 50px diameter!):
+         * Center-stage in the huge circular starry dome at night; gracefully opposite the Sun during daytime! */
         float moon_rel = sinf(sun_ha - s_p.moon_phase * 2.0f * PI_F);
-        float night_mx = SKY_CX + clampf(moon_rel * 44.0f, -46.0f, 46.0f);
-        float day_mx   = SKY_CX + ((sun_x < SKY_CX) ? 44.0f : -44.0f);
+        float night_mx = SKY_CX + clampf(moon_rel * 66.0f, -68.0f, 68.0f);
+        float day_mx   = SKY_CX + ((sun_x < SKY_CX) ? 62.0f : -62.0f);
         float moon_x   = night_mx * (1.0f - day_k) + day_mx * day_k + px_sky * 0.85f;
-        float moon_y   = (105.0f + fabsf(moon_x - SKY_CX) * 0.20f) + py_sky * 0.85f;
-        const float moon_r = 21.0f;
+        float moon_y   = (109.0f + fabsf(moon_x - SKY_CX) * 0.22f) + py_sky * 0.85f;
+        const float moon_r = 24.5f;
         const float inv_mr = 1.0f / moon_r;
 
         /* Exact Jean Meeus 3D spherical Moon phase lighting vector! */
@@ -1485,31 +1475,32 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         float mlz  =  cosf(pa);
 
         /* Sky zenith & horizon atmosphere RGB */
-        float zr = 7.0f  + 10.0f * day_k + 20.0f * twi_k;
-        float zg = 15.0f + 38.0f * day_k + 22.0f * twi_k;
-        float zb = 48.0f + 86.0f * day_k + 46.0f * twi_k;
-        float hr = 16.0f + 26.0f * day_k + 152.0f * twi_k;
-        float hg = 36.0f + 82.0f * day_k +  72.0f * twi_k;
-        float hb = 92.0f + 120.0f * day_k + 22.0f * twi_k;
+        float zr = 6.0f  + 10.0f * day_k + 20.0f * twi_k;
+        float zg = 14.0f + 38.0f * day_k + 22.0f * twi_k;
+        float zb = 46.0f + 86.0f * day_k + 46.0f * twi_k;
+        float hr = 15.0f + 26.0f * day_k + 158.0f * twi_k;
+        float hg = 35.0f + 84.0f * day_k +  74.0f * twi_k;
+        float hb = 90.0f + 122.0f * day_k + 24.0f * twi_k;
 
-        /* 3-Lobed Sculpted 18K Gold Horizon Clouds framing y=135..156 */
-        const float cl_x[3] = {SKY_CX - 54.0f, SKY_CX, SKY_CX + 54.0f};
-        const float cl_y[3] = {SKY_BOT + 4.0f, SKY_BOT + 3.0f, SKY_BOT + 4.0f};
-        const float cl_r[3] = {29.0f, 27.0f, 29.0f};
+        /* Sweeping 5-Peak Sculpted 18K Gold Rolling Hills spanning edge-to-edge across all 308px (x=78..386)! */
+        const float cl_x[5] = {SKY_CX - 118.0f, SKY_CX - 62.0f, SKY_CX, SKY_CX + 62.0f, SKY_CX + 118.0f};
+        const float cl_y[5] = {SKY_BOT + 12.0f, SKY_BOT + 6.0f, SKY_BOT + 4.0f, SKY_BOT + 6.0f, SKY_BOT + 12.0f};
+        const float cl_r[5] = {38.0f, 32.0f, 30.0f, 32.0f, 38.0f};
 
         for (int y = sy0; y < sy1; y++) {
             float fy = (float)y + 0.5f;
             float dy = fy - SKY_CY, dy2 = dy * dy;
-            if (fy > SKY_BOT + 4.5f) continue;
-            float ospan = (r_out + 1.0f) * (r_out + 1.0f) - dy2;
-            if (ospan <= 0.0f) continue;
-            float dx_o = sqrtf(ospan);
-            int x0 = clampi((int)floorf(SKY_CX - dx_o), pw_xa[y], pw_xb[y]);
-            int x1 = clampi((int)ceilf(SKY_CX + dx_o),  pw_xa[y], pw_xb[y]);
+            if (fy > SKY_BOT + 4.2f) continue;
+            float ispan = r_in2 - dy2;
+            if (ispan <= 0.0f) continue;
+            float dx_i = sqrtf(ispan);
+            int x0 = clampi((int)ceilf(SKY_CX - dx_i),  pw_xa[y], pw_xb[y]);
+            int x1 = clampi((int)floorf(SKY_CX + dx_i), pw_xa[y], pw_xb[y]);
+            if (x0 >= x1) continue;
             uint16_t *row = B->px + (y - B->y0) * LW;
 
-            /* Vertical sky gradient factor (0 = top zenith, 1 = cloud horizon) */
-            float gy_t = clampf((fy - (SKY_CY - SKY_R)) * (1.0f / (SKY_R - 4.0f)), 0.0f, 1.0f);
+            /* Vertical sky gradient factor (0 = top zenith y=67.5, 1 = golden hills horizon y=174) */
+            float gy_t = clampf((fy - (SKY_CY - SKY_R)) * (1.0f / (SKY_BOT - (SKY_CY - SKY_R))), 0.0f, 1.0f);
             float gy2  = gy_t * gy_t;
             int sky_r0 = (int)(zr + (hr - zr) * gy2);
             int sky_g0 = (int)(zg + (hg - zg) * gy2);
@@ -1522,68 +1513,50 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                 float fx = (float)x + 0.5f;
                 float dx = fx - SKY_CX;
                 float r2 = dx * dx + dy2;
-                if (r2 > (r_out + 0.8f) * (r_out + 0.8f)) continue;
+                if (r2 > r_in2) continue;
 
-                /* Bottom horizontal 18K gold sill bar (y = SKY_BOT .. SKY_BOT + 3.5) */
+                /* Bottom horizontal beveled 18K gold horizon bar terminating seamlessly into the inner gold ring! */
                 if (fy >= SKY_BOT) {
-                    if (r2 <= r_out2) {
-                        float bs = clampf(0.76f - (fy - SKY_BOT) * 0.16f + (dx * s_lx) * 0.002f, 0.0f, 1.0f);
-                        uint16_t bc = bs >= 0.5f ? lerp565(s_pal.metal_mid, s_pal.metal_hi, (bs - 0.5f) * 2.0f)
-                                                 : lerp565(s_pal.metal_lo,  s_pal.metal_mid, bs * 2.0f);
-                        float cov = clampf(SKY_BOT + 3.6f - fy, 0.0f, 1.0f);
-                        row[x] = r3d_blend565(row[x], bc, (uint8_t)(252.0f * cov));
-                    }
+                    float bs = clampf(0.78f - (fy - SKY_BOT) * 0.16f + (dx * s_lx) * 0.0016f, 0.0f, 1.0f);
+                    uint16_t bc = bs >= 0.5f ? lerp565(s_pal.metal_mid, s_pal.metal_hi, (bs - 0.5f) * 2.0f)
+                                             : lerp565(s_pal.metal_lo,  s_pal.metal_mid, bs * 2.0f);
+                    float cov = clampf(SKY_BOT + 3.8f - fy, 0.0f, 1.0f);
+                    row[x] = r3d_blend565(row[x], bc, (uint8_t)(252.0f * cov));
                     continue;
                 }
 
-                /* Curved 18K Gold Arch Bezel Rim (r_in .. r_out) */
-                if (r2 >= (r_in - 0.6f) * (r_in - 0.6f)) {
-                    float r = sqrtf(r2);
-                    if (r > r_out + 0.7f) continue;
-                    float cov = fminf(clampf(r - (r_in - 0.6f), 0.0f, 1.0f),
-                                      clampf(r_out + 0.6f - r, 0.0f, 1.0f));
-                    float invr = 1.0f / (r + 1e-4f);
-                    float rim_t = (r - r_in) / (r_out - r_in);
-                    float ndl = clampf(0.52f + (dx * invr * s_lx + dy * invr * s_ly) * 0.45f
-                                       + (1.0f - fabsf(rim_t - 0.42f) * 2.0f) * 0.22f, 0.0f, 1.0f);
-                    uint16_t bc = ndl >= 0.5f ? lerp565(s_pal.metal_mid, s_pal.metal_hi, (ndl - 0.5f) * 2.0f)
-                                              : lerp565(s_pal.metal_lo,  s_pal.metal_mid, ndl * 2.0f);
-                    row[x] = r3d_blend565(row[x], bc, (uint8_t)(252.0f * cov));
-                    if (r >= r_in + 0.3f) continue;
-                }
-
-                /* 1. Atmospheric Sky Pixel + Soft Solar Corona Halo */
+                /* 1. Atmospheric Sky Pixel + Big 24K Golden Radiant Sun (17px orb + 12 rays + warm halo!) */
                 int cr = sky_r0, cg = sky_g0, cb = sky_b0;
                 if (show_sun) {
                     float sdx = fx - sun_x;
                     float sd2 = sdx * sdx + sdy2;
-                    if (sd2 < 34.0f * 34.0f) {
+                    if (sd2 < 40.0f * 40.0f) {
                         float sd = sqrtf(sd2);
-                        float halo = clampf(1.0f - sd * (1.0f / 34.0f), 0.0f, 1.0f);
+                        float halo = clampf(1.0f - sd * (1.0f / 40.0f), 0.0f, 1.0f);
                         float h2 = halo * halo;
-                        cr += (int)(125.0f * h2);
-                        cg += (int)(92.0f  * h2);
-                        cb += (int)(26.0f  * h2);
-                        /* 12 Sculpted 24K Gold Solar Rays (r=13.5..24.5) */
-                        if (sd >= 13.0f && sd <= 24.5f) {
+                        cr += (int)(135.0f * h2);
+                        cg += (int)(98.0f  * h2);
+                        cb += (int)(28.0f  * h2);
+                        /* 12 Sculpted 24K Gold Alternating Solar Rays (r=16..29.5) */
+                        if (sd >= 15.5f && sd <= 29.5f) {
                             float sa = fast_atan2f(sdy, sdx);
                             float rp = sa * (12.0f / (2.0f * PI_F));
                             float rf = fabsf((rp - floorf(rp)) - 0.5f);
-                            float ray_len = (((int)floorf(rp + 24.0f)) & 1) ? 24.0f : 19.5f;
+                            float ray_len = (((int)floorf(rp + 24.0f)) & 1) ? 29.0f : 23.0f;
                             if (sd < ray_len && rf < 0.22f) {
-                                float rk = (1.0f - rf * (1.0f / 0.22f)) * smoothstep(ray_len, 14.0f, sd);
-                                cr += (int)(175.0f * rk);
-                                cg += (int)(145.0f * rk);
-                                cb += (int)(45.0f  * rk);
+                                float rk = (1.0f - rf * (1.0f / 0.22f)) * smoothstep(ray_len, 16.5f, sd);
+                                cr += (int)(185.0f * rk);
+                                cg += (int)(150.0f * rk);
+                                cb += (int)(48.0f  * rk);
                             }
                         }
-                        /* Gleaming 24K Sculpted Sun Core (r <= 14.0px) */
-                        if (sd <= 14.6f) {
-                            float scov = clampf(14.5f - sd, 0.0f, 1.0f);
-                            float u = clampf(1.0f - sd * (1.0f / 14.5f), 0.0f, 1.0f);
+                        /* Gleaming 24K Sculpted Sun Core (r <= 17.0px) */
+                        if (sd <= 17.5f) {
+                            float scov = clampf(17.4f - sd, 0.0f, 1.0f);
+                            float u = clampf(1.0f - sd * (1.0f / 17.4f), 0.0f, 1.0f);
                             int sr = 248 + (int)(7 * u);
-                            int sg = 186 + (int)(66 * u);
-                            int sb = 46  + (int)(152 * u * u);
+                            int sg = 188 + (int)(64 * u);
+                            int sb = 46  + (int)(156 * u * u);
                             cr = (int)(cr * (1.0f - scov) + sr * scov);
                             cg = (int)(cg * (1.0f - scov) + sg * scov);
                             cb = (int)(cb * (1.0f - scov) + sb * scov);
@@ -1591,7 +1564,7 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                     }
                 }
 
-                /* 2. Huge 3D Cratered Golden Moon (43px diameter!) with Exact Jean Meeus Phase Shadow! */
+                /* 2. Huge 3D Cratered Golden Moon (50px diameter!) with Exact Jean Meeus Phase Shadow! */
                 {
                     float mdx = fx - moon_x;
                     float md2 = mdx * mdx + mdy2;
@@ -1603,7 +1576,7 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                         float nz2 = 1.0f - nx * nx - ny * ny;
                         float nz = nz2 > 0.0f ? sqrtf(nz2) : 0.0f;
 
-                        /* Realistic 3D lunar maria craters (Imbrium, Serenitatis, Tranquillitatis, Procellarum, Tycho) */
+                        /* Realistic 3D lunar maria craters */
                         float mar = 1.0f;
                         float c1 = (nx + 0.24f) * (nx + 0.24f) + (ny + 0.22f) * (ny + 0.22f);
                         float c2 = (nx - 0.28f) * (nx - 0.28f) + (ny + 0.14f) * (ny + 0.14f);
@@ -1616,7 +1589,6 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                         if (c4 < 0.08f) mar -= 0.14f * (1.0f - c4 * (1.0f / 0.08f));
                         if (c5 < 0.025f) mar += 0.10f * (1.0f - c5 * (1.0f / 0.025f));
 
-                        /* Exact phase illumination + smooth penumbra across lunar terminator + cobalt earthshine */
                         float ndl_m = nx * mlx + nz * mlz;
                         float lit = smoothstep(-0.08f, 0.26f, ndl_m);
                         float limb = 0.68f + 0.32f * nz;
@@ -1632,36 +1604,43 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
 
                 uint16_t sky_px = r3d_rgb565(cr, cg, cb);
 
-                /* Subtle recessed top-arch inner shadow vignette */
-                if (r2 > (r_in - 7.5f) * (r_in - 7.5f)) {
+                /* Soft recessed vignette right along the 18K gold inner chapter ring */
+                if (r2 > (r_in - 9.0f) * (r_in - 9.0f)) {
                     float r = sqrtf(r2);
-                    float vk = clampf(1.0f - (r - (r_in - 7.5f)) * 0.065f, 0.52f, 1.0f);
+                    float vk = clampf(1.0f - (r - (r_in - 9.0f)) * 0.052f, 0.56f, 1.0f);
                     sky_px = mul_rgb565(sky_px, vk);
                 }
 
-                /* 3. Sculpted 3-Lobed 18K Gold Horizon Clouds + Soft Cast Shadow onto Sky/Sun/Moon! */
-                float d_cloud = 100.0f;
-                for (int ci = 0; ci < 3; ci++) {
-                    float cx_d = fx - cl_x[ci], cy_d = fy - cl_y[ci];
-                    float dc = sqrtf(cx_d * cx_d + cy_d * cy_d) - cl_r[ci];
-                    if (dc < d_cloud) d_cloud = dc;
-                }
-                if (fy > SKY_BOT - 10.0f) {
-                    float d_bar = (SKY_BOT - 10.0f) - fy;
-                    if (d_bar < d_cloud) d_cloud = d_bar;
-                }
+                /* 3. Edge-to-Edge Sculpted 5-Peak 18K Gold Rolling Hills / Horizon Clouds!
+                 * Fast Y-reject: hills only exist for fy >= SKY_BOT - 36 (skips 5x sqrtf on upper 70% of sky!). */
+                if (fy >= SKY_BOT - 36.0f) {
+                    float d_cloud = 100.0f;
+                    for (int ci = 0; ci < 5; ci++) {
+                        float cx_d = fx - cl_x[ci];
+                        if (fabsf(cx_d) > cl_r[ci] + 4.0f) continue;
+                        float cy_d = fy - cl_y[ci];
+                        float dc = sqrtf(cx_d * cx_d + cy_d * cy_d) - cl_r[ci];
+                        if (dc < d_cloud) d_cloud = dc;
+                    }
+                    if (fy > SKY_BOT - 12.0f) {
+                        float d_bar = (SKY_BOT - 12.0f) - fy;
+                        if (d_bar < d_cloud) d_cloud = d_bar;
+                    }
 
-                if (d_cloud < 2.4f) {
-                    if (d_cloud > 0.6f) {
-                        sky_px = mul_rgb565(sky_px, 0.56f + (d_cloud - 0.6f) * 0.24f);
-                        row[x] = sky_px;
+                    if (d_cloud < 2.6f) {
+                        if (d_cloud > 0.6f) {
+                            sky_px = mul_rgb565(sky_px, 0.56f + (d_cloud - 0.6f) * 0.22f);
+                            row[x] = sky_px;
+                        } else {
+                            float cov = clampf((0.6f - d_cloud) * 0.85f, 0.0f, 1.0f);
+                            float edge_hi = smoothstep(2.6f, 0.2f, fabsf(d_cloud));
+                            float sh = clampf(0.46f + (dx * s_lx + dy * s_ly) * 0.004f + edge_hi * 0.42f, 0.0f, 1.0f);
+                            uint16_t mc = sh >= 0.5f ? lerp565(s_pal.metal_mid, s_pal.metal_hi, (sh - 0.5f) * 2.0f)
+                                                     : lerp565(s_pal.metal_lo,  s_pal.metal_mid, sh * 2.0f);
+                            row[x] = r3d_blend565(sky_px, mc, (uint8_t)(252.0f * cov));
+                        }
                     } else {
-                        float cov = clampf((0.6f - d_cloud) * 0.85f, 0.0f, 1.0f);
-                        float edge_hi = smoothstep(2.4f, 0.2f, fabsf(d_cloud));
-                        float sh = clampf(0.48f + (dx * s_lx + dy * s_ly) * 0.006f + edge_hi * 0.40f, 0.0f, 1.0f);
-                        uint16_t mc = sh >= 0.5f ? lerp565(s_pal.metal_mid, s_pal.metal_hi, (sh - 0.5f) * 2.0f)
-                                                 : lerp565(s_pal.metal_lo,  s_pal.metal_mid, sh * 2.0f);
-                        row[x] = r3d_blend565(sky_px, mc, (uint8_t)(252.0f * cov));
+                        row[x] = sky_px;
                     }
                 } else {
                     row[x] = sky_px;
@@ -1669,71 +1648,71 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
             }
         }
 
-        /* B. 34 Sparkling Multi-Size Golden & Diamond Horological Stars inside the Panoramic Sky Dome! */
-        static const int8_t STARS[34][3] = {
-            {-72,-34,2}, {-58,-52,3}, {-40,-66,2}, {-18,-74,3}, {  2,-78,2}, { 22,-74,3},
-            { 44,-66,2}, { 62,-50,3}, { 74,-32,2}, {-64,-22,1}, {-46,-40,2}, {-26,-56,1},
-            { -6,-62,2}, { 14,-58,1}, { 34,-48,2}, { 54,-36,1}, { 68,-18,2}, {-52,-14,1},
-            {-34,-28,2}, {-14,-44,1}, {  8,-42,2}, { 28,-32,1}, { 46,-22,2}, {-76,-14,1},
-            {-66,-42,1}, {-32,-70,1}, { 32,-70,1}, { 66,-40,1}, {-16,-24,1}, { 18,-22,1},
-            {-42,-16,1}, { 40,-16,1}, {  0,-68,2}, { 58,-24,1}
+        /* B. 42 Sparkling Multi-Size Golden & Diamond Horological Stars spanning the full 308px Circular Sky! */
+        static const int16_t STARS[42][3] = {
+            {-126,-78,2}, {-112,-94,3}, { -92,-112,2}, { -68,-126,3}, { -42,-138,2}, { -16,-146,3},
+            {  14,-146,2}, {  42,-138,3}, {  68,-126,2}, {  94,-112,3}, { 114,-94,2}, { 128,-76,2},
+            {-104,-82,1}, { -82,-96,2}, { -56,-110,1}, { -30,-122,2}, {  -2,-132,1}, {  26,-124,2},
+            {  54,-112,1}, {  82,-96,2}, { 104,-82,1}, {-136,-68,1}, { 136,-68,1}, { -96,-78,1},
+            { -72,-86,2}, { -48,-96,1}, { -22,-106,2}, {   6,-112,1}, {  32,-104,2}, {  58,-94,1},
+            {  84,-84,2}, { 110,-72,1}, {-120,-88,1}, { 120,-88,1}, { -58,-132,1}, {  58,-132,1},
+            { -34,-146,1}, {  34,-146,1}, { -80,-120,1}, {  80,-120,1}, { -10,-94,1}, {  16,-92,1}
         };
-        float star_vis = 0.45f + 0.55f * (1.0f - day_k); /* Full brilliant night stars + subtle zenith stars by day! */
-        uint16_t st_gold = r3d_rgb565(255, 236, 154);
+        float star_vis = 0.48f + 0.52f * (1.0f - day_k);
+        uint16_t st_gold = r3d_rgb565(255, 238, 158);
         uint16_t st_wht  = r3d_rgb565(244, 250, 255);
-        for (int si = 0; si < 34; si++) {
+        for (int si = 0; si < 42; si++) {
             float sx = SKY_CX + (float)STARS[si][0] + px_sky;
             float sy = SKY_CY + (float)STARS[si][1] + py_sky;
-            if (sy < B->y0 - 4 || sy > B->y1 + 4 || sy > SKY_BOT - 18.0f) continue;
+            if (sy < B->y0 - 5 || sy > B->y1 + 5 || sy > SKY_BOT - 24.0f) continue;
             float ddx = sx - SKY_CX, ddy = sy - SKY_CY;
-            if (ddx * ddx + ddy * ddy > (SKY_R - 4.0f) * (SKY_R - 4.0f)) continue;
+            if (ddx * ddx + ddy * ddy > (SKY_R - 5.0f) * (SKY_R - 5.0f)) continue;
             /* Skip stars hidden behind Moon or Sun orbs */
-            if ((sx - moon_x) * (sx - moon_x) + (sy - moon_y) * (sy - moon_y) < (moon_r + 3.0f) * (moon_r + 3.0f)) continue;
-            if (show_sun && (sx - sun_x) * (sx - sun_x) + (sy - sun_y) * (sy - sun_y) < 19.0f * 19.0f) continue;
+            if ((sx - moon_x) * (sx - moon_x) + (sy - moon_y) * (sy - moon_y) < (moon_r + 3.5f) * (moon_r + 3.5f)) continue;
+            if (show_sun && (sx - sun_x) * (sx - sun_x) + (sy - sun_y) * (sy - sun_y) < 22.0f * 22.0f) continue;
 
             int sz = STARS[si][2];
             uint16_t scol = (si & 1) ? st_gold : st_wht;
-            uint8_t  salp = (uint8_t)((sz >= 3 ? 250.0f : (sz == 2 ? 220.0f : 175.0f)) * star_vis);
+            uint8_t  salp = (uint8_t)((sz >= 3 ? 252.0f : (sz == 2 ? 225.0f : 180.0f)) * star_vis);
             if (sz >= 3) {
-                /* Crisp 4-point sparkling horological diamond star! */
-                draw_line_buf(B->px, B->y0, B->y1, sx - 3.6f, sy, sx + 3.6f, sy, 0.55f, scol, salp);
-                draw_line_buf(B->px, B->y0, B->y1, sx, sy - 3.6f, sx, sy + 3.6f, 0.55f, scol, salp);
-                r3d_fill_circle_aa(B, sx, sy, 1.35f, st_wht, salp);
+                draw_line_buf(B->px, B->y0, B->y1, sx - 4.2f, sy, sx + 4.2f, sy, 0.58f, scol, salp);
+                draw_line_buf(B->px, B->y0, B->y1, sx, sy - 4.2f, sx, sy + 4.2f, 0.58f, scol, salp);
+                r3d_fill_circle_aa(B, sx, sy, 1.5f, st_wht, salp);
             } else if (sz == 2) {
-                draw_line_buf(B->px, B->y0, B->y1, sx - 2.3f, sy, sx + 2.3f, sy, 0.45f, scol, salp);
-                draw_line_buf(B->px, B->y0, B->y1, sx, sy - 2.3f, sx, sy + 2.3f, 0.45f, scol, salp);
+                draw_line_buf(B->px, B->y0, B->y1, sx - 2.6f, sy, sx + 2.6f, sy, 0.48f, scol, salp);
+                draw_line_buf(B->px, B->y0, B->y1, sx, sy - 2.6f, sx, sy + 2.6f, 0.48f, scol, salp);
             } else {
-                r3d_fill_circle_aa(B, sx, sy, 1.0f, scol, salp);
+                r3d_fill_circle_aa(B, sx, sy, 1.1f, scol, salp);
             }
         }
 
-        /* C. Crisp Engraved MOON % (or Active CHRONO 00:14) right on the Sculpted 18K Gold Horizon Cloud! */
-        if (B->y1 > 142 && B->y0 < 156) {
+        /* C. Crisp Engraved MOON % (or Active CHRONO 00:14) right on the Central Sculpted 18K Gold Hill! */
+        if (B->y1 > 158 && B->y0 < 173) {
             char hbuf[18];
             if (s_p.chrono_active) {
                 int cs = (int)floorf(s_p.chrono_sec);
                 snprintf(hbuf, sizeof(hbuf), "CHRONO %02d:%02d", (cs / 60) % 60, cs % 60);
-                draw_micro_text_buf(B->px, B->y0, B->y1, (int)SKY_CX, 149, hbuf, 1, r3d_rgb565(175, 18, 22), 252);
+                draw_micro_text_buf(B->px, B->y0, B->y1, (int)SKY_CX, 165, hbuf, 1, r3d_rgb565(175, 18, 22), 252);
             } else {
                 snprintf(hbuf, sizeof(hbuf), "MOON %d%%", clampi(s_p.moon_illum_pct, 0, 100));
-                draw_micro_text_buf(B->px, B->y0, B->y1, (int)SKY_CX, 149, hbuf, 1, r3d_rgb565(12, 22, 48), 245);
+                draw_micro_text_buf(B->px, B->y0, B->y1, (int)SKY_CX, 165, hbuf, 1, r3d_rgb565(12, 22, 48), 248);
             }
         }
     }
 
-    /* Twin Semi-Transparent Smoked-Crystal Day & Month Windows tucked cleanly under the Grand Celestial Arch! */
+    /* Twin Semi-Transparent Smoked-Crystal Day & Month Windows tucked cleanly right beneath the Golden Horizon Bar! */
     int px_cal = (int)roundf(-s_p.tilt_x * 2.8f);
     int py_cal = (int)roundf(-s_p.tilt_y * 2.8f);
-    if (B->y1 > 160 && B->y0 < 185) {
-        r3d_fill_rrect_aa(B, 187, 164, 229, 183, 3.2f, r3d_rgb565(3, 5, 9), 95);
-        r3d_fill_rrect_aa(B, 240, 164, 282, 183, 3.2f, r3d_rgb565(3, 5, 9), 95);
-        r3d_fill_rrect_aa(B, 185, 162, 226, 180, 3.0f, s_pal.win_bg, 172);
-        r3d_stroke_rrect_aa(B, 185, 162, 226, 180, 3.0f, 1.4f, s_pal.metal_hi, 242);
-        r3d_fill_rrect_aa(B, 238, 162, 279, 180, 3.0f, s_pal.win_bg, 172);
-        r3d_stroke_rrect_aa(B, 238, 162, 279, 180, 3.0f, 1.4f, s_pal.metal_hi, 242);
-        draw_micro_text_buf(B->px, B->y0, B->y1, 206 + px_cal, 171 + py_cal,
+    if (B->y1 > 177 && B->y0 < 202) {
+        r3d_fill_rrect_aa(B, 187, 181, 229, 200, 3.2f, r3d_rgb565(3, 5, 9), 95);
+        r3d_fill_rrect_aa(B, 240, 181, 282, 200, 3.2f, r3d_rgb565(3, 5, 9), 95);
+        r3d_fill_rrect_aa(B, 185, 179, 226, 197, 3.0f, s_pal.win_bg, 178);
+        r3d_stroke_rrect_aa(B, 185, 179, 226, 197, 3.0f, 1.4f, s_pal.metal_hi, 245);
+        r3d_fill_rrect_aa(B, 238, 179, 279, 197, 3.0f, s_pal.win_bg, 178);
+        r3d_stroke_rrect_aa(B, 238, 179, 279, 197, 3.0f, 1.4f, s_pal.metal_hi, 245);
+        draw_micro_text_buf(B->px, B->y0, B->y1, 206 + px_cal, 188 + py_cal,
                             astro_wday_name(s_p.wday_num), 2, s_pal.win_fg, 252);
-        draw_micro_text_buf(B->px, B->y0, B->y1, 259 + px_cal, 171 + py_cal,
+        draw_micro_text_buf(B->px, B->y0, B->y1, 259 + px_cal, 188 + py_cal,
                             astro_month_name(s_p.month_num), 2, s_pal.win_fg, 252);
     }
 
@@ -1749,7 +1728,7 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
     }
 
     /* 7:30 ALWAYS-VISIBLE LUXURY BATTERY POWER-RESERVE COMPLICATION (mirrors 4:30 Date Window cleanly below 9:00 sub-dial!) */
-    if (B->y1 > 298 && B->y0 < 334) {
+    if (B->y1 > 302 && B->y0 < 338) {
         bool has_bat = (s_p.bat_valid && s_p.bat_present && s_p.bat_pct >= 0);
         int  pct     = has_bat ? clampi(s_p.bat_pct, 0, 100) : 100;
         bool low_bat = has_bat && (pct <= 20) && !s_p.bat_charging;
@@ -1757,9 +1736,9 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                        : (low_bat         ? r3d_rgb565(255, 76, 68)
                        : (!has_bat && s_p.bat_usb ? r3d_rgb565(96, 218, 255) : s_pal.metal_hi));
 
-        r3d_fill_rrect_aa(B, 126, 303, 184, 331, 4.2f, r3d_rgb565(3, 5, 9), 115);
-        r3d_fill_rrect_aa(B, 124, 300, 181, 328, 4.0f, s_pal.win_bg, 180);
-        r3d_stroke_rrect_aa(B, 124, 300, 181, 328, 4.0f, 1.5f,
+        r3d_fill_rrect_aa(B, 126, 307, 184, 335, 4.2f, r3d_rgb565(3, 5, 9), 115);
+        r3d_fill_rrect_aa(B, 124, 304, 181, 332, 4.0f, s_pal.win_bg, 180);
+        r3d_stroke_rrect_aa(B, 124, 304, 181, 332, 4.0f, 1.5f,
                             (low_bat || s_p.bat_charging) ? b_col : s_pal.metal_hi, 245);
 
         char bbuf[12];
@@ -1770,19 +1749,19 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
         } else {
             snprintf(bbuf, sizeof(bbuf), "BAT --");
         }
-        draw_micro_text_buf(B->px, B->y0, B->y1, 152, 308, bbuf, 1,
+        draw_micro_text_buf(B->px, B->y0, B->y1, 152, 312, bbuf, 1,
                             (low_bat || s_p.bat_charging) ? b_col : s_pal.win_fg, 252);
 
-        /* Luxury 5-Segment Power-Reserve Battery Bar + Right Positive Terminal Nub (y=316..324) */
-        r3d_stroke_rrect_aa(B, 130, 316, 172, 324, 1.8f, 1.0f, s_pal.metal_mid, 220);
-        r3d_fill_rrect_aa(B, 172, 318, 175, 322, 0.8f, s_pal.metal_hi, 235);
+        /* Luxury 5-Segment Power-Reserve Battery Bar + Right Positive Terminal Nub (y=320..328) */
+        r3d_stroke_rrect_aa(B, 130, 320, 172, 328, 1.8f, 1.0f, s_pal.metal_mid, 220);
+        r3d_fill_rrect_aa(B, 172, 322, 175, 326, 0.8f, s_pal.metal_hi, 235);
         int lit = has_bat ? ((pct + 10) / 20) : 5;
         if (has_bat && pct > 0 && lit < 1) lit = 1;
         if (lit > 5) lit = 5;
         for (int k = 0; k < 5; k++) {
             float sx0 = 132.5f + (float)k * 7.6f;
             bool on = (k < lit);
-            r3d_fill_rrect_aa(B, sx0, 317.8f, sx0 + 6.0f, 322.2f, 1.0f,
+            r3d_fill_rrect_aa(B, sx0, 321.8f, sx0 + 6.0f, 326.2f, 1.0f,
                               on ? b_col : r3d_rgb565(36, 44, 62), on ? 245 : 140);
         }
     }
@@ -1802,14 +1781,16 @@ static void IRAM_ATTR render_open_heart_band(const band_t *B)
     float p_brg_x  = -s_p.tilt_x * 2.0f,  p_brg_y  = -s_p.tilt_y * 2.0f;
     const float CR = 164.2f;
 
-    /* B. Deep Meshing Fine-Toothed Gears (32T Brushed Brass Fourth Wheel & 26T Steel Intermediate!) */
+    /* B. Deep Meshing Fine-Toothed Gears (26T Steel Left meshing w/ 8:00 <-> 32T Brass Right meshing w/ 26T Left!) */
     uint16_t br_hi = r3d_rgb565(242, 206, 118), br_mid = r3d_rgb565(180, 134, 52), br_lo = r3d_rgb565(84, 54, 16);
     uint16_t st_hi = r3d_rgb565(224, 232, 244), st_mid = r3d_rgb565(148, 158, 174), st_lo = r3d_rgb565(66, 74, 88);
-    draw_fine_gear_aa(B, HEART_CX + 26.0f + p_deep_x, HEART_CY + 14.0f + p_deep_y,
-                      6.5f, 22.0f, 28.0f, 33.5f, 32, 5, false, s_p.ang_gear_fourth,
+    float ang_6_left  = -s_p.ang_gear_center * (40.0f / 26.0f) + 0.08f; /* Counter-CW: meshes cleanly w/ CW 8:00 28T! */
+    float ang_6_right =  s_p.ang_gear_center * (40.0f / 32.0f) + 0.11f; /* CW: meshes cleanly w/ CCW 6:00 Left 26T! */
+    draw_fine_gear_aa(B, HEART_CX + 25.0f + p_deep_x, HEART_CY + 14.0f + p_deep_y,
+                      6.5f, 20.5f, 26.0f, 31.0f, 32, 5, false, ang_6_right,
                       br_hi, br_mid, br_lo, VIEW_CX, VIEW_CY, CR);
     draw_fine_gear_aa(B, HEART_CX - 28.0f + p_deep_x, HEART_CY + 14.0f + p_deep_y,
-                      5.5f, 18.0f, 23.0f, 28.0f, 26, 5, false, s_p.ang_gear_third,
+                      5.5f, 18.0f, 23.0f, 28.0f, 26, 5, false, ang_6_left,
                       st_hi, st_mid, st_lo, VIEW_CX, VIEW_CY, CR);
 
     /* C. Middle 15-Tooth Club-Tooth Swiss Escape Wheel + Rocking Pallet Fork w/ Twin Ruby Stones */
@@ -2052,12 +2033,15 @@ static void IRAM_ATTR render_caseback_live_band(const band_t *B)
         draw_blued_screw_buf(B->px, B->y0, B->y1, ccx, ccy, 5.4f, s_p.ang_column, s_lx, s_ly);
     }
 
-    /* 3:45 Horizontal Chronograph Clutch Wheel + Animated Brushed Steel Coupling Yoke Lever! */
+    /* 3:45 Horizontal Chronograph Clutch Wheel + Animated Brushed Steel Coupling Yoke Lever!
+     * Continuously driven by the Center 40T Great Wheel and visibly shifts & accelerates when Chronograph engages! */
     {
         float shift = s_p.chrono_running ? -5.0f : 3.0f;
         float hcx = 322.0f + shift + px_g * 0.7f, hcy = 270.0f + shift * 0.55f + py_g * 0.7f;
+        float ang_clutch = -s_p.ang_gear_center * (40.0f / 26.0f)
+                         + (s_p.chrono_running ? -s_p.ang_sec_center * 1.6f : 0.0f);
         draw_fine_gear_aa(B, hcx, hcy, 6.8f, 17.0f, 23.0f, 29.0f, 26, 4, false,
-                          s_p.chrono_running ? s_p.ang_sec_center * 2.0f : 0.4f,
+                          ang_clutch,
                           br_hi, br_mid, br_lo, 322.0f, 270.0f, 33.5f);
         /* Sculpted steel chronograph coupling yoke linking Column Wheel -> Clutch -> Center Chronograph Wheel! */
         draw_line_buf(B->px, B->y0, B->y1, 296.0f, 206.0f, hcx, hcy, 3.6f, r3d_rgb565(4, 6, 10), 88);
