@@ -68,19 +68,19 @@ typedef struct {
 } watch_pal_t;
 
 static const watch_pal_t PALS[FINISH_COUNT] = {
-    /* 0: GENEVA BLUE (Patek 5270R / Zenith Chronomaster Open: Gold Hour, Platinum-White Minute, Crimson Chrono!) */
+    /* 0: GENEVA BLUE (Royal Sapphire Blue & 18K Warm Gold Grand Complication Chronograph!) */
     {
-        .dial_r = 11, .dial_g = 24, .dial_b = 54,
-        .sheen_r = 26, .sheen_g = 52, .sheen_b = 98,
-        .tachy_r = 7, .tachy_g = 15, .tachy_b = 36,
-        .sub_r = 8, .sub_g = 18, .sub_b = 41,
+        .dial_r = 12, .dial_g = 28, .dial_b = 68,
+        .sheen_r = 32, .sheen_g = 62, .sheen_b = 120,
+        .tachy_r = 7, .tachy_g = 17, .tachy_b = 42,
+        .sub_r = 9, .sub_g = 21, .sub_b = 50,
         .guilloche = false, .light_dial = false,
-        .ink_main   = 0xF73B, /* Champagne-white */
-        .ink_dim    = 0x94D2, /* Soft silver-blue */
-        .ink_accent = 0xF5E9, /* Warm 18K rose gold */
-        .metal_hi   = 0xFF34, /* Bright 18K rose gold */
-        .metal_mid  = 0xD52B, /* Satin 18K rose gold */
-        .metal_lo   = 0x6A24, /* Deep shaded gold */
+        .ink_main   = 0xF75B, /* Champagne-white */
+        .ink_dim    = 0x9D34, /* Crisp silver-sapphire */
+        .ink_accent = 0xFE6A, /* Rich 18K warm gold */
+        .metal_hi   = 0xFF54, /* Bright 18K warm gold */
+        .metal_mid  = 0xDD48, /* Satin 18K warm gold */
+        .metal_lo   = 0x6A22, /* Deep burnished gold */
         .hr_hi      = 0xFF53, /* Rich 18K Warm Gold HOUR hand */
         .hr_mid     = 0xE527,
         .hr_lo      = 0x7A42,
@@ -249,6 +249,8 @@ static const glyph6_t *get_glyph6(char ch)
     static const glyph6_t G_DOT = {{0,0,0,0,0x4,0x4}};
     static const glyph6_t G_MID = {{0,0,0x6,0x6,0,0}};
     static const glyph6_t G_COL = {{0,0x4,0,0,0x4,0}};
+    static const glyph6_t G_PCT = {{0x9,0x1,0x2,0x4,0x8,0x9}};
+    static const glyph6_t G_PLS = {{0,0x4,0xE,0x4,0,0}};
     static const glyph6_t G_NUM[10] = {
         {{0x6,0x9,0x9,0x9,0x9,0x6}}, /* 0 */
         {{0x2,0x6,0x2,0x2,0x2,0x7}}, /* 1 */
@@ -294,6 +296,8 @@ static const glyph6_t *get_glyph6(char ch)
     if (ch == '.') return &G_DOT;
     if (ch == '*') return &G_MID;
     if (ch == ':') return &G_COL;
+    if (ch == '%') return &G_PCT;
+    if (ch == '+') return &G_PLS;
     return &G_SP;
 }
 
@@ -899,18 +903,21 @@ static void bake_dial_plate(uint8_t finish)
                 draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBR_CX+24), (int)(SUBR_CY + 14), "10", 1, P->ink_main,   248);
                 draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBR_CX-24), (int)(SUBR_CY + 14), "20", 1, P->ink_main,   248);
             } else {
-                /* 9:00 Inner Sapphire High-Tide Arc */
+                /* 9:00 Inner Ocean Tide Dual Arcs: Luminous Sapphire High-Tide (top) + Subtle Gold Low-Tide (bottom)! */
                 for (int sy = 0; sy < SUB_SZ; sy++) {
                     float dy = (float)(y0 + sy) + 0.5f - SUBL_CY;
-                    if (dy >= -2.0f) continue;
                     uint16_t *r = s_back_bg + (y0 + sy) * LW + x0;
                     for (int sx = 0; sx < SUB_SZ; sx++) {
                         float dx = (float)(x0 + sx) + 0.5f - SUBL_CX;
                         float d = sqrtf(dx * dx + dy * dy);
-                        if (d >= 21.0f && d <= 29.0f) {
-                            float ae = smoothstep(21.0f, 22.5f, d) * smoothstep(29.0f, 27.5f, d)
+                        if (dy < -2.0f && d >= 20.0f && d <= 29.5f) {
+                            float ae = smoothstep(20.0f, 21.8f, d) * smoothstep(29.5f, 27.8f, d)
                                      * smoothstep(-2.0f, -5.5f, dy);
-                            r[sx] = r3d_blend565(r[sx], r3d_rgb565(32, 148, 245), (uint8_t)(215.0f * ae));
+                            r[sx] = r3d_blend565(r[sx], r3d_rgb565(36, 164, 255), (uint8_t)(228.0f * ae));
+                        } else if (dy > 3.5f && d >= 22.0f && d <= 28.0f) {
+                            float ae = smoothstep(22.0f, 23.5f, d) * smoothstep(28.0f, 26.5f, d)
+                                     * smoothstep(3.5f, 7.0f, dy);
+                            r[sx] = r3d_blend565(r[sx], P->ink_accent, (uint8_t)(128.0f * ae));
                         }
                     }
                 }
@@ -925,11 +932,13 @@ static void bake_dial_plate(uint8_t finish)
                                   SUBL_CX + sn * r1, SUBL_CY + cs * r1,
                                   q ? 0.90f : 0.48f, q ? P->ink_main : P->ink_dim, q ? 250 : 195);
                 }
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX, (int)(SUBL_CY - 31), "60", 1, P->ink_main, 250);
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX, (int)(SUBL_CY + 30), "30", 1, P->ink_dim,  240);
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX, (int)(SUBL_CY - 12), "HI", 1,
-                                    P->light_dial ? r3d_rgb565(12, 46, 124) : r3d_rgb565(178, 238, 255), 252);
-                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX, (int)(SUBL_CY + 14), "LO", 1, P->ink_accent, 250);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY - 32), "60", 1, P->ink_main, 250);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY + 31), "30", 1, P->ink_dim,  240);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY - 13), "HI", 1,
+                                    P->light_dial ? r3d_rgb565(12, 46, 124) : r3d_rgb565(184, 240, 255), 252);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)SUBL_CX,      (int)(SUBL_CY + 14), "LO", 1, P->ink_accent, 250);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBL_CX+24), (int)SUBL_CY,        "EB", 1, P->ink_dim, 232);
+                draw_micro_text_buf(s_back_bg, 0, LH, (int)(SUBL_CX-24), (int)SUBL_CY,        "FL", 1, P->ink_dim, 232);
             }
             draw_bevel_ring_buf(s_back_bg, 0, LH, scx[si], scy[si], SUBR_R - 0.5f, SUBR_R + 3.2f,
                                 P->metal_hi, P->metal_mid, P->metal_lo, lx, ly);
@@ -1431,11 +1440,20 @@ static void IRAM_ATTR render_floating_registers_band(const band_t *B)
     composite_sapphire_subdial(B, 1, SUBL_CX, SUBL_CY);
     /* Floating 12:00 Starry Moonphase Metallic Bezel */
     blit_floating_disc_from_bg(B, MOON_CX, MOON_CY, MOON_R + 4.4f);
-    /* Semi-transparent smoked-crystal signature plaque tucked cleanly under 12:00 Moonphase */
+    /* Semi-transparent smoked-crystal signature / live Chronograph Split plaque tucked cleanly under 12:00 Moonphase */
     if (B->y1 > 154 && B->y0 < 171) {
-        r3d_fill_rrect_aa(B, 184, 156, 280, 169, 4.0f, s_pal.win_bg, 156);
-        r3d_stroke_rrect_aa(B, 184, 156, 280, 169, 4.0f, 1.0f, s_pal.metal_mid, 195);
-        draw_micro_text_buf(B->px, B->y0, B->y1, (int)VIEW_CX, 162, "CHRONOMETRE", 2, s_pal.ink_main, 245);
+        r3d_fill_rrect_aa(B, 182, 156, 282, 169, 4.0f, s_pal.win_bg, 162);
+        r3d_stroke_rrect_aa(B, 182, 156, 282, 169, 4.0f, 1.1f,
+                            s_p.chrono_active ? s_pal.chrono_col : s_pal.metal_mid, 215);
+        if (s_p.chrono_active) {
+            int cs = (int)floorf(s_p.chrono_sec);
+            char cbuf[16];
+            snprintf(cbuf, sizeof(cbuf), "CHRONO %02d:%02d", (cs / 60) % 60, cs % 60);
+            draw_micro_text_buf(B->px, B->y0, B->y1, (int)VIEW_CX, 162, cbuf, 1,
+                                s_p.chrono_running ? s_pal.chrono_hi : s_pal.ink_main, 250);
+        } else {
+            draw_micro_text_buf(B->px, B->y0, B->y1, (int)VIEW_CX, 162, "CHRONOMETRE", 2, s_pal.ink_main, 245);
+        }
     }
 }
 
@@ -1563,6 +1581,12 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
             }
         }
     }
+    /* Crisp Live Lunar Illumination % Engraved onto the Lower Metallic Moonphase Cloud (y=137)! */
+    if (B->y1 > 132 && B->y0 < 144) {
+        char mbuf[8];
+        snprintf(mbuf, sizeof(mbuf), "%d%%", clampi(s_p.moon_illum_pct, 0, 100));
+        draw_micro_text_buf(B->px, B->y0, B->y1, (int)MOON_CX, 137, mbuf, 1, r3d_rgb565(12, 22, 48), 242);
+    }
 
     /* Twin Semi-Transparent Smoked-Crystal Day & Month Windows floating OVER the spinning skeleton gears! */
     int px_cal = (int)roundf(-s_p.tilt_x * 2.8f);
@@ -1591,17 +1615,44 @@ static void IRAM_ATTR render_moon_and_calendar_band(const band_t *B)
                             dbuf, 2, s_pal.win_fg, 254);
     }
 
-    /* 7:30 Translucent Chronograph Active Indicator floating OVER the 8:00 steel running-seconds gear! */
-    if (s_p.chrono_active && B->y1 > 296 && B->y0 < 326) {
-        r3d_fill_rrect_aa(B, 136, 303, 179, 323, 4.2f, r3d_rgb565(3, 5, 9), 110);
-        r3d_fill_rrect_aa(B, 134, 300, 176, 320, 4.0f, s_pal.win_bg, 170);
-        r3d_stroke_rrect_aa(B, 134, 300, 176, 320, 4.0f, 1.4f,
-                            s_p.chrono_running ? s_pal.chrono_col : s_pal.metal_mid, 240);
-        int cs = (int)floorf(s_p.chrono_sec);
-        char cbuf[8];
-        snprintf(cbuf, sizeof(cbuf), "%02d:%02d", (cs / 60) % 60, cs % 60);
-        draw_micro_text_buf(B->px, B->y0, B->y1, 155, 310, cbuf, 1,
-                            s_p.chrono_running ? s_pal.chrono_hi : s_pal.win_fg, 252);
+    /* 7:30 ALWAYS-VISIBLE LUXURY BATTERY POWER-RESERVE COMPLICATION (mirrors 4:30 Date Window symmetrically!)
+     * Translucent smoked-sapphire capsule floating over the spinning 8:00 30T steel wheel with live AXP2101 % + 5-bar gauge! */
+    if (B->y1 > 294 && B->y0 < 330) {
+        bool has_bat = (s_p.bat_valid && s_p.bat_present && s_p.bat_pct >= 0);
+        int  pct     = has_bat ? clampi(s_p.bat_pct, 0, 100) : 100;
+        bool low_bat = has_bat && (pct <= 20) && !s_p.bat_charging;
+        uint16_t b_col = s_p.bat_charging ? r3d_rgb565(76, 238, 142)
+                       : (low_bat         ? r3d_rgb565(255, 76, 68)
+                       : (!has_bat && s_p.bat_usb ? r3d_rgb565(96, 218, 255) : s_pal.metal_hi));
+
+        r3d_fill_rrect_aa(B, 126, 299, 184, 327, 4.2f, r3d_rgb565(3, 5, 9), 115);
+        r3d_fill_rrect_aa(B, 124, 296, 181, 324, 4.0f, s_pal.win_bg, 178);
+        r3d_stroke_rrect_aa(B, 124, 296, 181, 324, 4.0f, 1.5f,
+                            (low_bat || s_p.bat_charging) ? b_col : s_pal.metal_hi, 245);
+
+        char bbuf[12];
+        if (has_bat) {
+            snprintf(bbuf, sizeof(bbuf), "%s%d%%", s_p.bat_charging ? "CHG " : "BAT ", pct);
+        } else if (s_p.bat_usb) {
+            snprintf(bbuf, sizeof(bbuf), "USB PWR");
+        } else {
+            snprintf(bbuf, sizeof(bbuf), "BAT --");
+        }
+        draw_micro_text_buf(B->px, B->y0, B->y1, 152, 304, bbuf, 1,
+                            (low_bat || s_p.bat_charging) ? b_col : s_pal.win_fg, 252);
+
+        /* Luxury 5-Segment Power-Reserve Battery Bar + Right Positive Terminal Nub (y=312..320) */
+        r3d_stroke_rrect_aa(B, 130, 312, 172, 320, 1.8f, 1.0f, s_pal.metal_mid, 220);
+        r3d_fill_rrect_aa(B, 172, 314, 175, 318, 0.8f, s_pal.metal_hi, 235);
+        int lit = has_bat ? ((pct + 10) / 20) : 5;
+        if (has_bat && pct > 0 && lit < 1) lit = 1;
+        if (lit > 5) lit = 5;
+        for (int k = 0; k < 5; k++) {
+            float sx0 = 132.5f + (float)k * 7.6f;
+            bool on = (k < lit);
+            r3d_fill_rrect_aa(B, sx0, 313.8f, sx0 + 6.0f, 318.2f, 1.0f,
+                              on ? b_col : r3d_rgb565(36, 44, 62), on ? 245 : 140);
+        }
     }
 }
 
@@ -2104,9 +2155,9 @@ void IRAM_ATTR r3d_render_watch_band(const band_t *B, uint16_t zbuf[BAND_H][LW])
                            s_pal.chrono_hi, s_pal.chrono_col, r3d_rgb565(92, 16, 16), 0, 0.55f);
         r3d_fill_circle_aa(B, SUBR_CX, SUBR_CY, 4.4f, s_pal.metal_hi, 252);
 
-        /* 4. 9:00 Dual Distinct Hands: Electric-Cyan Ocean Tide Pointer (inner) + Gold/White Running Seconds (outer) */
-        draw_dauphine_hand(B, SUBL_CX, SUBL_CY, s_p.ang_tide, 6.0f, 24.5f, 2.9f,
-                           r3d_rgb565(142, 232, 255), r3d_rgb565(48, 174, 248), r3d_rgb565(14, 68, 134), 0, 0.45f);
+        /* 4. 9:00 Dual Distinct Hands: Bold Electric-Cyan Ocean Tide Pointer (inner) + Gold Running Seconds (outer) */
+        draw_dauphine_hand(B, SUBL_CX, SUBL_CY, s_p.ang_tide, 6.5f, 26.0f, 3.2f,
+                           r3d_rgb565(172, 242, 255), r3d_rgb565(46, 184, 255), r3d_rgb565(14, 72, 148), 0, 0.45f);
         draw_dauphine_hand(B, SUBL_CX, SUBL_CY, s_p.ang_sec_live, 10.0f, 37.5f, 2.3f,
                            s_pal.hr_hi, s_pal.hr_mid, s_pal.hr_lo, 0, 0.65f);
         r3d_fill_circle_aa(B, SUBL_CX, SUBL_CY, 4.4f, s_pal.metal_hi, 252);

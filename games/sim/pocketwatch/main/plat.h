@@ -25,5 +25,15 @@ int64_t plat_wall_epoch_us(void);       /* Live system wall-clock UTC microsecon
 void    plat_set_wall_epoch_us(int64_t utc_us);
 bool    plat_wifi_time_synced(void);    /* True if SNTP atomic time synced on this boot */
 void    plat_request_wifi_resync(void); /* Save & reboot cleanly to run atomic SNTP sync */
+typedef struct {
+    bool valid;     /* true if battery telemetry is available */
+    bool present;   /* battery physically present */
+    bool usb;       /* VBUS USB power attached */
+    bool charging;  /* actively charging */
+    int  percent;   /* 0..100 when present, -1 if absent */
+    int  mv;        /* battery voltage in mV */
+} plat_battery_t;
+
+bool    plat_battery_read(plat_battery_t *out);
 void    plat_return_to_library(void);
 void    plat_power_off(void);

@@ -151,6 +151,8 @@ void game_init(void)
     }
     W.live_utc_sec = W.base_utc_sec;
     astro_compute(W.live_utc_sec, W.save.tz_offset_min, W.save.tide_offset_min, &W.astro);
+    plat_battery_read(&W.bat);
+    W.bat_timer = 0.0f;
 
     /* Start clean with zero center occlusion */
     W.yaw = 0.0f;
@@ -473,11 +475,16 @@ void game_tick(float t, float dt, const game_motion_t *m)
     W.live_utc_sec = real_utc + W.sim_offset_sec;
     astro_compute(W.live_utc_sec, W.save.tz_offset_min, W.save.tide_offset_min, &W.astro);
 
-    /* Periodic NVS epoch checkpoint every 60 s so offline RTC stays accurate across reboots */
+    /* Periodic NVS epoch checkpoint every 60 s + non-blocking AXP2101 battery poll every 3 s */
     W.save_timer += dt;
     if (W.save_timer >= 60.0f) {
         W.save_timer = 0.0f;
         pw_save_now();
+    }
+    W.bat_timer += dt;
+    if (W.bat_timer >= 3.0f) {
+        W.bat_timer = 0.0f;
+        plat_battery_read(&W.bat);
     }
 
     /* 2. 6-Axis QMI8658 Gyroscope + Touch Drag Flat-Window Parallax & Pendulum Rotor Physics (100% silent!) */
@@ -637,6 +644,14 @@ void game_frame_begin(void)
         .day_num         = W.astro.day,
         .month_num       = W.astro.month,
         .wday_num        = W.astro.wday,
+        .moon_illum_pct  = (int)round(W.astro.moon_illum_pct),
+        .tide_pct        = (int)round(W.astro.tide_height_pct),
+        .bat_pct         = W.bat.percent,
+        .bat_mv          = W.bat.mv,
+        .bat_valid       = W.bat.valid,
+        .bat_present     = W.bat.present,
+        .bat_usb         = W.bat.usb,
+        .bat_charging    = W.bat.charging,
     };
     r3d_prepare_watch(&pose);
 }
@@ -653,18 +668,25 @@ void game_set_perf(float fps, float cpu_ms) { W.fps = fps; W.cpu_ms = cpu_ms; }
 
 void game_status(char *buf, int n)
 {
-    char chbuf[28] = "";
+    char chbuf[40] = "", bbuf[44] = "";
     if (W.chrono_active) {
         int m = (int)(W.chrono_sec / 60.0f) % 60;
         float s = fmodf(W.chrono_sec, 60.0f);
         snprintf(chbuf, sizeof(chbuf), " | %s %02d:%04.1f", W.chrono_running ? "CHRONO" : "SPLIT", m, s);
     }
+    if (W.bat.valid && W.bat.present && W.bat.percent >= 0) {
+        snprintf(bbuf, sizeof(bbuf), " | Batt:%d%%%s(%dmV)",
+                 W.bat.percent, W.bat.charging ? "+" : "", W.bat.mv);
+    } else if (W.bat.valid && W.bat.usb) {
+        snprintf(bbuf, sizeof(bbuf), " | Batt:USB");
+    }
     snprintf(buf, (size_t)n,
-             "PocketWatch %04d-%02d-%02d %02d:%02d:%02d TZ%+d | Moon:%s(%.0f%% d%.1f) | Tide:%s(%.0f%% %s) | %s %s%s | %.1ffps",
+             "PocketWatch %04d-%02d-%02d %02d:%02d:%02d TZ%+d | Moon:%s(%.0f%% d%.1f) | Tide:%s(%.0f%% %s)%s | %s %s%s | %.1ffps",
              W.astro.year, W.astro.month, W.astro.day, W.astro.hour, W.astro.minute, W.astro.second,
              (int)W.save.tz_offset_min,
              W.astro.moon_name, W.astro.moon_illum_pct, W.astro.moon_age_days,
              W.astro.tide_state, W.astro.tide_height_pct, W.astro.tide_spring_str,
+             bbuf,
              game_finish_name((watch_finish_t)W.save.finish),
              W.caseback ? "BACK" : "DIAL", chbuf, W.fps);
 }

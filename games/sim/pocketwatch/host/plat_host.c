@@ -34,5 +34,17 @@ int64_t plat_wall_epoch_us(void)              { return s_wall_us; }
 void    plat_set_wall_epoch_us(int64_t utc_us){ s_wall_us = utc_us; }
 bool    plat_wifi_time_synced(void)           { return true; }
 void    plat_request_wifi_resync(void)        {}
+bool plat_battery_read(plat_battery_t *out)
+{
+    if (!out) return false;
+    out->valid    = true;
+    out->present  = true;
+    out->usb      = false;
+    out->charging = false;
+    out->percent  = 86;
+    out->mv       = 4050;
+    return true;
+}
+
 void    plat_return_to_library(void)          {}
 void    plat_power_off(void)                  {}

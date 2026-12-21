@@ -35,15 +35,21 @@ static void draw_telemetry_overlay(const band_t *B)
         if (B->y1 > 44 && B->y0 < 98) {
             r3d_fill_rrect_aa(B, 118, 48, 346, 94, 18.0f, c_glass, 198);
             r3d_stroke_rrect_aa(B, 118, 48, 346, 94, 18.0f, 1.4f, c_gold, 185);
-            char top[32];
+            char top[56], bstr[24] = "";
+            if (W.bat.valid && W.bat.present && W.bat.percent >= 0) {
+                int bp = W.bat.percent > 100 ? 100 : W.bat.percent;
+                snprintf(bstr, sizeof(bstr), " * %s%d%%", W.bat.charging ? "CHG " : "BAT ", bp);
+            } else if (W.bat.valid && W.bat.usb) {
+                snprintf(bstr, sizeof(bstr), " * USB");
+            }
             snprintf(top, sizeof(top), "%s %s %02d  %02d:%02d:%02d",
                      astro_wday_name(W.astro.wday), astro_month_name(W.astro.month),
                      W.astro.day, W.astro.hour, W.astro.minute, W.astro.second);
             r3d_text_center(B, VIEW_CX, 57, top, 1, c_white, 248, true);
-            snprintf(top, sizeof(top), "%s%s  %s",
+            snprintf(top, sizeof(top), "%s%s%s",
                      W.atomic_synced ? "NTP " : "",
                      W.speed_idx > 0 ? game_speed_name(W.speed_idx) : game_finish_name((watch_finish_t)W.save.finish),
-                     W.speed_idx > 0 ? "FAST" : "LIVE");
+                     bstr);
             r3d_text_center(B, VIEW_CX, 74, top, 1, c_gold, 232, true);
         }
     }
@@ -125,9 +131,15 @@ static void draw_watchmaker_deck(const band_t *B)
     draw_glass_btn(B,  96, 326, 226, 372, "LIBRARY", 1, c_coral, c_coral, false);
     draw_glass_btn(B, 238, 326, 368, 372, "RESUME",  1, c_gold,  c_white, true);
 
-    char perf[40];
-    snprintf(perf, sizeof(perf), "%.1f FPS * %s", W.fps,
-             W.chrono_running ? "CHRONO RUN" : (W.chrono_active ? "CHRONO SPLIT" : "464P RETINA"));
+    char perf[44];
+    if (W.bat.valid && W.bat.present && W.bat.percent >= 0) {
+        snprintf(perf, sizeof(perf), "%.1f FPS * %s%d%% * %s",
+                 W.fps, W.bat.charging ? "CHG " : "BAT ", W.bat.percent,
+                 W.chrono_running ? "CHRONO" : "464P");
+    } else {
+        snprintf(perf, sizeof(perf), "%.1f FPS * %s", W.fps,
+                 W.chrono_running ? "CHRONO RUN" : (W.chrono_active ? "CHRONO SPLIT" : "464P RETINA"));
+    }
     r3d_text_center(B, VIEW_CX, 392, perf, 1, r3d_rgb565(150, 165, 188), 220, true);
 }
 

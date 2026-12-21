@@ -46,6 +46,8 @@ typedef struct {
     bool          atomic_synced;
     int           last_beat;        /* 4 Hz escapement beat tracker for tick/tock SFX */
     float         save_timer;       /* Periodic NVS epoch checkpoint timer */
+    plat_battery_t bat;             /* Live AXP2101 battery power reserve state */
+    float         bat_timer;        /* Periodic 3-second AXP2101 poll timer */
 
     /* 3D Gyroscope + Touch Parallax & Real-Physics Automatic Gravity Winding Rotor */
     float         yaw, pitch;       /* Current smoothed off-axis parallax tilt (rad) */

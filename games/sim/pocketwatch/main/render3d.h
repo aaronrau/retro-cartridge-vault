@@ -38,6 +38,14 @@ typedef struct {
     int     day_num;            /* 1..31 for 4:30 chamfered date window */
     int     month_num;          /* 1..12 for 12:00 right calendar aperture */
     int     wday_num;           /* 0..6 for 12:00 left calendar aperture */
+    int     moon_illum_pct;     /* 0..100 live Jean Meeus lunar illumination % */
+    int     tide_pct;           /* 0..100 live M2+S2 ocean tide height % */
+    int     bat_pct;            /* 0..100 AXP2101 battery power reserve (-1 if absent) */
+    int     bat_mv;             /* Live battery voltage in mV */
+    bool    bat_valid;          /* True when battery telemetry is valid */
+    bool    bat_present;        /* True when LiPo battery is detected */
+    bool    bat_usb;            /* True when USB VBUS is attached */
+    bool    bat_charging;       /* True when actively charging */
 } r3d_watch_pose_t;
 
 static inline uint16_t r3d_rgb565(int r, int g, int b)

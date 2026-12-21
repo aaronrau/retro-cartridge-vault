@@ -2,6 +2,7 @@
 #include "plat.h"
 
 #include <sys/time.h>
+#include "board.h"
 #include "cartlib.h"
 #include "esp_heap_caps.h"
 #include "esp_system.h"
@@ -50,5 +51,27 @@ bool   plat_save(const void *rec, size_t n) { return store_save(rec, n); }
 size_t plat_load(void *rec, size_t n)     { return store_load(rec, n); }
 bool   plat_wifi_time_synced(void)        { return wifi_sync_was_ok(); }
 void   plat_request_wifi_resync(void)     { esp_restart(); }
+bool plat_battery_read(plat_battery_t *out)
+{
+    if (!out) return false;
+    board_battery_t b;
+    if (!board_battery_read(&b)) {
+        out->valid = false;
+        out->present = false;
+        out->usb = false;
+        out->charging = false;
+        out->percent = -1;
+        out->mv = 0;
+        return false;
+    }
+    out->valid    = true;
+    out->present  = b.present;
+    out->usb      = b.usb;
+    out->charging = b.charging;
+    out->percent  = b.percent;
+    out->mv       = b.mv;
+    return true;
+}
+
 void   plat_return_to_library(void)       { cartlib_return_to_library(); }
 void   plat_power_off(void)               { cartlib_power_off(); }
