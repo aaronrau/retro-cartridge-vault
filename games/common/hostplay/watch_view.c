@@ -226,41 +226,33 @@ static void stroke_circle_dashed(uint32_t *dst, int ww, int wh, float cx, float 
 }
 
 /*
- * Compose a Waveshare 1.75C-style round AMOLED host view:
- *  - full square FB is blitted (so corner pixels that the glass crops remain visible)
- *  - outside glass_r those pixels are dimmed + warm-tinted (= cropped on device)
- *  - black lip + brushed metal bezel around the active circle
- *  - optional dashed safe-UI radius inside the glass
+ * Compose a Waveshare 1.75C-style round AMOLED host view.
+ * Draw order keeps the circular device edge in front:
+ *   chassis → square FB (glass bright; thin crop peek just outside glass) →
+ *   black lip + metal bezel (covers square corners) → glass rim → safe guide.
  */
 static void compose_device_frame(uint32_t *dst, int ww, int wh,
                                 const uint8_t *rgb, int lw, int lh, int scale,
                                 int pad, int view_cx, int view_cy, int view_r, int safe_r)
 {
-    /* Chassis / desk mat behind the watch. */
-    for (int i = 0; i < ww * wh; i++) dst[i] = argb(255, 8, 8, 10);
+    const uint32_t chassis = argb(255, 8, 8, 10);
+    for (int i = 0; i < ww * wh; i++) dst[i] = chassis;
 
     float cx = (float)pad + (float)view_cx * (float)scale + (float)scale * 0.5f;
     float cy = (float)pad + (float)view_cy * (float)scale + (float)scale * 0.5f;
     float glass_r = (float)view_r * (float)scale + (float)scale * 0.5f;
     float safe_px = (safe_r > 0) ? ((float)safe_r * (float)scale + (float)scale * 0.5f) : 0.0f;
 
-    /* Metal bezel proportions roughly match waveshare-175c-shell.png (~10% of diameter). */
-    float black_lip = fmaxf(2.0f, (float)scale * 1.25f);
-    float metal_w = fmaxf(6.0f, glass_r * 0.11f);
-    float outer_r = glass_r + black_lip + metal_w;
-
-    /* Outer soft drop shadow. */
-    fill_ring(dst, ww, wh, cx, cy, outer_r, outer_r + fmaxf(3.0f, (float)scale), argb(255, 0, 0, 0));
-    /* Brushed metal bezel (flat mid + lighter inner rim). */
-    fill_ring(dst, ww, wh, cx, cy, glass_r + black_lip, outer_r, argb(255, 148, 150, 156));
-    fill_ring(dst, ww, wh, cx, cy, glass_r + black_lip, glass_r + black_lip + fmaxf(1.5f, (float)scale * 0.45f),
-              argb(255, 190, 192, 198));
-    fill_ring(dst, ww, wh, cx, cy, outer_r - fmaxf(1.5f, (float)scale * 0.4f), outer_r,
-              argb(255, 96, 98, 104));
-    /* Matte black AMOLED surround / lip. */
-    fill_ring(dst, ww, wh, cx, cy, glass_r, glass_r + black_lip, argb(255, 12, 12, 14));
+    /* Thin ring just outside glass where cropped FB can still be glimpsed under the lip. */
+    float crop_peek = fmaxf(2.0f, (float)scale * 0.85f);
+    float black_lip = fmaxf(3.0f, (float)scale * 1.6f);
+    float metal_w = fmaxf(7.0f, glass_r * 0.12f);
+    float outer_r = glass_r + crop_peek + black_lip + metal_w;
 
     float glass_r2 = glass_r * glass_r;
+    float peek_r2 = (glass_r + crop_peek) * (glass_r + crop_peek);
+
+    /* 1) Framebuffer first — never paints past the eventual watch silhouette. */
     for (int y = 0; y < lh; y++) {
         for (int sy = 0; sy < scale; sy++) {
             int dy = pad + y * scale + sy;
@@ -276,24 +268,35 @@ static void compose_device_frame(uint32_t *dst, int ww, int wh,
                     float d2 = px * px + py * py;
                     if (d2 <= glass_r2) {
                         dst[dy * ww + dx] = argb(255, r, g, b);
-                    } else {
-                        /* Still in the square FB but outside the round glass = cropped on device. */
-                        int checker = ((dx >> 2) ^ (dy >> 2)) & 1;
-                        int rr = (int)(r * 0.30f) + (checker ? 28 : 10);
-                        int gg = (int)(g * 0.22f);
-                        int bb = (int)(b * 0.22f);
+                    } else if (d2 <= peek_r2) {
+                        /* Cropped content: muted, no loud red square. */
+                        int rr = (int)(r * 0.35f);
+                        int gg = (int)(g * 0.35f);
+                        int bb = (int)(b * 0.38f) + 12;
                         if (rr > 255) rr = 255;
+                        if (bb > 255) bb = 255;
                         dst[dy * ww + dx] = argb(255, (uint8_t)rr, (uint8_t)gg, (uint8_t)bb);
                     }
+                    /* else: leave chassis — square FB corners stay hidden behind the case */
                 }
             }
         }
     }
 
-    /* Crystal edge highlight (visible aperture). */
-    stroke_circle(dst, ww, wh, cx, cy, glass_r, fmaxf(1.0f, (float)scale * 0.35f),
-                  argb(255, 210, 220, 235));
-    /* Safe-UI guide when tighter than the glass. */
+    /* 2) Device edge in front of the FB (lip + metal cover any square leftovers). */
+    fill_ring(dst, ww, wh, cx, cy, outer_r, outer_r + fmaxf(3.0f, (float)scale), argb(255, 0, 0, 0));
+    fill_ring(dst, ww, wh, cx, cy, glass_r + crop_peek + black_lip, outer_r, argb(255, 152, 154, 160));
+    fill_ring(dst, ww, wh, cx, cy, glass_r + crop_peek + black_lip,
+              glass_r + crop_peek + black_lip + fmaxf(1.5f, (float)scale * 0.5f),
+              argb(255, 198, 200, 206));
+    fill_ring(dst, ww, wh, cx, cy, outer_r - fmaxf(1.5f, (float)scale * 0.45f), outer_r,
+              argb(255, 88, 90, 96));
+    fill_ring(dst, ww, wh, cx, cy, glass_r + crop_peek, glass_r + crop_peek + black_lip,
+              argb(255, 10, 10, 12));
+
+    /* 3) Crystal rim — foremost aperture cue. */
+    stroke_circle(dst, ww, wh, cx, cy, glass_r, fmaxf(1.25f, (float)scale * 0.45f),
+                  argb(255, 230, 235, 245));
     if (safe_px > 0.0f && safe_px < glass_r - 1.0f) {
         stroke_circle_dashed(dst, ww, wh, cx, cy, safe_px, fmaxf(1.0f, (float)scale * 0.30f),
                              argb(255, 80, 200, 220));

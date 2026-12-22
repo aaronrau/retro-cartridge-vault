@@ -49,7 +49,7 @@ make -C games/virtual-pet/chomp/host play && games/virtual-pet/chomp/host/chomp-
 ```
 
 Controls: mouse drag = touch; `B` = BOOT; `P` = PWR (hold ~1.5 s for power-hold); arrows / WASD = tilt; `Esc` = quit.  
-The window draws a Waveshare-style circular AMOLED bezel: bright glass = on-device pixels; dimmed warm corners = framebuffer content the round panel crops; dashed cyan ring = UI safe radius (`r≈72` on 155p). Use `--flat` for a square FB only.  
+The window draws a Waveshare-style circular AMOLED bezel in front of the framebuffer: bright glass = on-device pixels; a thin muted ring just outside the glass peeks at cropped FB content; dashed cyan ring = UI safe radius (`r≈72` on 155p). Use `--flat` for a square FB only.  
 Optional headless check: `./mv-play --frames 30 --shot out.png`. Shared code lives in `games/common/hostplay/`. Every catalog title’s `host/Makefile` has a `play` target (`*-play`).
 
 ### 2. Fetch ESP-IDF 5.5 + Build & Package Firmware
