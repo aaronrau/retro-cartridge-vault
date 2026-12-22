@@ -19,6 +19,13 @@ test: ik-sim
 	./ik-sim -n -o out scen/03_gags_and_modes.txt
 
 clean:
-	rm -f ik-sim out/*.png out/*.bin
+	rm -f ik-play ik-sim out/*.png out/*.bin
 
-.PHONY: all test clean
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := ik-play
+PLAY_SRCS := play.c plat_host.c ../main/game.c ../main/story.c ../main/play.c ../main/mp.c ../main/draw.c ../main/gfx.c ../main/art_data.c ../../../common/components/pix8/pixfont.c
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk
+
+.PHONY: play all test clean

@@ -17,4 +17,10 @@ test: gw-sim
 	./gw-sim scen/02_multiplayer.txt
 
 clean:
-	rm -f gw-sim
+	rm -f gw-play gw-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := gw-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

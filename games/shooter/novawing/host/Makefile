@@ -15,4 +15,10 @@ test: nw-sim
 	./nw-sim scen/01_3d_showcase.txt
 
 clean:
-	rm -f nw-sim
+	rm -f nw-play nw-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := nw-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

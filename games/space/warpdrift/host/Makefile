@@ -17,4 +17,10 @@ test: wd-sim
 	./wd-sim scen/02_multiplayer.txt
 
 clean:
-	rm -f wd-sim
+	rm -f wd-play wd-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := wd-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

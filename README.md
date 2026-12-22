@@ -32,12 +32,25 @@ Open-source **Retro Cartridge Wi-Fi Game Library OS**, **8 pixel-art retro games
 ## Quick Start
 
 ### 1. Run PC Host Simulators (No Hardware Needed)
+
+**Scenario / PNG tests** (ASan/UBSan scripted runners — unchanged):
 ```bash
 make -C games/library/host test
 make -C games/rpg/monvale/host test
 make -C games/platformer/gigawatt/host test
 (cd games/racing/minigp/host && make && ./mg-sim scen/01_courses_and_karts.txt)
 ```
+
+**Playable SDL2 watch window** (live mouse / BOOT / PWR / tilt; needs SDL2 via Homebrew):
+```bash
+make -C games/library/host play && games/library/host/lib-play
+make -C games/rpg/monvale/host play && games/rpg/monvale/host/mv-play
+make -C games/virtual-pet/chomp/host play && games/virtual-pet/chomp/host/chomp-play
+```
+
+Controls: mouse drag = touch; `B` = BOOT; `P` = PWR (hold ~1.5 s for power-hold); arrows / WASD = tilt; `Esc` = quit.  
+The window draws a Waveshare-style circular AMOLED bezel: bright glass = on-device pixels; dimmed warm corners = framebuffer content the round panel crops; dashed cyan ring = UI safe radius (`r≈72` on 155p). Use `--flat` for a square FB only.  
+Optional headless check: `./mv-play --frames 30 --shot out.png`. Shared code lives in `games/common/hostplay/`. Every catalog title’s `host/Makefile` has a `play` target (`*-play`).
 
 ### 2. Fetch ESP-IDF 5.5 + Build & Package Firmware
 ```bash

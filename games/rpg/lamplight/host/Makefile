@@ -14,4 +14,10 @@ lamp-sim: sim.c plat_host.c png.c $(GAME) $(wildcard $(MAIN)/*.h) $(wildcard *.h
 	$(CC) $(CFLAGS) -I$(MAIN) -I$(PIX8)/include -I. -o $@ sim.c plat_host.c png.c $(GAME) -lm
 
 clean:
-	rm -f lamp-sim
+	rm -f lamp-play lamp-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := lamp-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

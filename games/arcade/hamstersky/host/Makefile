@@ -15,4 +15,10 @@ test: hs-sim
 	./hs-sim scen/01_hamster_showcase.txt
 
 clean:
-	rm -f hs-sim
+	rm -f hs-play hs-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := hs-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

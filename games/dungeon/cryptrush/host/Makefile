@@ -17,4 +17,10 @@ test: cr-sim
 	./cr-sim scen/02_coop_mp.txt
 
 clean:
-	rm -f cr-sim
+	rm -f cr-play cr-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := cr-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

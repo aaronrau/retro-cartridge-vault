@@ -12,8 +12,14 @@ vb-sim: sim.c plat_host.c png.c $(GAME) $(wildcard $(MAIN)/*.h)
 
 test: vb-sim
 	mkdir -p out
-	rm -f save.bin
+	rm -f vb-play save.bin
 	./vb-sim scen/01_dsp_and_showcase.txt
 
 clean:
 	rm -f vb-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := vb-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

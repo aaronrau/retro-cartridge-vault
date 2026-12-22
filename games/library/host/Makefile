@@ -17,5 +17,11 @@ test: lib-sim
 	./lib-sim scen/01_cartridge_library.txt
 
 clean:
-	rm -f lib-sim
+	rm -f lib-play lib-sim
 	rm -rf out
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := lib-play
+PLAY_SRCS := play.c plat_host.c $(MAIN)/lib.c $(MAIN)/draw.c $(MAIN)/gfx.c $(PIX8)/pixfont.c
+HOSTPLAY  := ../../common/hostplay
+include $(HOSTPLAY)/play.mk

@@ -19,5 +19,11 @@ test: mv-sim
 	./mv-sim scen/03_pvp_wager_battle.txt
 
 clean:
-	rm -f mv-sim
+	rm -f mv-play mv-sim
 	rm -rf out/*.png out/*.bin
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := mv-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

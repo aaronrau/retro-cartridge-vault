@@ -17,4 +17,10 @@ out/mapview: mapview.c png.c $(MAIN)/city.c $(MAIN)/city.h
 	$(CC) $(CFLAGS) -I$(MAIN) -o $@ mapview.c png.c $(MAIN)/city.c -lm
 
 clean:
-	rm -f rr-sim out/mapview
+	rm -f rr-play rr-sim out/mapview
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := rr-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

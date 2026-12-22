@@ -12,4 +12,10 @@ chomp-sim: $(SRCS) $(wildcard $(MAIN)/*.h) $(wildcard *.h)
 	$(CC) $(CFLAGS) -I$(MAIN) -I$(PIX8)/include -I. -o $@ $(SRCS) -lm
 
 clean:
-	rm -f chomp-sim
+	rm -f chomp-play chomp-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := chomp-play
+PLAY_SRCS := play.c plat_host.c $(MAIN)/game.c $(MAIN)/games.c $(MAIN)/extras.c $(MAIN)/draw.c $(MAIN)/gfx.c $(MAIN)/lines.c $(MAIN)/help.c $(PIX8)/pixfont.c
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

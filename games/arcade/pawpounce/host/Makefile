@@ -14,4 +14,10 @@ test: pp-sim
 	./pp-sim scen/01_cat_chase.txt
 
 clean:
-	rm -f pp-sim
+	rm -f paw-play pp-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := paw-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

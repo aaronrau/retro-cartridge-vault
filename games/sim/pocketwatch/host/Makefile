@@ -9,10 +9,17 @@ pw-sim: $(SRCS)
 
 test: pw-sim
 	@mkdir -p out
-	@rm -f save.bin
+	@rm -f pw-play save.bin
 	./pw-sim scen/01_pocketwatch.txt
 
 clean:
-	rm -f pw-sim save.bin
+	rm -f pw-sim pw-play save.bin
 
-.PHONY: test clean
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := pw-play
+PLAY_SRCS := play.c plat_host.c ../main/clock_astro.c ../main/render3d.c ../main/draw.c ../main/game.c
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk
+
+.PHONY: play test clean

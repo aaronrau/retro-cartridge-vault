@@ -15,4 +15,10 @@ test: dd-sim
 	./dd-sim scen/01_disco_showcase.txt
 
 clean:
-	rm -f dd-sim
+	rm -f dd-play dd-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := dd-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk

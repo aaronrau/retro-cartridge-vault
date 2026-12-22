@@ -19,6 +19,13 @@ test: nh-sim
 	./nh-sim -n -o out scen/03_coop_and_shop.txt
 
 clean:
-	rm -f nh-sim out/*.png out/*.bin
+	rm -f nh-play nh-sim out/*.png out/*.bin
 
-.PHONY: all test clean
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := nh-play
+PLAY_SRCS := play.c plat_host.c ../main/game.c ../main/levels.c ../main/play.c ../main/mp.c ../main/draw.c ../main/gfx.c ../../../common/components/pix8/pixfont.c
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk
+
+.PHONY: play all test clean

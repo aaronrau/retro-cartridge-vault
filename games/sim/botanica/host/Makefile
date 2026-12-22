@@ -14,6 +14,13 @@ test: $(BIN)
 	./$(BIN) scen/01_botanica_showcase.txt
 
 clean:
-	rm -rf $(BIN) out save.bin
+	rm -rf $(BIN) bt-play out save.bin
 
-.PHONY: all test clean
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := bt-play
+PLAY_SRCS := play.c plat_host.c ../main/engine3d.c ../main/botany.c ../main/game.c ../main/draw.c
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk
+
+.PHONY: play all test clean

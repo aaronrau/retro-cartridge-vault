@@ -15,4 +15,10 @@ test: pp-sim
 	./pp-sim scen/01_pong_showcase.txt
 
 clean:
-	rm -f pp-sim
+	rm -f pong-play pp-sim
+
+# Playable SDL2 watch window (see games/common/hostplay/)
+PLAY_BIN  := pong-play
+PLAY_SRCS := play.c plat_host.c $(GAME)
+HOSTPLAY  := ../../../common/hostplay
+include $(HOSTPLAY)/play.mk
