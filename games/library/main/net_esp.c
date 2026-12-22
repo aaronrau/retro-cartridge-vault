@@ -364,7 +364,7 @@ static bool fetch_catalog_from(const char *base_url)
         g->shell = cJSON_IsNumber(jsh) ? (uint8_t)jsh->valueint : (uint8_t)(count & 7);
 
         cJSON *jic = cJSON_GetObjectItem(it, "icon");
-        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 19);
+        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 20);
         if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
         else if (!strcmp(g->id, "cryptrush")) { g->shell = 6; g->icon = 6; }
         else if (!strcmp(g->id, "warpdrift")) { g->shell = 7; g->icon = 7; }
@@ -374,6 +374,7 @@ static bool fetch_catalog_from(const char *base_url)
         else if (!strcmp(g->id, "botanica")) { g->shell = 3; g->icon = 11; }
         else if (!strcmp(g->id, "gamedemo")) { g->shell = 2; g->icon = 17; }
         else if (!strcmp(g->id, "pocketwatch")) { g->shell = 1; g->icon = 18; }
+        else if (!strcmp(g->id, "bombblitz")) { g->shell = 0; g->icon = 19; }
 
         cJSON *jnotes = cJSON_GetObjectItem(it, "notes");
         g->note_n = 0;
@@ -399,14 +400,19 @@ static bool fetch_catalog_from(const char *base_url)
 
 static void post_device_checkin(const char *base_url)
 {
-    char url[160], payload[220];
+    char url[160], payload[280];
     snprintf(url, sizeof(url), "%s/api/checkin", base_url);
     cartlib_installed_t ci = {0};
     cartlib_get_installed(&ci);
+    cartlib_storage_t st = {0};
+    cartlib_storage_info(&st);
     snprintf(payload, sizeof(payload),
-             "{\"mac\":\"%s\",\"ip\":\"%s\",\"lib_ver\":\"%s\",\"slot_id\":\"%s\",\"slot_ver\":\"%s\"}",
+             "{\"mac\":\"%s\",\"ip\":\"%s\",\"lib_ver\":\"%s\",\"slot_id\":\"%s\",\"slot_ver\":\"%s\",\"slot_total_kb\":%lu,\"slot_free_kb\":%lu,\"ota_slots\":%u}",
              s_mac, s_st.ip, cartlib_running_version(),
-             ci.valid ? ci.id : "", ci.valid ? ci.version : "");
+             ci.valid ? ci.id : "", ci.valid ? ci.version : "",
+             (unsigned long)(st.slot_total / 1024u),
+             (unsigned long)(st.slot_free / 1024u),
+             (unsigned)st.ota_slots);
 
     esp_http_client_config_t hc = {
         .url = url,
@@ -497,7 +503,8 @@ static void do_install(const lib_game_t *g)
     else
         snprintf(url, sizeof(url), "%s%s", s_cfg.server_url, g->bin_path);
 
-    ESP_LOGI(TAG, "OTA installing %s v%s -> %s (%s)", g->id, g->ver, part->label, url);
+    ESP_LOGI(TAG, "OTA installing %s v%s -> %s (%lu KB slot) from %s",
+             g->id, g->ver, part->label, (unsigned long)(part->size / 1024u), url);
     lib_on_install_progress(INST_DOWNLOAD, 0, g->size, "CONNECTING...");
 
     ota_hdr_t hdr = {0};
@@ -641,6 +648,13 @@ static void do_install(const lib_game_t *g)
     const char *inst_ver = hdr.ver[0] ? hdr.ver : g->ver;
     cartlib_set_installed(g->id, inst_ver, sha_short, target_slot);
     post_device_checkin(s_cfg.server_url);
+
+    if (esp_ota_get_app_partition_count() == 1) {
+        /* Single max-capacity ota_0 layout: reset otadata first so ota_seq always starts cleanly at 1 */
+        const esp_partition_t *otad = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
+        if (otad) esp_partition_erase_range(otad, 0, otad->size);
+    }
 
     err = esp_ota_set_boot_partition(part);
     if (err != ESP_OK) {

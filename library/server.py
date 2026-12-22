@@ -285,6 +285,9 @@ class RetroHandler(BaseHTTPRequestHandler):
                         "slot_ver": sver,
                         "latest_ver": latest,
                         "update_available": upd,
+                        "slot_total_kb": info.get("slot_total_kb", 0),
+                        "slot_free_kb": info.get("slot_free_kb", 0),
+                        "ota_slots": info.get("ota_slots", 0),
                         "seen_ago_s": max(0, int(now - info.get("seen_at", now))),
                     })
             out.sort(key=lambda x: x["seen_ago_s"])
@@ -352,6 +355,9 @@ class RetroHandler(BaseHTTPRequestHandler):
                     "lib_ver": str(body.get("lib_ver", "")),
                     "slot_id": str(body.get("slot_id", "")),
                     "slot_ver": str(body.get("slot_ver", "")),
+                    "slot_total_kb": int(body.get("slot_total_kb", 0) or 0),
+                    "slot_free_kb": int(body.get("slot_free_kb", 0) or 0),
+                    "ota_slots": int(body.get("ota_slots", 0) or 0),
                     "seen_at": time.time(),
                 }
             print(f"[watch] check-in {mac} slot={body.get('slot_id') or 'empty'}@{body.get('slot_ver') or '-'}")

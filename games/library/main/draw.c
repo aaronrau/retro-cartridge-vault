@@ -61,7 +61,7 @@ static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 19) {
+    switch (icon % 20) {
     case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
         static const char *const MV_ICON[16] = {
             "..KK.....KK.....",
@@ -428,6 +428,28 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
         blit_icon16(B, ox, oy, PW_ICON);
         break;
     }
+    case 19: { /* BOMB BLITZ: Retro Chibi Bomber, Sizzling Cartoon Bomb & Blazing Cross Flame */
+        static const char *const BB_ICON[16] = {
+            "ggggggggggYggYgg",
+            "gGGGGGGGGGgWYggG",
+            "gGggKKggggYOWYgG",
+            "gGgKWWKgggYOKggG",
+            "gGKWWWWKggKKKggG",
+            "gGKCKCKKgKDDDKgG",
+            "gGgKKKKgKDWWDDKg",
+            "gGgcWWcgKDWDDDKg",
+            "gGgKKKKgKDDDDDKg",
+            "gGgROORgKDDDDDKg",
+            "gGROYYORKDDDDDKg",
+            "gGRYWYORKKDDDKgG",
+            "gGROYYORggKKKggG",
+            "gGgROORggggggggG",
+            "gGGGGGGGGGGGGGGG",
+            "gggggggggggggggg",
+        };
+        blit_icon16(B, ox, oy, BB_ICON);
+        break;
+    }
     default: /* GENERIC RETRO GAME STAR */
         fill_rect(B, ox + 6, oy + 2, 4, 12, P_GOLD);
         fill_rect(B, ox + 2, oy + 6, 12, 4, P_GOLD);
@@ -566,7 +588,27 @@ static void draw_shelf(const band_t *B)
                 fill_rect(B, dx0 + i * 8, 117, (i == L.cur) ? 5 : 4, 3, dc);
             }
         }
-        if (saved) draw_label(B, "SAVED DATA", 124, P_CYAN, 1);
+        if (saved && L.sto.valid) {
+            uint32_t f_mb10 = (uint32_t)(((uint64_t)L.sto.slot_free * 10ULL + 524288ULL) / 1048576ULL);
+            uint32_t t_mb10 = (uint32_t)(((uint64_t)L.sto.slot_total * 10ULL + 524288ULL) / 1048576ULL);
+            char stxt[28];
+            snprintf(stxt, sizeof(stxt), "SAVE * %u.%u/%u.%uM FREE",
+                     (unsigned)(f_mb10 / 10), (unsigned)(f_mb10 % 10),
+                     (unsigned)(t_mb10 / 10), (unsigned)(t_mb10 % 10));
+            int sw = tiny_text_width(stxt);
+            draw_tiny_text(B, stxt, LC - sw / 2, 125, P_CYAN);
+        } else if (saved) {
+            draw_label(B, "SAVED DATA", 124, P_CYAN, 1);
+        } else if (L.sto.valid) {
+            uint32_t f_mb10 = (uint32_t)(((uint64_t)L.sto.slot_free * 10ULL + 524288ULL) / 1048576ULL);
+            uint32_t t_mb10 = (uint32_t)(((uint64_t)L.sto.slot_total * 10ULL + 524288ULL) / 1048576ULL);
+            char stxt[28];
+            snprintf(stxt, sizeof(stxt), "FREE %u.%u / %u.%uMB",
+                     (unsigned)(f_mb10 / 10), (unsigned)(f_mb10 % 10),
+                     (unsigned)(t_mb10 / 10), (unsigned)(t_mb10 % 10));
+            int sw = tiny_text_width(stxt);
+            draw_tiny_text(B, stxt, LC - sw / 2, 125, (L.sto.slot_total >= 4u * 1048576u) ? P_GREEN : P_CYAN);
+        }
     } else {
         draw_label(B, "RETRO LIBRARY", 48, P_CYAN, 1);
         if (L.net.wifi == WIFI_CONNECTING || L.net.syncing) {
@@ -716,12 +758,24 @@ static void draw_info(const band_t *B)
 
     draw_label(B, g->name, 13, P_GOLD, 1);
 
-    char meta[30];
-    if (upd) {
+    char meta[32];
+    bool too_big = (L.sto.valid && g->size > 0 && g->size > L.sto.slot_total);
+    if (too_big) {
+        uint32_t s_mb10 = (uint32_t)(((uint64_t)g->size * 10ULL + 524288ULL) / 1048576ULL);
+        snprintf(meta, sizeof(meta), "TOO BIG (%u.%uMB)!", (unsigned)(s_mb10 / 10), (unsigned)(s_mb10 % 10));
+        draw_label(B, meta, 24, P_RED, 1);
+    } else if (upd) {
         snprintf(meta, sizeof(meta), "V%.7s -> V%.7s!", L.slot.ver, g->ver);
         draw_label(B, meta, 24, P_GREEN, 1);
     } else if (g->size > 0) {
-        snprintf(meta, sizeof(meta), "V%.8s  %uKB", g->ver, (unsigned)((g->size + 1023) / 1024));
+        if (L.sto.valid) {
+            uint32_t t_mb10 = (uint32_t)(((uint64_t)L.sto.slot_total * 10ULL + 524288ULL) / 1048576ULL);
+            snprintf(meta, sizeof(meta), "V%.6s %uKB/%u.%uM", g->ver,
+                     (unsigned)((g->size + 1023) / 1024),
+                     (unsigned)(t_mb10 / 10), (unsigned)(t_mb10 % 10));
+        } else {
+            snprintf(meta, sizeof(meta), "V%.8s  %uKB", g->ver, (unsigned)((g->size + 1023) / 1024));
+        }
         draw_label(B, meta, 24, P_CYAN, 1);
     } else {
         snprintf(meta, sizeof(meta), "V%.8s  IN SLOT", g->ver);
@@ -830,6 +884,16 @@ static void draw_wifi(const band_t *B)
              is_def ? P_CYAN : P_GREEN,
              is_def ? "LAN IP" : "VERCEL", P_WHITE);
     draw_btn(B, 42, 108, 71, 17, P_PANEL,     P_PANEL_EDGE, "BACK",           P_WHITE);
+    if (L.sto.valid) {
+        uint32_t f_mb10 = (uint32_t)(((uint64_t)L.sto.slot_free * 10ULL + 524288ULL) / 1048576ULL);
+        uint32_t t_mb10 = (uint32_t)(((uint64_t)L.sto.slot_total * 10ULL + 524288ULL) / 1048576ULL);
+        char stxt[32];
+        snprintf(stxt, sizeof(stxt), "SLOT %u.%u/%u.%uMB FREE",
+                 (unsigned)(f_mb10 / 10), (unsigned)(f_mb10 % 10),
+                 (unsigned)(t_mb10 / 10), (unsigned)(t_mb10 % 10));
+        int sw = tiny_text_width(stxt);
+        draw_tiny_text(B, stxt, LC - sw / 2, 130, (L.sto.slot_total >= 4u * 1048576u) ? P_GREEN : P_CYAN);
+    }
 }
 
 /* --- 4b. On-Device Nearby 2.4 GHz Wi-Fi Network Picker (MODE_WIFI_SCAN) --- */

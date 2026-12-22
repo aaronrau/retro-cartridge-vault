@@ -61,6 +61,7 @@ typedef struct {
 
     plat_battery_t   bat;
     float            bat_poll_t;
+    plat_storage_t   sto;
 } lib_state_t;
 
 extern lib_state_t L;

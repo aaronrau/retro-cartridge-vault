@@ -221,13 +221,158 @@ const ICONS_SVG = [
     "....KOOOOOK.....",
     "...KKKKKKKKK....",
   ], "c"),
-  // 12: Fallback Star
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="6" y="2" width="4" height="12" fill="#ffd63e"/>
-    <rect x="2" y="6" width="12" height="4" fill="#ffd63e"/>
-    <rect x="4" y="4" width="8" height="8" fill="#40e0ec"/>
-    <rect x="6" y="6" width="4" height="4" fill="#ffffff"/>
-  </svg>`,
+  // 12: Disco Drop (Sparkling 3D Chrome Disco Ball + Neon Circular Tetris Arcs)
+  pxIconSvg([
+    "KKKKKccccccKKKKK",
+    "KKKccKKKKKKYYKKK",
+    "KKcKKWKKKKKKYYKK",
+    "KcKKKWWKSSKKKYYK",
+    "KcKKKSWSWWSKKKYK",
+    "KKKKKWSWSWSKKKKK",
+    "KRKKKSWSSWSKKGKK",
+    "KRKKKWSWWWSKKGKK",
+    "KRKKKSSWSWSKKGKK",
+    "KRKKKKSSDSKKKGKK",
+    "KKKKKKKSSKKKKGKK",
+    "KOKKKKKKKKKKKGKK",
+    "KOOKKKWKKKWKKOKK",
+    "KKOOKKKKKKKOOKKK",
+    "KKKOOOKKKOOOKKKK",
+    "KKKKKRRRRRKKKKKK",
+  ], "K"),
+  // 13: Ping Pong (Retro Arcade Table Tennis Paddle, Dashed Net & Glowing Ball)
+  pxIconSvg([
+    "KKKKKKKKKKKKKKKK",
+    "KggggggKgggggggK",
+    "KggggKKKKKgggggK",
+    "KgggKRRRRRKggWWK",
+    "KggKRRRRRRRKWWWK",
+    "KggKRRRRRRRKWWKK",
+    "KggKRRRRRRRKgggK",
+    "KWWKRRRRRRKWWWWK",
+    "KgggKRRRRKgggggK",
+    "KggggKKKKggggggK",
+    "KgggggKOOKgggggK",
+    "KggggggKOOKggggK",
+    "KgggggggKOOKgggK",
+    "KggBBBBBBKKggggK",
+    "KggggggKgggggggK",
+    "KKKKKKKKKKKKKKKK",
+  ], "K"),
+  // 14: Hamster Skies (Cute Hamster-Ball Pilot & Bluejay Bird in Starry Sky)
+  pxIconSvg([
+    "bbbbbbbbbbbbbbbb",
+    "bWbbbccccbbbbbWb",
+    "bbbbccKKccbbbbbb",
+    "bbbKcObbOcKbbBbb",
+    "bbKcOOOOOOcKBBBb",
+    "bbKcORWOROcKBYBb",
+    "bbKcOCCCCCcKBBbb",
+    "bbKcOCCCCOcKbBbb",
+    "bbbKcOOOOcKbbbbb",
+    "bROObbccbbbbbWbb",
+    "RYObbbbbbbbbbbbb",
+    "bbbWbbbbYYYYbbbb",
+    "bbbbbbbYYYYYYbbb",
+    "bbbbbbYYKYYOYYbb",
+    "bbbbbbbYYYYYYbbb",
+    "bbbbbbbbbbbbbbbb",
+  ], "b"),
+  // 15: Vent Buddy (Smiling Pac-Man Emotional Support Buddy + Voice Waves + Heart)
+  pxIconSvg([
+    "bbbbbbRbbRbbbbbb",
+    "bbbbbRRRRRRbbbbb",
+    "bbbbbbRRRRbbbbbb",
+    "bbbbbbbRRbbbbbbb",
+    "bbbbbKKKKKKbbbbb",
+    "bcbdKYYYYYYKdbcb",
+    "cbKKYYYYYYYYKKbc",
+    "cbKYKWKYYKWKYKbc",
+    "cbKYKKKYYKKKYKbc",
+    "cbKRYKYYYYKYRKbc",
+    "cbKYYYKYYKYYYKbc",
+    "bcbdKYYKKYYKdbcb",
+    "bbbbKYYYYYYyKbbb",
+    "bbbbbKYYYYyKbbbb",
+    "bbbbbbKKKKKbbbbb",
+    "bbbbbbbbbbbbbbbb",
+  ], "b"),
+  // 16: Paw Pounce (Top-Down Cat-Play Mouse with Pink Ears & Curling Tail)
+  pxIconSvg([
+    "CCCCCCCCCCCCCCCC",
+    "CCCCCCKKKKCCCCCC",
+    "CCCCCCKRRKCCCCCC",
+    "CCCCKSKSSKSKCCCC",
+    "CCKKKSSSSSSKKKCC",
+    "CKRRKSSWWSSKRRKC",
+    "CKRRKSSWWSSKRRKC",
+    "CCKKKSSSSSSKKKCC",
+    "CCCCKSSWWSSKCCCC",
+    "CCCCKSSSSDSKCCCC",
+    "CCCCCKSDDDKCCCCC",
+    "CCCCCCKKKKCCCCCC",
+    "CCCCCCCKRRKCCCCC",
+    "CCCCCCCCKRRKCCCC",
+    "CCCCCCCKRRKCCCCC",
+    "CCCCCCKRRKCCCCCC",
+  ], "C"),
+  // 17: Game Demo (Photorealistic 3D Chrome Orb & 24K Gold Ring over Marble Checker)
+  pxIconSvg([
+    "bbbbbbbbbbbbbbbb",
+    "bbbbBBccBBBBbbbb",
+    "bbBBcKKKKcBBYbbb",
+    "bbBcKWWWWKcBYybb",
+    "bbBKWWccWWKBybbb",
+    "bbBKWccccWKbbbbb",
+    "bbBKcBBBBcKbbbbb",
+    "bYYKBBddBBKbbbbb",
+    "YyyKBBBBbBKYYbbb",
+    "bbYKKddddKKyyYbb",
+    "bbbYYKKKKYYYbbbb",
+    "bDDbbYYYYbbDDbbb",
+    "WWDWWDDWWDDWWDWW",
+    "DDWDDWWDDWWDDWDD",
+    "WWDWWccWWDDWWDWW",
+    "DDWDDccDDWWDDWDD",
+  ], "b"),
+  // 18: Pocket Watch (24K Gold Grand Complication Mechanical Pocket Watch)
+  pxIconSvg([
+    "KKKKKYYYYYYKKKKK",
+    "KKKKYKKKKKKYKKKK",
+    "KKKKYKYYYYKYKKKK",
+    "KKKKKYYYYYYKKKKK",
+    "KKKYYYYYYYYYYKKK",
+    "KKYYKKbYYbKKYYKK",
+    "KYYKOYKbbKYSKYYK",
+    "KYKOOYKKKKYSWKYK",
+    "KYKKBKKRRKKBKKYK",
+    "KYKSWKBKKBKYOKYK",
+    "KYYKSKYYYYKOYKYY",
+    "KKYYKKYKKYKKYYKK",
+    "KKKYYYYYYYYYYKKK",
+    "KKKKyyyyyyyyKKKK",
+    "KKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKK",
+  ], "K"),
+  // 19: Bomb Blitz (Retro Chibi Bomber, Sizzling Cartoon Bomb & Blazing Cross Flame)
+  pxIconSvg([
+    "ggggggggggYggYgg",
+    "gGGGGGGGGGgWYggG",
+    "gGggKKggggYOWYgG",
+    "gGgKWWKgggYOKggG",
+    "gGKWWWWKggKKKggG",
+    "gGKCKCKKgKDDDKgG",
+    "gGgKKKKgKDWWDDKg",
+    "gGgcWWcgKDWDDDKg",
+    "gGgKKKKgKDDDDDKg",
+    "gGgROORgKDDDDDKg",
+    "gGROYYORKDDDDDKg",
+    "gGRYWYORKKDDDKgG",
+    "gGROYYORggKKKggG",
+    "gGgROORggggggggG",
+    "gGGGGGGGGGGGGGGG",
+    "gggggggggggggggg",
+  ], "g"),
 ];
 
 function esc(s) {
@@ -384,6 +529,7 @@ async function loadDevices() {
           <span class="dev-stat ${d.update_available ? "upd" : "ok"}">${d.update_available ? "UPDATE AVAILABLE" : "UP TO DATE"}</span>
         </div>
         <div class="dev-row">Installed Cart: <strong>${esc(d.slot_name)}</strong> ${d.slot_ver ? `v${esc(d.slot_ver)}` : ""}</div>
+        ${d.slot_total_kb ? `<div class="dev-row">Game Slot: <strong>${(d.slot_free_kb / 1024).toFixed(1)} MB free</strong> / ${(d.slot_total_kb / 1024).toFixed(1)} MB max ${d.ota_slots === 1 ? "(MAX-SLOT)" : "(DUAL-OTA)"}</div>` : ""}
         ${d.update_available ? `<div class="dev-row" style="color:var(--gold)">New Version Ready: <strong>v${esc(d.latest_ver)}</strong></div>` : ""}
         <div class="dev-row">Watch IP: <strong>${esc(d.ip)}</strong> &middot; Library OS v${esc(d.lib_ver || "1.0.0")}</div>
         <div class="dev-row">Last sync: ${d.seen_ago_s}s ago</div>

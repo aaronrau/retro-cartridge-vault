@@ -1,0 +1,48 @@
+# BOMB BLITZ — Deep Mechanics & 2P BLE Guest Protocol Verification
+
+# 1. Start 1P VS, test power-up pickups, chain reactions, and bomb kicking
+tap 116 124
+wait 1.4
+expect_play
+
+# Spawn Kick + Bomb + Fire right next to P1 at (2,1) and walk over them!
+spawn_pup 2 1 4
+drag 80 120 140 120 0.45
+expect_score_gt 50
+
+# Plant bomb at (2,1), walk left to (1,1), then walk back right to KICK the bomb!
+boot
+expect_bombs_gt 0
+drag 140 120 80 120 0.45
+drag 80 120 140 120 0.40
+wait 0.4
+status
+
+# Plant second bomb for chain-reaction blast!
+set powerup 1
+boot
+drag 140 120 80 120 0.40
+drag 80 120 80 170 0.50
+wait 1.6
+status
+
+# 2. Return to Title via Pause -> TITLE, open 2P BLE Lobby, join as GUEST!
+pwr
+tap 150 166
+wait 0.1
+tap 74 154
+wait 0.1
+expect_lobby
+ble_link_guest
+wait 1.35
+expect_play
+expect_local_idx 1
+expect_tx_gt 0
+status
+
+# Guest plants a bomb (tx increases!) and receives Host PKT_ROUND_END!
+boot
+expect_bombs_gt 0
+ble_peer_round_end 1
+expect_round_end
+status

@@ -81,6 +81,18 @@ static void run(char *line)
         ESP_LOGI(TAG, "%s", st);
     } else if (!strcmp(line, "ver")) {
         ESP_LOGI(TAG, "library v%s", cartlib_running_version());
+    } else if (!strcmp(line, "storage")) {
+        cartlib_storage_t st = {0};
+        if (cartlib_storage_info(&st)) {
+            ESP_LOGI(TAG, "slot: total=%lu KB (%.2f MB), used=%lu KB, free=%lu KB (%.2f MB), ota_slots=%u | factory: %lu/%lu KB",
+                     (unsigned long)(st.slot_total / 1024u), (float)st.slot_total / 1048576.0f,
+                     (unsigned long)(st.slot_used / 1024u),
+                     (unsigned long)(st.slot_free / 1024u), (float)st.slot_free / 1048576.0f,
+                     (unsigned)st.ota_slots,
+                     (unsigned long)(st.factory_used / 1024u), (unsigned long)(st.factory_total / 1024u));
+        } else {
+            ESP_LOGW(TAG, "storage info unavailable");
+        }
     } else if (!strcmp(line, "power")) {
         board_power_log();
     } else if (!strcmp(line, "scan")) {

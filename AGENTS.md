@@ -60,6 +60,29 @@ All 6 games and the Library OS MUST share the exact same **16 MB** partition lay
 - **Never shrink or relocate** any save partition or `model`.
 - Every game must call `cartlib_init()` at startup, `cartlib_power_off()` on **Hold `PWR` (1.5 s)** (saving only when past the title/starter screen, setting next boot to `factory`, and powering off so the next `PWR` press turns on straight into the Library), and `cartlib_return_to_library()` on `MENU -> LIBRARY` / `BOOT+PWR`.
 
+### 2b. Max-Capacity 10.0 MB Game Slot Upgrade (`partitions_max.csv`)
+
+To unlock the **largest possible game size (up to `10.00 MB`)** while keeping the permanent **Retro Cartridge Library OS** (`factory` @ `0x3D0000`), Wi-Fi `nvs`, Chomp's `model` (`0x110000`), and all 12 persistent save partitions (`pet` + `flora`..`city`) untouched, use `games/common/partitions_max.csv` (`ota_0` @ `0x550000`, size `0xA00000` = **10.0 MB**, removing `ota_1` and reclaiming the 7.0 MB unallocated flash region; Library OS stays brick-proof because it always runs from `factory` and failed/unverified `ota_0` boots automatically fall back to `factory`).
+
+- **Upgrade any connected watch over USB to the 10.0 MB game slot + Library OS (showing live free space):**
+  ```bash
+  ./tools/upgrade_max_slot.sh                     # Auto-detect watch, flash 10 MB table + Library OS, boot Library
+  ./tools/upgrade_max_slot.sh --wipe-slot         # Same, and also clear ota_0 so full 10.0/10.0 MB is free
+  ./tools/upgrade_max_slot.sh --game <id>         # Upgrade + flash <id> into the 10 MB ota_0 slot and boot it
+  ./tools/upgrade_max_slot.sh <MAC>               # Target a specific board by MAC (or /dev/ttyACM*)
+  ./tools/upgrade_max_slot.sh --revert            # Revert back to the standard 1.5 MB x 2 dual-slot layout
+  ```
+  *(If `/dev/ttyACM*` requires `dialout` group membership in the current shell, wrap with `sg dialout -c './tools/upgrade_max_slot.sh ...'`.)*
+
+- **Building a large game (>1.5 MB, up to 10.0 MB):**
+  1. In the game's `sdkconfig.defaults`, point the custom partition table to `partitions_max.csv`:
+     ```ini
+     CONFIG_PARTITION_TABLE_CUSTOM=y
+     CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../common/partitions_max.csv"
+     ```
+  2. Build and package normally via `python3 library/build_library.py --game <id>`.
+  3. Standard 1.5 MB watches will automatically block installing `>1.5 MB` games in the Library OS with `GAME TOO LARGE / NEED X.XMB SLOT`; upgraded 10.0 MB watches display their live free space (`FREE X.X / 10.0MB`) and install games up to `10.0 MB` over Wi-Fi OTA or USB (`./tools/upgrade_max_slot.sh --game <id>` or `./tools/flash_board.sh <MAC> <id>`).
+
 ---
 
 ## 3. UI & Circular AMOLED Display Constraints

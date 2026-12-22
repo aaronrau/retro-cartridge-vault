@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.2.15",
+  "library_version": "1.2.17",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -1150,8 +1150,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "bombblitz",
+      "name": "Bomb Blitz",
+      "tagline": "16-bit retro multiplayer Bomberman arena: 1-2P wireless BLE watch-to-watch VS & Co-Op, 4-bomber battle royale, chain explosions, bomb kick, 6 power-ups & Sudden Death spiral walls!",
+      "genre": "ARCADE 1-2P BLE",
+      "players": "1-2P BLE",
+      "project_dir": "games/arcade/bombblitz",
+      "version": "1.0.0",
+      "shell": 0,
+      "icon": 19,
+      "shell_hex": "#e83e44",
+      "shell_dark": "#921a24",
+      "accent_hex": "#ffd63e",
+      "is_new_update": true,
+      "size": 766912,
+      "sha256": "3750e927d947a204f04639690765802e9e49677f79ef758288331508a6078080",
+      "updated_at": "2026-12-21",
+      "device_notes": [
+        "2P BLE VS & CO-OP!",
+        "4-BOMBER BATTLE CUP",
+        "CHAIN BLASTS + KICK",
+        "SUDDEN DEATH WALLS",
+        "4 ARENAS + STORY"
+      ],
+      "whats_new": [
+        "Initial release! Classic 16-bit SNES-inspired multiplayer Bomberman rendered at crisp 232x232 (464x464 2x AMOLED) inside a full unclipped 11x11 fortress arena with 4 selectable themes: Classic Green, Lava Keep, Ice Citadel & Neon Grid!",
+        "Real-time 2P Wireless BLE Watch-to-Watch Multiplayer (auto-pair or Host/Join via dedicated BOMBBLTZ GATT service) supporting 4-Bomber Battle Royale (2 Humans + 2 AI), pure 1v1 Duel & 2P Co-Op Adventure!",
+        "Authentic Bomberman gameplay: corner-slide assist, sizzling chain-reaction cross-flames, sliding Bomb Kick punts, 6 power-ups (Bomb+, Fire+, Speed+, Kick, Blast Shield & transferable Party Skull Curse), Sudden Death spiral falling walls, smart danger-map AI rivals, Story mode monsters & 4-channel retro chiptune soundtrack!"
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-21",
+          "title": "Initial Release \u2014 1-2P BLE Retro Multiplayer Bomberman",
+          "changes": [
+            "11x11 circular-safe 16-bit pixel-art arena with 4 themes (Classic Green, Lava Keep, Ice Citadel, Neon Grid), 4 animated chibi Bombers, chain explosions, Bomb Kick physics, 6 power-ups & Sudden Death spiral steel-block collapse",
+            "2P Wireless BLE Watch-to-Watch Multiplayer (VS 4P Royale, 1v1 Duel, and 2P Co-Op Adventure over BOMBBLTZ GATT) + 1P Battle Cup vs 3 tactical danger-map AI rivals + 1P Story Adventure with Ballom, Slimebot & Specter monsters and hidden Warp Portals",
+            "Watch-native QMI8658 auto-zeroed gyro tilt + virtual drag thumbstick + instant tap/BOOT/BOMB pill detonation, 4-channel chiptune battle BGM with Hurry-Up speedup, and persistent NVS career wins & high scores"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 1010976,
-  "library_sha256": "bfbe71c1d5853e641bd5202aa687e0a32869554e4475ffd9a87f4d4880ce34ee"
+  "library_size": 1013648,
+  "library_sha256": "d1639d3768804fdf5604c9699ccf14e3789e9c0ce3edbecb4e1cc7fdcd1bb30f"
 }

@@ -39,7 +39,8 @@ case "$TARGET" in
     pawpounce)   GAME="games/arcade/pawpounce" ;;
     gamedemo)    GAME="games/demo/gamedemo" ;;
     pocketwatch) GAME="games/sim/pocketwatch" ;;
-    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica|discodrop|pingpong|hamstersky|ventbuddy|pawpounce|gamedemo|pocketwatch]"; exit 1 ;;
+    bombblitz)   GAME="games/arcade/bombblitz" ;;
+    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica|discodrop|pingpong|hamstersky|ventbuddy|pawpounce|gamedemo|pocketwatch|bombblitz]"; exit 1 ;;
 esac
 
 PORT="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${MAC}-if00"
@@ -74,17 +75,45 @@ else
     fi
     cd "$ROOT/$GAME"
     idf.py build
+    GAME_BIN="$ROOT/$GAME/build/${TARGET}.bin"
+    PT_BIN="$ROOT/games/library/build/partition_table/partition-table.bin"
+    TMP_PT=""
+    # Auto-detect if this game exceeds 1.5 MB OR the connected board already uses the 10 MB max-slot layout!
+    GAME_SZ="$(stat -c%s "$GAME_BIN")"
+    BOARD_OTA0_SZ="$(python -m esptool --chip esp32s3 -p "$PORT" -b 460800 --before default_reset --after no_reset read_flash 0x8000 0x1000 /tmp/fb_pt_check.bin >/dev/null 2>&1 && python3 - <<'PYEOF'
+import struct
+from pathlib import Path
+d = Path("/tmp/fb_pt_check.bin").read_bytes()
+sz = 0
+for off in range(0, len(d), 32):
+    magic, ptype, sub, addr, size, name, _ = struct.unpack("<HBBII16sI", d[off:off+32])
+    if magic != 0x50AA: break
+    if ptype == 0 and sub == 0x10:
+        sz = size
+        break
+Path("/tmp/fb_pt_check.bin").unlink(missing_ok=True)
+print(sz)
+PYEOF
+)" || BOARD_OTA0_SZ=0
+    if (( GAME_SZ > 1572864 || BOARD_OTA0_SZ > 1572864 )); then
+        echo "== Using 10.0 MB Max-Slot partition table (games/common/partitions_max.csv)"
+        TMP_PT="$(mktemp /tmp/retrocart-fb-pt-XXXXXX.bin)"
+        trap 'rm -f "$TMP_PT"' EXIT
+        python "$IDF_PATH/components/partition_table/gen_esp32part.py" "$ROOT/games/common/partitions_max.csv" "$TMP_PT"
+        PT_BIN="$TMP_PT"
+    fi
     FLASH_ARGS=(
         0x0      "$ROOT/games/library/build/bootloader/bootloader.bin"
-        0x8000   "$ROOT/games/library/build/partition_table/partition-table.bin"
+        0x8000   "$PT_BIN"
         0x3D0000 "$ROOT/games/library/build/library.bin"
-        0x550000 "$ROOT/$GAME/build/${TARGET}.bin"
+        0x550000 "$GAME_BIN"
     )
     if [ "$TARGET" = "chomp" ] && [ -f "$ROOT/games/virtual-pet/chomp/build/srmodels/srmodels.bin" ]; then
         FLASH_ARGS+=(0x110000 "$ROOT/games/virtual-pet/chomp/build/srmodels/srmodels.bin")
     fi
     python -m esptool --chip esp32s3 -p "$PORT" -b 460800 --before default_reset --after hard_reset \
         write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB "${FLASH_ARGS[@]}"
+    otatool.py -p "$PORT" erase_otadata
     otatool.py -p "$PORT" switch_ota_partition --slot 0
     echo "== $GAME (ota_0) + Retro Cartridge Library (factory) installed on $MAC"
 fi

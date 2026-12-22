@@ -72,3 +72,21 @@ bool plat_battery_read(plat_battery_t *out)
     out->mv = b.mv;
     return true;
 }
+
+bool plat_storage_read(plat_storage_t *out)
+{
+    if (!out) return false;
+    cartlib_storage_t s;
+    if (!cartlib_storage_info(&s)) {
+        out->valid = false;
+        return false;
+    }
+    out->valid         = true;
+    out->slot_total    = s.slot_total;
+    out->slot_used     = s.slot_used;
+    out->slot_free     = s.slot_free;
+    out->factory_total = s.factory_total;
+    out->factory_used  = s.factory_used;
+    out->ota_slots     = s.ota_slots;
+    return true;
+}

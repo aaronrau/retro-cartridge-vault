@@ -127,6 +127,7 @@ static void seed_offline_slot_entry(void)
     else if (!strcmp(g->id, "pawpounce"))   { g->shell = 4; g->icon = 16; }
     else if (!strcmp(g->id, "gamedemo"))    { g->shell = 2; g->icon = 17; }
     else if (!strcmp(g->id, "pocketwatch")) { g->shell = 1; g->icon = 18; }
+    else if (!strcmp(g->id, "bombblitz"))   { g->shell = 0; g->icon = 19; }
     else                                    { g->shell = 7; g->icon = 15; }
     snprintf(g->notes[0], sizeof(g->notes[0]), "OFFLINE CARTRIDGE");
     snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD TOUCH: WIFI");
@@ -174,6 +175,16 @@ static void trigger_primary_action(void)
 
     if (L.net.wifi != WIFI_CONNECTED || !L.net.synced) {
         lib_banner("NEED WIFI", "HOLD PWR: SETUP", 1.8f);
+        sfx(SFX_ERR);
+        return;
+    }
+
+    if (L.sto.valid && g->size > 0 && g->size > L.sto.slot_total) {
+        char sub[24];
+        snprintf(sub, sizeof(sub), "NEED %u.%uMB SLOT",
+                 (unsigned)(g->size / (1024u * 1024u)),
+                 (unsigned)(((g->size % (1024u * 1024u)) * 10u + 524288u) / (1024u * 1024u)));
+        lib_banner("GAME TOO LARGE", sub, 2.2f);
         sfx(SFX_ERR);
         return;
     }
@@ -462,6 +473,7 @@ void lib_init(void)
     L.sound = 2;
     plat_set_volume_mode(L.sound);
     plat_battery_read(&L.bat);
+    plat_storage_read(&L.sto);
     L.bat_poll_t = 0.25f; /* quick re-read once AXP2101 ADC settles on cold boot */
 }
 
@@ -582,6 +594,7 @@ void lib_on_slot(const lib_slot_t *slot)
 {
     plat_lock();
     if (slot) L.slot = *slot;
+    plat_storage_read(&L.sto);
     seed_offline_slot_entry();
     if (L.slot.valid && L.ngames > 0) {
         for (int i = 0; i < L.ngames; i++) {
@@ -881,8 +894,15 @@ void lib_status(char *buf, int n)
             snprintf(bstr, sizeof(bstr), "USB");
         }
     }
+    char sstr[28] = "-";
+    if (L.sto.valid) {
+        snprintf(sstr, sizeof(sstr), "%lu/%luKB(%u)",
+                 (unsigned long)(L.sto.slot_free / 1024u),
+                 (unsigned long)(L.sto.slot_total / 1024u),
+                 (unsigned)L.sto.ota_slots);
+    }
     snprintf(buf, (size_t)n,
-             "mode=%s wifi=%s ip=%s srv=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu bat=%s",
+             "mode=%s wifi=%s ip=%s srv=%s synced=%d games=%d cur=%d:%s@%s save=%d slot=%s@%s inst=%d:%lu/%lu bat=%s free=%s",
              L.mode < 9 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
@@ -895,5 +915,6 @@ void lib_status(char *buf, int n)
              (int)L.net.inst_st,
              (unsigned long)L.net.inst_done,
              (unsigned long)L.net.inst_total,
-             bstr);
+             bstr,
+             sstr);
 }

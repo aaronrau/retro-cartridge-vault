@@ -107,14 +107,31 @@ static int tiny_glyph(char ch, uint8_t rows[5])
     if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
     if (ch >= '0' && ch <= '9') { memcpy(rows, DIG[ch - '0'], 5); return 3; }
     switch (ch) {
-    case 'V': { static const uint8_t g[5] = {5, 5, 5, 5, 2}; memcpy(rows, g, 5); return 3; }
-    case 'O': { static const uint8_t g[5] = {7, 5, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
-    case 'S': { static const uint8_t g[5] = {7, 4, 7, 1, 7}; memcpy(rows, g, 5); return 3; }
-    case 'U': { static const uint8_t g[5] = {5, 5, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case 'A': { static const uint8_t g[5] = {2, 5, 7, 5, 5}; memcpy(rows, g, 5); return 3; }
     case 'B': { static const uint8_t g[5] = {6, 5, 6, 5, 6}; memcpy(rows, g, 5); return 3; }
     case 'C': { static const uint8_t g[5] = {7, 4, 4, 4, 7}; memcpy(rows, g, 5); return 3; }
-    case 'H': { static const uint8_t g[5] = {5, 5, 7, 5, 5}; memcpy(rows, g, 5); return 3; }
+    case 'D': { static const uint8_t g[5] = {6, 5, 5, 5, 6}; memcpy(rows, g, 5); return 3; }
+    case 'E': { static const uint8_t g[5] = {7, 4, 6, 4, 7}; memcpy(rows, g, 5); return 3; }
+    case 'F': { static const uint8_t g[5] = {7, 4, 6, 4, 4}; memcpy(rows, g, 5); return 3; }
     case 'G': { static const uint8_t g[5] = {7, 4, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case 'H': { static const uint8_t g[5] = {5, 5, 7, 5, 5}; memcpy(rows, g, 5); return 3; }
+    case 'I': { static const uint8_t g[5] = {7, 2, 2, 2, 7}; memcpy(rows, g, 5); return 3; }
+    case 'K': { static const uint8_t g[5] = {5, 5, 6, 5, 5}; memcpy(rows, g, 5); return 3; }
+    case 'L': { static const uint8_t g[5] = {4, 4, 4, 4, 7}; memcpy(rows, g, 5); return 3; }
+    case 'M': { static const uint8_t g[5] = {0x11, 0x1B, 0x15, 0x11, 0x11}; memcpy(rows, g, 5); return 5; }
+    case 'N': { static const uint8_t g[5] = {0x09, 0x0D, 0x0B, 0x09, 0x09}; memcpy(rows, g, 5); return 4; }
+    case 'O': { static const uint8_t g[5] = {7, 5, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case 'P': { static const uint8_t g[5] = {6, 5, 6, 4, 4}; memcpy(rows, g, 5); return 3; }
+    case 'R': { static const uint8_t g[5] = {6, 5, 6, 5, 5}; memcpy(rows, g, 5); return 3; }
+    case 'S': { static const uint8_t g[5] = {7, 4, 7, 1, 7}; memcpy(rows, g, 5); return 3; }
+    case 'T': { static const uint8_t g[5] = {7, 2, 2, 2, 2}; memcpy(rows, g, 5); return 3; }
+    case 'U': { static const uint8_t g[5] = {5, 5, 5, 5, 7}; memcpy(rows, g, 5); return 3; }
+    case 'V': { static const uint8_t g[5] = {5, 5, 5, 5, 2}; memcpy(rows, g, 5); return 3; }
+    case 'W': { static const uint8_t g[5] = {0x11, 0x11, 0x15, 0x1B, 0x11}; memcpy(rows, g, 5); return 5; }
+    case 'X': { static const uint8_t g[5] = {5, 5, 2, 5, 5}; memcpy(rows, g, 5); return 3; }
+    case '/': { static const uint8_t g[5] = {1, 1, 2, 4, 4}; memcpy(rows, g, 5); return 3; }
+    case '*': { static const uint8_t g[5] = {0, 5, 2, 5, 0}; memcpy(rows, g, 5); return 3; }
+    case ':': { static const uint8_t g[5] = {0, 1, 0, 1, 0}; memcpy(rows, g, 5); return 1; }
     case '.': { static const uint8_t g[5] = {0, 0, 0, 0, 1}; memcpy(rows, g, 5); return 1; }
     case '-': { static const uint8_t g[5] = {0, 0, 7, 0, 0}; memcpy(rows, g, 5); return 3; }
     case '%': { static const uint8_t g[5] = {0x11, 0x02, 0x04, 0x08, 0x11}; memcpy(rows, g, 5); return 5; }

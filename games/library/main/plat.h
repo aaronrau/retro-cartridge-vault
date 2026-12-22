@@ -53,3 +53,15 @@ typedef struct {
 } plat_battery_t;
 
 bool plat_battery_read(plat_battery_t *out);
+
+typedef struct {
+    bool     valid;
+    uint32_t slot_total;    /* active game slot capacity in bytes (1.5 MB or 10.0 MB) */
+    uint32_t slot_used;     /* installed game image size in bytes */
+    uint32_t slot_free;     /* free bytes inside the active game slot */
+    uint32_t factory_total; /* Library OS factory partition size */
+    uint32_t factory_used;  /* Library OS image size */
+    uint8_t  ota_slots;     /* 1 = 10 MB max-slot, 2 = standard dual-slot */
+} plat_storage_t;
+
+bool plat_storage_read(plat_storage_t *out);

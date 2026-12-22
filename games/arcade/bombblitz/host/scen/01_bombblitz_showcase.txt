@@ -1,0 +1,88 @@
+# BOMB BLITZ — Full Visual & Gameplay Verification Scenario (1P VS, Chain Blasts,
+# Power-Ups, Sudden Death, 4 Themes, Story Monsters, 2P BLE Multiplayer & Trophy Ceremony)
+
+# 1. Title Screen
+wait 0.4
+status
+snap 01_title
+
+# 2. Launch 1P VS Battle (tap VS BATTLE button at center 116, 124)
+tap 116 124
+wait 1.4
+expect_play
+status
+
+# Give P1 extra fire/bombs/kick/shield + expose power-ups to showcase vibrant pickups & blasts!
+set powerup 1
+spawn_pup 5 5 2
+spawn_pup 3 5 1
+spawn_pup 7 5 3
+drag 80 120 120 120 0.35
+boot
+expect_bombs_gt 0
+drag 120 120 80 120 0.35
+drag 80 120 80 155 0.40
+wait 0.45
+status
+snap 02_vs_classic_action
+
+# Capture right during blazing cross-flame detonation + brick crumble!
+wait 1.15
+status
+snap 03_explosion_blast
+preview out/preview_464.png
+
+# 3. Verify Lava Theme + Sudden Death Hurry-Up falling steel blocks!
+set theme 1
+set hurry 1
+wait 1.4
+status
+snap 04_lava_sudden_death
+
+# 4. Verify Ice Theme + Story Adventure Mode with classic Monsters!
+set mode 1
+set theme 2
+wait 1.5
+expect_play
+boot
+drag 80 120 120 120 0.35
+wait 0.6
+status
+snap 05_story_ice_mobs
+
+# 5. Verify Pause & Settings Menu (tap PWR)
+pwr
+wait 0.1
+snap 06_pause_menu
+# Return to Title (tap TITLE button at 150, 166)
+tap 150 166
+wait 0.2
+
+# 6. Verify 2P BLE Lobby & Real Watch-to-Watch Packet Exchange in Neon Arena!
+tap 74 154
+wait 0.2
+expect_lobby
+snap 07_ble_lobby
+
+# Switch to Neon theme & link 2 watches!
+set theme 3
+ble_link
+wait 1.5
+expect_play
+expect_tx_gt 0
+# Simulate P2 remote watch moving & planting a bomb over BLE GATT!
+ble_peer_move 1 8.5 9.5
+ble_peer_bomb 1 8 9
+boot
+drag 80 120 120 120 0.30
+wait 0.35
+status
+snap 08_ble_2p_neon
+
+# 7. Verify Trophy Ceremony & Match Victory
+force_win 0
+expect_gameover
+status
+snap 09_champion_trophy
+
+sheet 01_bombblitz_showcase.png 3

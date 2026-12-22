@@ -129,7 +129,7 @@ void plat_power_off(void)
     host_poweroff_count++;
     plat_log("device powered off (#%d; next PWR press boots Library)", host_poweroff_count);
 }
-const char *plat_os_version(void) { return "1.2.8"; }
+const char *plat_os_version(void) { return "1.2.17"; }
 
 static plat_battery_t s_mock_bat = {
     .valid = true, .present = true, .usb = false, .charging = false, .percent = 82, .mv = 4020,
@@ -147,5 +147,21 @@ bool plat_battery_read(plat_battery_t *out)
 {
     if (!out) return false;
     *out = s_mock_bat;
+    return true;
+}
+
+static plat_storage_t s_mock_sto = {
+    .valid = true,
+    .slot_total = 0xA00000, /* 10.0 MB max-slot layout */
+    .slot_used  = 766912,
+    .slot_free  = 0xA00000 - 766912,
+    .factory_total = 0x180000,
+    .factory_used  = 1011456,
+    .ota_slots  = 1,
+};
+bool plat_storage_read(plat_storage_t *out)
+{
+    if (!out) return false;
+    *out = s_mock_sto;
     return true;
 }

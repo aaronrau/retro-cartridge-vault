@@ -135,8 +135,70 @@ const esp_partition_t *cartlib_next_install_partition(uint8_t *slot_out)
     cartlib_installed_t cur = {0};
     uint8_t next_slot = 0;
     if (cartlib_get_installed(&cur) && cur.valid && cur.slot == 0) next_slot = 1;
+    const esp_partition_t *p = ota_part_by_slot(next_slot);
+    if (!p) {
+        /* Single-slot max-capacity layout (10 MB ota_0 + permanent factory Library OS) */
+        next_slot = 0;
+        p = ota_part_by_slot(0);
+    }
     if (slot_out) *slot_out = next_slot;
-    return ota_part_by_slot(next_slot);
+    return p;
+}
+
+static uint32_t part_app_image_size(const esp_partition_t *p)
+{
+    if (!p) return 0;
+    uint8_t hdr[24];
+    if (esp_partition_read(p, 0, hdr, sizeof(hdr)) != ESP_OK || hdr[0] != 0xE9) return 0;
+    uint8_t segs = hdr[1];
+    uint8_t hash_appended = hdr[23];
+    if (segs == 0 || segs > 16) return 0;
+
+    uint32_t off = 24;
+    for (uint8_t i = 0; i < segs; i++) {
+        uint8_t sh[8];
+        if (off + sizeof(sh) > p->size) return 0;
+        if (esp_partition_read(p, off, sh, sizeof(sh)) != ESP_OK) return 0;
+        uint32_t dlen = (uint32_t)sh[4] | ((uint32_t)sh[5] << 8)
+                      | ((uint32_t)sh[6] << 16) | ((uint32_t)sh[7] << 24);
+        if (dlen > p->size || off + 8u + dlen > p->size) return 0;
+        off += 8u + dlen;
+    }
+    off = (off + 16u) & ~15u; /* 0..15 pad bytes + 1 checksum byte */
+    if (hash_appended == 1) off += 32u;
+    if (off > p->size) off = p->size;
+    return off;
+}
+
+bool cartlib_storage_info(cartlib_storage_t *out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+
+    const esp_partition_t *p0  = ota_part_by_slot(0);
+    const esp_partition_t *p1  = ota_part_by_slot(1);
+    const esp_partition_t *fac = esp_partition_find_first(
+        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+
+    out->ota_slots = (uint8_t)((p0 ? 1 : 0) + (p1 ? 1 : 0));
+    if (fac) {
+        out->factory_total = fac->size;
+        out->factory_used  = part_app_image_size(fac);
+    }
+
+    const esp_partition_t *active = p0 ? p0 : p1;
+    cartlib_installed_t ci = {0};
+    if (cartlib_get_installed(&ci) && ci.valid) {
+        const esp_partition_t *ip = ota_part_by_slot(ci.slot);
+        if (ip) active = ip;
+    }
+    if (active) {
+        out->slot_total = active->size;
+        out->slot_used  = ci.valid ? part_app_image_size(active) : 0;
+        out->slot_free  = (out->slot_total > out->slot_used) ? (out->slot_total - out->slot_used) : 0;
+        return true;
+    }
+    return false;
 }
 
 bool cartlib_get_installed(cartlib_installed_t *out)

@@ -47,8 +47,20 @@ bool cartlib_get_installed(cartlib_installed_t *out);
 /* Persist newly installed cartridge info after a verified OTA download. */
 esp_err_t cartlib_set_installed(const char *id, const char *ver, const char *sha, uint8_t slot);
 
-/* Pick the inactive OTA slot (ota_0/ota_1) so failed downloads never corrupt the installed game. */
+/* Pick the inactive OTA slot (ota_0/ota_1), or ota_0 on single-slot 10 MB max-capacity boards. */
 const esp_partition_t *cartlib_next_install_partition(uint8_t *slot_out);
+
+typedef struct {
+    uint32_t slot_total;    /* max game slot bytes (1.5 MB standard or 10.0 MB max-slot) */
+    uint32_t slot_used;     /* installed game image bytes in active slot (0 if empty) */
+    uint32_t slot_free;     /* free bytes inside the active game slot (slot_total - slot_used) */
+    uint32_t factory_total; /* factory (Library OS) partition size in bytes */
+    uint32_t factory_used;  /* Library OS image bytes in factory */
+    uint8_t  ota_slots;     /* 1 = 10 MB max-slot layout, 2 = standard dual-slot layout */
+} cartlib_storage_t;
+
+/* Inspect live flash partition table & installed image sizes at runtime. */
+bool cartlib_storage_info(cartlib_storage_t *out);
 
 /* Read/write Wi-Fi credentials and Retro Cartridge server URL in NVS. */
 bool cartlib_get_net(cartlib_net_t *out);

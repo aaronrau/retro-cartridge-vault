@@ -351,6 +351,25 @@ const ICONS_SVG = [
     "KKKKKKKKKKKKKKKK",
     "KKKKKKKKKKKKKKKK",
   ], "K"),
+  // 19: Bomb Blitz (Retro Chibi Bomber, Sizzling Cartoon Bomb & Blazing Cross Flame)
+  pxIconSvg([
+    "ggggggggggYggYgg",
+    "gGGGGGGGGGgWYggG",
+    "gGggKKggggYOWYgG",
+    "gGgKWWKgggYOKggG",
+    "gGKWWWWKggKKKggG",
+    "gGKCKCKKgKDDDKgG",
+    "gGgKKKKgKDWWDDKg",
+    "gGgcWWcgKDWDDDKg",
+    "gGgKKKKgKDDDDDKg",
+    "gGgROORgKDDDDDKg",
+    "gGROYYORKDDDDDKg",
+    "gGRYWYORKKDDDKgG",
+    "gGROYYORggKKKggG",
+    "gGgROORggggggggG",
+    "gGGGGGGGGGGGGGGG",
+    "gggggggggggggggg",
+  ], "g"),
 ];
 
 function esc(s) {
@@ -1054,6 +1073,14 @@ const HERO_SCREENS = [
     img: "/previews/pocketwatch.png",
     dl: "/api/games/pocketwatch.bin",
     dlLabel: "DOWNLOAD POCKET WATCH .BIN",
+  },
+  {
+    id: "bombblitz",
+    title: "BOMB BLITZ v1.0.0",
+    sub: "16-Bit Retro Multiplayer Bomberman Arena: 1-2P Wireless BLE Watch-to-Watch VS & Co-Op, 4-Bomber Battle Royale, Chain Explosions, Bomb Kick, 6 Power-Ups, Sudden Death Spiral Walls & 4 Retro Themes!",
+    img: "/previews/bombblitz.png",
+    dl: "/api/games/bombblitz.bin",
+    dlLabel: "DOWNLOAD BOMB BLITZ .BIN",
   },
 ];
 
