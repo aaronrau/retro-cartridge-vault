@@ -1,3 +1,8 @@
+# macOS / local build junk (never commit)
+.DS_Store
+**/.DS_Store
+*.dSYM/
+
 # Flash backups & local hardware dumps (never commit)
 backups/
 boards/
