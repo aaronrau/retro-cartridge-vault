@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "1.2.17",
+  "library_version": "1.2.18",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -19,7 +19,7 @@
       "is_new_update": true,
       "size": 787968,
       "sha256": "cc88829f496fcdbbf0eb892e576cd4d314ba468f452fe0d66d79915d49a043b9",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
         "SUNNY FOREST WILDLIFE",
@@ -119,7 +119,7 @@
       "is_new_update": true,
       "size": 747088,
       "sha256": "c0658088300b3df9b11d6988752843d7c0d943ac1133faaa768976041a3a851d",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "PIXEL ART ARCADE KARTS",
         "HOLD PWR = POWER OFF",
@@ -193,7 +193,7 @@
       "is_new_update": true,
       "size": 757280,
       "sha256": "f8420163c04f699942b75c203cdfa1648e82de8183621e87e4e005086cc67af9",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "ISO 3D CITY + OUTFITS",
         "HOLD PWR = POWER OFF",
@@ -259,7 +259,7 @@
       "is_new_update": true,
       "size": 776544,
       "sha256": "42f5881f01c7be12d304d66129bc3be1bcbf4978b42173b9014c4d57eb63e9b7",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "2.5D HD-2D JRPG",
         "HOLD PWR = POWER OFF",
@@ -324,7 +324,7 @@
       "is_new_update": true,
       "size": 758880,
       "sha256": "d16a984af79c9ca72f7684213eb19219925160141a523a72a855c557066207de",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "DRINKS STRAW CHARGING",
         "3-BTN TAMAGOTCHI EVO",
@@ -399,7 +399,7 @@
       "is_new_update": true,
       "size": 704032,
       "sha256": "c7192f333d6b93af969bfea7efa0f426def0d711d29b56f255c51597485b055c",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "HOLD PWR = POWER OFF",
         "4 HEROES+TAXI+BOTS",
@@ -467,7 +467,7 @@
       "is_new_update": true,
       "size": 767104,
       "sha256": "f914b5d4af9748d53074b20fb3d2e3f7030cd5da5f980fc1ab219d4330b65f11",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "GYRO MOVE+TAP ATK+MAP",
         "FIXED AMOLED COLORS",
@@ -534,7 +534,7 @@
       "is_new_update": true,
       "size": 757648,
       "sha256": "8e8b323aec3dc1eb1b37da8bd6d6c3d20688037358259a5baadddb6957e18218",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "RETRO PIXEL STARSHIPS",
         "4 ASYMMETRIC SHIPS",
@@ -585,7 +585,7 @@
       "is_new_update": true,
       "size": 745696,
       "sha256": "b64d6d0ee58f8bae1d81d2d9a1bfbd323ca7f35b9d339772a0d1d1e5002732b3",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "ISO 3D STEALTH PUZZLE",
         "7 ESCALATING HEISTS",
@@ -627,7 +627,7 @@
       "is_new_update": true,
       "size": 911456,
       "sha256": "41b02caefe20cafa567e0315fc3735138b3854b7de9ca0ce3258d585ad6bdddc",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
         "12 ANIME COMEDY EPS",
@@ -678,7 +678,7 @@
       "is_new_update": true,
       "size": 513280,
       "sha256": "08f6406f054a2b3bc79dde91457288eda5f603a701e5a1a639cdfcb756c31572",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "64X64 COLORMAP+DUALCPU",
         "CUSTOM 232X232 3D HD",
@@ -729,7 +729,7 @@
       "is_new_update": true,
       "size": 494288,
       "sha256": "80b9ba122ed6f9cb6ba84af0ffe988b579ec24cc6e2bab4ac69ae97901272bf1",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "2X LARGER SHARP UI TEX",
         "NATIVE 464X464 RGB565",
@@ -780,7 +780,7 @@
       "is_new_update": true,
       "size": 437616,
       "sha256": "a819d2940a7feaa8a023ae423f6b7d0bc7c050c8b5b0ad819b55bc3226d8aba2",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "CIRCULAR DISCO TETRIS",
         "5-VOICE FUNK SYNTH",
@@ -822,7 +822,7 @@
       "is_new_update": true,
       "size": 723152,
       "sha256": "f36318d1d70970cd80926fef9d4144e70452e6b58436aba335d84c38f3d0cc4a",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "2P BLE WATCH DUELS!",
         "2P SAME-WATCH TABLETOP",
@@ -864,7 +864,7 @@
       "is_new_update": true,
       "size": 731584,
       "sha256": "41ac12b0f1a49a7efb6613970886a1570384de9f77c5ec9c842d93334611c35f",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "HAMSTER & BIRD CO-OP!",
         "2P BLE WATCH-TO-WATCH",
@@ -906,7 +906,7 @@
       "is_new_update": true,
       "size": 711696,
       "sha256": "f341f93a7c1d9413f67af92c50421927ea036d157420367ef3f1f8a4817c36fe",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "WAV2VEC2 DISTILLED AI ",
         "32 GAGS + ALGO TUNER",
@@ -966,7 +966,7 @@
       "is_new_update": true,
       "size": 430976,
       "sha256": "c94217fb8a674b320b0384ae00bf54fed616f54c70f1bd4e15027009319c48ac",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "SCREEN DIMMER (5 LVLS)",
         "CAT-PLAY MOUSE CHASE",
@@ -1017,7 +1017,7 @@
       "is_new_update": true,
       "size": 1298736,
       "sha256": "994a239632d6f3e8b8f183ab94edbfbc8aad459a0bf4794c4281d64d2eb5eedf",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "TRUE NATIVE 464X464",
         "PATH-TRACED MATCAPS",
@@ -1059,7 +1059,7 @@
       "is_new_update": true,
       "size": 924144,
       "sha256": "d0df397d56ee0247af4d37802e4d89acd40ba67c72154a17bb73f3f465f6a0dc",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "NEW ROMA ANTIQUA THEME",
         "NEW RETRO 1978 THEME",
@@ -1167,7 +1167,7 @@
       "is_new_update": true,
       "size": 766912,
       "sha256": "3750e927d947a204f04639690765802e9e49677f79ef758288331508a6078080",
-      "updated_at": "2026-12-21",
+      "updated_at": "2026-12-23",
       "device_notes": [
         "2P BLE VS & CO-OP!",
         "4-BOMBER BATTLE CUP",
@@ -1192,8 +1192,115 @@
           ]
         }
       ]
+    },
+    {
+      "id": "acecourt",
+      "name": "Ace Court",
+      "tagline": "Retro 2D-HD single & multiplayer tennis: true 3D perspective court & ball physics, 1P Grand Slam Cup, 2P BLE watch-to-watch mirrored play & 2P Tabletop across Grass, Clay & Tokyo Night!",
+      "genre": "SPORTS 1-2P BLE",
+      "players": "1-2P BLE",
+      "project_dir": "games/sports/acecourt",
+      "version": "1.6.1",
+      "shell": 3,
+      "icon": 20,
+      "shell_hex": "#36b868",
+      "shell_dark": "#1a6e3c",
+      "accent_hex": "#ffd63e",
+      "is_new_update": true,
+      "size": 825920,
+      "sha256": "e644ef1fa485f99fd5a3bada6ca1541b210b305ecf0cb656a73cd2c9d5ac75fc",
+      "updated_at": "2026-12-23",
+      "device_notes": [
+        "FAST GYRO + 402PX NET",
+        "WIDE COURT + BALL SYNC",
+        "AUTO HIT + PRO STANCE",
+        "CLEAR NET + MID RKT",
+        "HIGH COURT + MID RKT"
+      ],
+      "whats_new": [
+        "Upgraded IMU gyro polling to 100 Hz with ultra-responsive direct velocity steering (0.24s court cross) and widened the retro court & net to 402px edge-to-edge!",
+        "Lowered and widened the retro court & net across the watch equator, aligned the racket head 1:1 with the ball strike zone & touch X, and added live racket-to-ball tracking with reliable auto-return!",
+        "Natural retro athletic stance with Forehand (right) / Backhand (left) alignment, direct 1:1 touch positioning, auto strike-depth tracking, and reliable automatic hit-back rallies!",
+        "Raised court, net, opponent & stadium cleanly above the centered player racket so the net is 100% unobstructed, with crisp retro 16-bit sprites and auto forehand/backhand switching!"
+      ],
+      "history": [
+        {
+          "version": "1.6.1",
+          "date": "2026-12-23",
+          "title": "Update v1.6.1",
+          "changes": [
+            "Upgraded IMU gyro polling to 100 Hz with ultra-responsive direct velocity steering (0.24s court cross) and widened the retro court & net to 402px edge-to-edge!"
+          ]
+        },
+        {
+          "version": "1.6.0",
+          "date": "2026-12-23",
+          "title": "Update v1.6.0",
+          "changes": [
+            "Lowered and widened the retro court & net across the watch equator, aligned the racket head 1:1 with the ball strike zone & touch X, and added live racket-to-ball tracking with reliable auto-return!"
+          ]
+        },
+        {
+          "version": "1.5.0",
+          "date": "2026-12-23",
+          "title": "Update v1.5.0",
+          "changes": [
+            "Natural retro athletic stance with Forehand (right) / Backhand (left) alignment, direct 1:1 touch positioning, auto strike-depth tracking, and reliable automatic hit-back rallies!"
+          ]
+        },
+        {
+          "version": "1.4.1",
+          "date": "2026-12-23",
+          "title": "Update v1.4.1",
+          "changes": [
+            "Raised court, net, opponent & stadium cleanly above the centered player racket so the net is 100% unobstructed, with crisp retro 16-bit sprites and auto forehand/backhand switching!"
+          ]
+        },
+        {
+          "version": "1.4.0",
+          "date": "2026-12-23",
+          "title": "Update v1.4.0",
+          "changes": [
+            "Raised retro 16-bit court & net higher on screen, centered bottom-anchored player racket at watch middle, and added automatic forehand/backhand switching across court sides!"
+          ]
+        },
+        {
+          "version": "1.3.0",
+          "date": "2026-12-23",
+          "title": "Update v1.3.0",
+          "changes": [
+            "Restored authentic 16-bit retro pixel-art style at native 464x464 with hand-crafted 24x34 pixel-art athlete sprites, midpoint ~14.8 deg broadcast camera angle, and ~156px heroic players!"
+          ]
+        },
+        {
+          "version": "1.2.0",
+          "date": "2026-12-23",
+          "title": "Update v1.2.0",
+          "changes": [
+            "Dropped camera to low ~11.4 deg court-level angle behind the baseline with taller net & soaring ball arcs, and doubled athlete size (~205px near, ~100px far) with sleek HD detail and X-ray ball visibility!"
+          ]
+        },
+        {
+          "version": "1.1.0",
+          "date": "2026-12-23",
+          "title": "Update v1.1.0",
+          "changes": [
+            "Upgraded to native 464x464 16-bit RGB565 HD rendering, >2x larger sculpted athletes, lower ~18.5 deg broadcast camera angle, and high-visibility optic tennis ball with tapered 3D arc trail and non-blocking banners!"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "title": "Initial Release \u2014 Retro 2D-HD Single & Multiplayer Tennis",
+          "changes": [
+            "True 3D perspective ball & court physics with authentic 0-15-30-40-DEUCE-AD-GAME scoring, surface-specific bounce characteristics (London Grass, Paris Clay, Tokyo Neon Night), predicted landing ring, dust puffs & golden Overhead Smash charge gauge",
+            "1P 3-Stage Grand Slam Cup & Quick Match vs 3-tier AI, 2P Wireless BLE Watch-to-Watch mirrored multiplayer (40 Hz coalesced state sync), and 2P Same-Watch face-to-face Tabletop mode",
+            "Watch-native touch/drag + QMI8658 auto-zeroed gyro movement, swipe-up Topspin/Smash + swipe-down Lob + friendly auto-return assist, 16 kHz custom tennis SFX & upbeat Grand Slam chiptune soundtrack"
+          ]
+        }
+      ]
     }
   ],
-  "library_size": 1013648,
-  "library_sha256": "d1639d3768804fdf5604c9699ccf14e3789e9c0ce3edbecb4e1cc7fdcd1bb30f"
+  "library_size": 1014112,
+  "library_sha256": "ea441d9ddf6192161f030035ab01d08483dd832e89d4c818c8037e5dd779b1a3"
 }

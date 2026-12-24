@@ -370,6 +370,25 @@ const ICONS_SVG = [
     "gGGGGGGGGGGGGGGG",
     "gggggggggggggggg",
   ], "g"),
+  // 20: Ace Court (2D-HD Emerald Tennis Court, Classic Strung Racket & Glowing Tennis Ball)
+  pxIconSvg([
+    "gggggggggggggggg",
+    "gGWWGGGGGGKKKGGg",
+    "gGWGGKKKGGKYWYKg",
+    "gGWGKRCRKGYWWYYK",
+    "gGWKRWCWRKYYYYYK",
+    "gGWKRCWCRKKYYYKg",
+    "gGWKRWCWRKGKKKgg",
+    "gWWWKRRRKWWSWSWg",
+    "gGWGGKRKGGSWSWSg",
+    "gGWGGGKoKGGGGGGg",
+    "gGWGGGGKoOKGGGGg",
+    "gGWGGGGGKoOKGGGg",
+    "gGWGGGGGGKoOKGGg",
+    "gGWGGGGGGGKKGGGg",
+    "gGWWWWWWWWWWWWGg",
+    "gggggggggggggggg",
+  ], "g"),
 ];
 
 function esc(s) {
@@ -1081,6 +1100,14 @@ const HERO_SCREENS = [
     img: "/previews/bombblitz.png",
     dl: "/api/games/bombblitz.bin",
     dlLabel: "DOWNLOAD BOMB BLITZ .BIN",
+  },
+  {
+    id: "acecourt",
+    title: "ACE COURT v1.6.1",
+    sub: "Native 464x464 Retro 16-Bit Tennis: 1P 3-Stage Grand Slam Cup, 2P Wireless BLE Watch-to-Watch & 2P Tabletop across London Grass, Paris Clay & Tokyo Neon Night with 100 Hz gyro & auto-return!",
+    img: "/previews/acecourt.png",
+    dl: "/api/games/acecourt.bin",
+    dlLabel: "DOWNLOAD ACE COURT .BIN",
   },
 ];
 

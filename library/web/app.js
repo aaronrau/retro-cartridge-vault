@@ -373,6 +373,25 @@ const ICONS_SVG = [
     "gGGGGGGGGGGGGGGG",
     "gggggggggggggggg",
   ], "g"),
+  // 20: Ace Court (2D-HD Emerald Tennis Court, Classic Strung Racket & Glowing Tennis Ball)
+  pxIconSvg([
+    "gggggggggggggggg",
+    "gGWWGGGGGGKKKGGg",
+    "gGWGGKKKGGKYWYKg",
+    "gGWGKRCRKGYWWYYK",
+    "gGWKRWCWRKYYYYYK",
+    "gGWKRCWCRKKYYYKg",
+    "gGWKRWCWRKGKKKgg",
+    "gWWWKRRRKWWSWSWg",
+    "gGWGGKRKGGSWSWSg",
+    "gGWGGGKoKGGGGGGg",
+    "gGWGGGGKoOKGGGGg",
+    "gGWGGGGGKoOKGGGg",
+    "gGWGGGGGGKoOKGGg",
+    "gGWGGGGGGGKKGGGg",
+    "gGWWWWWWWWWWWWGg",
+    "gggggggggggggggg",
+  ], "g"),
 ];
 
 function esc(s) {

@@ -1,0 +1,128 @@
+# ACE COURT — Comprehensive 2D-HD Tennis Showcase & Automated Verification Scenario
+wait 0.4
+expect_st 0
+snap title
+
+# 1. Start 1P Grand Slam Cup on London Emerald Grass (tap 1P GRAND SLAM CUP button)
+tap 232 252
+wait 0.1
+expect_st 2
+expect_court 0
+# Serve & run a crisp live rally so we capture sunlit grass gameplay + Vault 464x464 hero preview!
+auto_rally 3.2
+status
+expect_rally_ge 2
+snap grass_rally
+preview preview_464.png
+
+# 2. Paris Terracotta Clay + Maya + High Lob / Rally
+set court 1
+set char 1
+expect_court 1
+auto_rally 2.6
+status
+snap clay_rally
+
+# 3. Tokyo Neon Night + Bruno + Power Smash under Floodlights!
+set court 2
+set char 2
+expect_court 2
+auto_rally 2.6
+status
+snap night_smash
+
+# 4. Pause Modal (verify circular modal r=108 with zero corner clipping!)
+pwr
+expect_st 3
+snap pause_modal
+pwr
+expect_st 2
+
+# 5. 2P Same-Watch Tabletop Mode (verify top-half P2 touch control + left-side forehand stance!)
+set court 0
+set mode 2
+wait 1.6
+tap 140 340
+wait 0.55
+tap 232 200
+wait 0.45
+status
+snap tabletop_2p
+
+# 6. 2P Wireless BLE Lobby & Mirrored Guest Protocol Sync!
+set mode 3
+wait 0.5
+expect_st 1
+snap ble_lobby
+ble_guest_test
+status
+expect_st 2
+expect_court 2
+snap ble_guest
+
+# 7. Complete Full 3-Stage Grand Slam Cup -> Verify Round Progression & Champion Trophy!
+set mode 1
+set court 0
+# Win Round 0 (London Grass: 2 games = 8 points)
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 2.4
+# Should automatically advance to Round 1 (Paris Clay)!
+expect_st 2
+expect_court 1
+# Win Round 1 (Paris Clay)
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 2.4
+# Should automatically advance to Round 2 (Tokyo Night Grand Final)!
+expect_st 2
+expect_court 2
+# Win Round 2 Final -> CHAMPION Trophy Screen!
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 1.8
+set point 0
+wait 2.3
+expect_st 4
+expect_cups_ge 1
+status
+snap champion
+
+sheet 01_acecourt_showcase.png 3

@@ -364,7 +364,7 @@ static bool fetch_catalog_from(const char *base_url)
         g->shell = cJSON_IsNumber(jsh) ? (uint8_t)jsh->valueint : (uint8_t)(count & 7);
 
         cJSON *jic = cJSON_GetObjectItem(it, "icon");
-        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 20);
+        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 21);
         if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
         else if (!strcmp(g->id, "cryptrush")) { g->shell = 6; g->icon = 6; }
         else if (!strcmp(g->id, "warpdrift")) { g->shell = 7; g->icon = 7; }
@@ -375,6 +375,7 @@ static bool fetch_catalog_from(const char *base_url)
         else if (!strcmp(g->id, "gamedemo")) { g->shell = 2; g->icon = 17; }
         else if (!strcmp(g->id, "pocketwatch")) { g->shell = 1; g->icon = 18; }
         else if (!strcmp(g->id, "bombblitz")) { g->shell = 0; g->icon = 19; }
+        else if (!strcmp(g->id, "acecourt")) { g->shell = 3; g->icon = 20; }
 
         cJSON *jnotes = cJSON_GetObjectItem(it, "notes");
         g->note_n = 0;

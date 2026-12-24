@@ -61,7 +61,7 @@ static void blit_icon16(const band_t *B, int ox, int oy, const char *const rows[
 static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
 {
     if (oy >= B->y1 || oy + 16 <= B->y0) return;
-    switch (icon % 20) {
+    switch (icon % 21) {
     case 0: { /* MONSTER VALE: 2D-HD JRPG Pyrokit Fire Fox on Emerald Meadow */
         static const char *const MV_ICON[16] = {
             "..KK.....KK.....",
@@ -448,6 +448,28 @@ static void draw_cart_icon(const band_t *B, uint8_t icon, int ox, int oy)
             "gggggggggggggggg",
         };
         blit_icon16(B, ox, oy, BB_ICON);
+        break;
+    }
+    case 20: { /* ACE COURT: 2D-HD Emerald Tennis Court, Classic Strung Racket & Glowing Tennis Ball */
+        static const char *const AC_ICON[16] = {
+            "gggggggggggggggg",
+            "gGWWGGGGGGKKKGGg",
+            "gGWGGKKKGGKYWYKg",
+            "gGWGKRCRKGYWWYYK",
+            "gGWKRWCWRKYYYYYK",
+            "gGWKRCWCRKKYYYKg",
+            "gGWKRWCWRKGKKKgg",
+            "gWWWKRRRKWWSWSWg",
+            "gGWGGKRKGGSWSWSg",
+            "gGWGGGKoKGGGGGGg",
+            "gGWGGGGKoOKGGGGg",
+            "gGWGGGGGKoOKGGGg",
+            "gGWGGGGGGKoOKGGg",
+            "gGWGGGGGGGKKGGGg",
+            "gGWWWWWWWWWWWWGg",
+            "gggggggggggggggg",
+        };
+        blit_icon16(B, ox, oy, AC_ICON);
         break;
     }
     default: /* GENERIC RETRO GAME STAR */

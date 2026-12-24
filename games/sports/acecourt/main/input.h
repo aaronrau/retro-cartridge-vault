@@ -1,0 +1,8 @@
+#pragma once
+#include <stdbool.h>
+#include "esp_err.h"
+#include "game.h"
+
+esp_err_t input_start(void);
+void      input_last_touch(int *x, int *y, bool *down, int *count);
+bool      input_motion(game_motion_t *out);

@@ -128,6 +128,7 @@ static void seed_offline_slot_entry(void)
     else if (!strcmp(g->id, "gamedemo"))    { g->shell = 2; g->icon = 17; }
     else if (!strcmp(g->id, "pocketwatch")) { g->shell = 1; g->icon = 18; }
     else if (!strcmp(g->id, "bombblitz"))   { g->shell = 0; g->icon = 19; }
+    else if (!strcmp(g->id, "acecourt"))    { g->shell = 3; g->icon = 20; }
     else                                    { g->shell = 7; g->icon = 15; }
     snprintf(g->notes[0], sizeof(g->notes[0]), "OFFLINE CARTRIDGE");
     snprintf(g->notes[1], sizeof(g->notes[1]), "HOLD TOUCH: WIFI");

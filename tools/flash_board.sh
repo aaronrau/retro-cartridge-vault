@@ -40,7 +40,8 @@ case "$TARGET" in
     gamedemo)    GAME="games/demo/gamedemo" ;;
     pocketwatch) GAME="games/sim/pocketwatch" ;;
     bombblitz)   GAME="games/arcade/bombblitz" ;;
-    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica|discodrop|pingpong|hamstersky|ventbuddy|pawpounce|gamedemo|pocketwatch|bombblitz]"; exit 1 ;;
+    acecourt)    GAME="games/sports/acecourt" ;;
+    *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica|discodrop|pingpong|hamstersky|ventbuddy|pawpounce|gamedemo|pocketwatch|bombblitz|acecourt]"; exit 1 ;;
 esac
 
 PORT="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${MAC}-if00"
