@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include "esp_err.h"
 #include "esp_partition.h"
+#include "cart_avatar.h"
+#include "cart_parkcode.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -85,6 +87,49 @@ bool cartlib_combo_tick(bool boot_down, bool pwr_down, int64_t now_us);
 /* Check or erase a game's dedicated persistent save partition (pet/mon/kart/lamp/city). */
 bool      cartlib_has_save(const char *game_id);
 esp_err_t cartlib_wipe_save(const char *game_id);
+
+/* Registered cross-game Retro Pixel Avatar persisted in NVS (shared across all games). */
+bool      cartlib_get_avatar(cart_avatar_t *out);
+esp_err_t cartlib_set_avatar(const cart_avatar_t *in);
+bool      cartlib_has_registered_avatar(void);
+
+/* Deterministic 16-bit watch Node ID derived from eFuse MAC. */
+uint16_t  cartlib_node_id(void);
+
+/* Active 10-player ParkLink session handoff so booted games know the player's party & room code. */
+typedef enum {
+    CART_LINK_NONE = 0,
+    CART_LINK_BLE  = 1,
+    CART_LINK_LAN  = 2,
+    CART_LINK_WAN  = 3,
+    CART_LINK_NET  = 4,
+} cart_link_tier_t;
+
+typedef struct {
+    uint16_t node_id;
+    uint32_t avatar_dna;
+    char     name[CART_AVATAR_NAME_MAX];
+    uint8_t  slot;       /* 0 = host, 1..9 = guests */
+    uint8_t  transport;  /* cart_link_tier_t */
+} cart_party_member_t;
+
+typedef struct {
+    uint32_t            magic;      /* 0x31545250 "PRT1" */
+    bool                active;
+    bool                is_host;
+    uint8_t             transport;  /* cart_link_tier_t */
+    uint8_t             local_slot; /* 0..9 */
+    uint8_t             count;      /* 1..PARK_MAX_PLAYERS */
+    uint16_t            room_id;
+    uint32_t            host_ipv4;
+    uint16_t            host_port;
+    char                room_code[PARK_CODE_LEN];
+    char                target_game[24];
+    cart_party_member_t members[PARK_MAX_PLAYERS];
+} cart_party_handoff_t;
+
+bool      cartlib_get_party_handoff(cart_party_handoff_t *out);
+esp_err_t cartlib_set_party_handoff(const cart_party_handoff_t *in);
 
 #ifdef __cplusplus
 }

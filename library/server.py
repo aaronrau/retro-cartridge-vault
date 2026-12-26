@@ -37,6 +37,10 @@ START_TIME = time.time()
 
 DEVICES_LOCK = threading.Lock()
 DEVICES = {}  # mac -> dict
+PARTY_LOCK = threading.Lock()
+PARTY_ROOMS = {}  # code -> { node_id(int): {..., seen_at} }
+PARTY_MAX_PLAYERS = 10
+PARTY_TTL_S = 25.0
 SHA_CACHE_LOCK = threading.Lock()
 SHA_CACHE = {}  # str(path) -> (mtime_ns, size, sha256)
 
@@ -228,18 +232,26 @@ class RetroHandler(BaseHTTPRequestHandler):
                 if not bp:
                     continue
                 live_sz, live_sha = live_file_info(bp)
-                out_games.append({
+                item = {
                     "id": g["id"],
                     "name": g["name"].upper()[:22],
                     "genre": g.get("genre", "RETRO GAME").upper()[:18],
                     "ver": g["version"],
                     "size": live_sz,
                     "sha256": live_sha,
-                    "shell": int(g.get("shell", 0)),
-                    "icon": int(g.get("icon", 0)),
                     "bin": f"/api/games/{g['id']}.bin",
                     "notes": [n.upper()[:22] for n in g.get("device_notes", [])[:5]],
-                })
+                }
+                if g.get("shell") is not None:
+                    item["shell"] = int(g["shell"])
+                if g.get("icon") is not None:
+                    item["icon"] = int(g["icon"])
+                art = g.get("icon16")
+                if isinstance(art, list) and len(art) == 16 and all(isinstance(r, str) and len(r) == 16 for r in art):
+                    item["icon16"] = "".join(art)
+                elif isinstance(art, str) and len(art) == 256:
+                    item["icon16"] = art
+                out_games.append(item)
             return self.send_json({
                 "lib_ver": cat.get("library_version", "1.0.0"),
                 "server_ts": int(time.time()),
@@ -362,6 +374,58 @@ class RetroHandler(BaseHTTPRequestHandler):
                 }
             print(f"[watch] check-in {mac} slot={body.get('slot_id') or 'empty'}@{body.get('slot_ver') or '-'}")
             return self.send_json({"ok": True})
+
+        if parsed.path == "/api/party":
+            now = time.time()
+            xff = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            pub_ip = xff or self.client_address[0]
+            if pub_ip.startswith("::ffff:"):
+                pub_ip = pub_ip[7:]
+            action = str(body.get("action", "sync")).strip().lower()
+            code = str(body.get("code", "")).strip().upper()[:12]
+            if action == "whoami" or not code:
+                return self.send_json({"ok": True, "public_ip": pub_ip, "players": []})
+            nid = int(body.get("id", 0) or 0) & 0xFFFF
+            with PARTY_LOCK:
+                room = PARTY_ROOMS.setdefault(code, {})
+                for k in list(room.keys()):
+                    if now - room[k].get("seen_at", 0) > PARTY_TTL_S:
+                        del room[k]
+                if action == "leave":
+                    room.pop(nid, None)
+                elif nid > 0:
+                    if nid in room or len(room) < PARTY_MAX_PLAYERS:
+                        room[nid] = {
+                            "id": nid,
+                            "room": int(body.get("room", 0) or 0) & 0xFFFF,
+                            "host": bool(body.get("host", False)),
+                            "name": str(body.get("name", "GUEST"))[:9].upper(),
+                            "dna": int(body.get("dna", 0) or 0) & 0xFFFFFFFF,
+                            "x": int(body.get("x", 384) or 384),
+                            "y": int(body.get("y", 368) or 368),
+                            "dir": int(body.get("dir", 0) or 0) & 3,
+                            "emote": int(body.get("emote", 0) or 0) & 3,
+                            "ride": int(body.get("ride", 31) or 31) & 31,
+                            "sride": int(body.get("sride", 31) or 31) & 31,
+                            "sseq": int(body.get("sseq", 0) or 0) & 255,
+                            "lan_ip": str(body.get("lan_ip", ""))[:15],
+                            "seen_at": now,
+                        }
+                if not room:
+                    PARTY_ROOMS.pop(code, None)
+                    players = []
+                else:
+                    players = [
+                        {k: v for k, v in p.items() if k != "seen_at"}
+                        for p in room.values()
+                    ]
+            return self.send_json({
+                "ok": True,
+                "public_ip": pub_ip,
+                "code": code,
+                "max_players": PARTY_MAX_PLAYERS,
+                "players": players,
+            })
 
         if parsed.path == "/api/publish_note":
             gid = str(body.get("id", "")).strip()

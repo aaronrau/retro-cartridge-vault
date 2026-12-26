@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cartlib.h"
+#include "park_net_esp.h"
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
@@ -49,8 +50,16 @@ typedef enum {
 } net_cmd_type_t;
 
 typedef struct {
+    char     id[24];
+    char     ver[16];
+    uint32_t size;
+    char     sha256[65];
+    char     bin_path[64];
+} net_install_t;
+
+typedef struct {
     net_cmd_type_t type;
-    lib_game_t     game;
+    net_install_t  inst;
     char           ssid[33];
     char           pass[65];
 } net_cmd_t;
@@ -88,6 +97,7 @@ static void push_status(void)
     snprintf(s_st.ssid, sizeof(s_st.ssid), "%.32s", s_cfg.ssid);
     snprintf(s_st.server_url, sizeof(s_st.server_url), "%.95s", s_cfg.server_url);
     lib_on_net_status(&s_st);
+    park_net_esp_set_network(s_st.wifi == WIFI_CONNECTED, s_st.ip, s_cfg.server_url);
 }
 
 static void refresh_slot_info(void)
@@ -284,16 +294,31 @@ static void normalize_server_url(char *dst, size_t n, const char *raw)
     snprintf(dst, n, "%.95s", tmp);
 }
 
+static uint32_t fnv1a_id(const char *s)
+{
+    uint32_t h = 2166136261u;
+    if (!s) return h;
+    for (; *s; s++) {
+        h ^= (uint8_t)*s;
+        h *= 16777619u;
+    }
+    return h;
+}
+
 static bool fetch_catalog_from(const char *base_url)
 {
     char url[160];
     snprintf(url, sizeof(url), "%s/api/device/catalog.json", base_url);
 
-    char *body = heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!body) body = malloc(16384);
+    size_t body_cap = 65536;
+    char *body = heap_caps_malloc(body_cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!body) {
+        body_cap = 16384;
+        body = malloc(body_cap);
+    }
     if (!body) return false;
     body[0] = '\0';
-    http_buf_t hb = {.buf = body, .len = 0, .cap = 16384};
+    http_buf_t hb = {.buf = body, .len = 0, .cap = body_cap};
 
     esp_http_client_config_t hc = {
         .url = url,
@@ -330,7 +355,9 @@ static bool fetch_catalog_from(const char *base_url)
         return false;
     }
 
-    lib_game_t *list = calloc(LIB_MAX_GAMES, sizeof(lib_game_t));
+    lib_game_t *list = heap_caps_calloc(LIB_MAX_GAMES, sizeof(lib_game_t),
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!list) list = calloc(LIB_MAX_GAMES, sizeof(lib_game_t));
     if (!list) { cJSON_Delete(root); return false; }
     int count = 0;
 
@@ -360,22 +387,57 @@ static bool fetch_catalog_from(const char *base_url)
         if (cJSON_IsString(jbin)) snprintf(g->bin_path, sizeof(g->bin_path), "%.63s", jbin->valuestring);
         else snprintf(g->bin_path, sizeof(g->bin_path), "/api/games/%s.bin", g->id);
 
+        uint32_t h = fnv1a_id(g->id);
         cJSON *jsh = cJSON_GetObjectItem(it, "shell");
-        g->shell = cJSON_IsNumber(jsh) ? (uint8_t)jsh->valueint : (uint8_t)(count & 7);
+        g->shell = (cJSON_IsNumber(jsh) && jsh->valueint >= 0)
+                 ? (uint8_t)(jsh->valueint & 7) : (uint8_t)(h & 7u);
 
         cJSON *jic = cJSON_GetObjectItem(it, "icon");
-        g->icon = cJSON_IsNumber(jic) ? (uint8_t)jic->valueint : (uint8_t)(count % 21);
-        if (!strcmp(g->id, "gigawatt")) { g->shell = 5; g->icon = 5; }
-        else if (!strcmp(g->id, "cryptrush")) { g->shell = 6; g->icon = 6; }
-        else if (!strcmp(g->id, "warpdrift")) { g->shell = 7; g->icon = 7; }
-        else if (!strcmp(g->id, "nightheist")) { g->shell = 5; g->icon = 8; }
-        else if (!strcmp(g->id, "isekai")) { g->shell = 1; g->icon = 9; }
-        else if (!strcmp(g->id, "novawing")) { g->shell = 2; g->icon = 10; }
-        else if (!strcmp(g->id, "botanica")) { g->shell = 3; g->icon = 11; }
-        else if (!strcmp(g->id, "gamedemo")) { g->shell = 2; g->icon = 17; }
-        else if (!strcmp(g->id, "pocketwatch")) { g->shell = 1; g->icon = 18; }
-        else if (!strcmp(g->id, "bombblitz")) { g->shell = 0; g->icon = 19; }
-        else if (!strcmp(g->id, "acecourt")) { g->shell = 3; g->icon = 20; }
+        if (cJSON_IsNumber(jic) && jic->valueint >= 1 && jic->valueint < 21) {
+            g->icon = (uint8_t)jic->valueint;
+        } else {
+            /* Omitted, >=21, or legacy server default 0 on non-monvale games -> unique procedural arcade art! */
+            g->icon = LIB_ICON_AUTO;
+        }
+
+        /* Complete built-in game art map (fixes legacy Vercel icon wrapping on pingpong/hamstersky/ventbuddy/pawpounce!) */
+        if (!strcmp(g->id, "monvale"))           { g->shell = 0; g->icon = 0; }
+        else if (!strcmp(g->id, "minigp"))       { g->shell = 1; g->icon = 1; }
+        else if (!strcmp(g->id, "ringroad"))     { g->shell = 2; g->icon = 2; }
+        else if (!strcmp(g->id, "lamplight"))    { g->shell = 3; g->icon = 3; }
+        else if (!strcmp(g->id, "chomp"))        { g->shell = 4; g->icon = 4; }
+        else if (!strcmp(g->id, "gigawatt"))     { g->shell = 5; g->icon = 5; }
+        else if (!strcmp(g->id, "cryptrush"))    { g->shell = 6; g->icon = 6; }
+        else if (!strcmp(g->id, "warpdrift"))    { g->shell = 7; g->icon = 7; }
+        else if (!strcmp(g->id, "nightheist"))   { g->shell = 5; g->icon = 8; }
+        else if (!strcmp(g->id, "isekai"))       { g->shell = 1; g->icon = 9; }
+        else if (!strcmp(g->id, "novawing"))     { g->shell = 2; g->icon = 10; }
+        else if (!strcmp(g->id, "botanica"))     { g->shell = 3; g->icon = 11; }
+        else if (!strcmp(g->id, "discodrop"))    { g->shell = 5; g->icon = 12; }
+        else if (!strcmp(g->id, "pingpong"))     { g->shell = 6; g->icon = 13; }
+        else if (!strcmp(g->id, "hamstersky"))   { g->shell = 4; g->icon = 14; }
+        else if (!strcmp(g->id, "ventbuddy"))    { g->shell = 7; g->icon = 15; }
+        else if (!strcmp(g->id, "pawpounce"))    { g->shell = 4; g->icon = 16; }
+        else if (!strcmp(g->id, "gamedemo"))     { g->shell = 2; g->icon = 17; }
+        else if (!strcmp(g->id, "pocketwatch"))  { g->shell = 1; g->icon = 18; }
+        else if (!strcmp(g->id, "bombblitz"))    { g->shell = 0; g->icon = 19; }
+        else if (!strcmp(g->id, "acecourt"))     { g->shell = 3; g->icon = 20; }
+
+        /* Optional server-sent custom 16x16 pixel art (256-char string OR 16-row array) -> zero OS reflash! */
+        cJSON *jart = cJSON_GetObjectItem(it, "icon16");
+        if (cJSON_IsString(jart) && strlen(jart->valuestring) == 256) {
+            memcpy(g->icon16, jart->valuestring, 256);
+            g->icon16[256] = '\0';
+        } else if (cJSON_IsArray(jart) && cJSON_GetArraySize(jart) == 16) {
+            bool ok_art = true;
+            for (int r = 0; r < 16; r++) {
+                cJSON *jr = cJSON_GetArrayItem(jart, r);
+                if (!cJSON_IsString(jr) || strlen(jr->valuestring) < 16) { ok_art = false; break; }
+                memcpy(g->icon16 + r * 16, jr->valuestring, 16);
+            }
+            if (ok_art) g->icon16[256] = '\0';
+            else g->icon16[0] = '\0';
+        }
 
         cJSON *jnotes = cJSON_GetObjectItem(it, "notes");
         g->note_n = 0;
@@ -484,7 +546,7 @@ static esp_err_t on_ota_header(esp_http_client_event_t *evt)
 }
 
 /* --- Streaming HTTP OTA Installer into Inactive ota_0 / ota_1 Slot with SHA-256 Verification --- */
-static void do_install(const lib_game_t *g)
+static void do_install(const net_install_t *g)
 {
     if (!g || s_st.wifi != WIFI_CONNECTED || !s_cfg.server_url[0]) {
         lib_on_install_progress(INST_ERROR, 0, 0, "NO WIFI");
@@ -730,7 +792,7 @@ static void run_wifi_scan_internal(bool ensure_sta_started)
         if (ensure_sta_started) {
             esp_wifi_set_mode(WIFI_MODE_STA);
             esp_wifi_start();
-            esp_wifi_set_ps(WIFI_PS_NONE);
+            esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
         }
         esp_wifi_disconnect();
         vTaskDelay(pdMS_TO_TICKS(150));
@@ -1027,7 +1089,7 @@ static bool try_connect_sta_once(const char *ssid, const char *pass, int timeout
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
     ESP_ERROR_CHECK(esp_wifi_start());
-    esp_wifi_set_ps(WIFI_PS_NONE);
+    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
 
     s_waiting_sta = true;
     int waited = 0;
@@ -1170,7 +1232,11 @@ static void net_task(void *arg)
             if (s_st.wifi == WIFI_CONNECTED) do_sync(false);
             else start_sta_and_sync(false);
             break;
-        case CMD_INSTALL:          do_install(&cmd.game); break;
+        case CMD_INSTALL:
+            park_net_esp_set_ota_busy(true);
+            do_install(&cmd.inst);
+            park_net_esp_set_ota_busy(false);
+            break;
         case CMD_AP_START:         start_ap_portal(); break;
         case CMD_AP_STOP:          s_bad_pass_sticky = false; start_sta_and_sync(false); break;
         case CMD_SCAN:
@@ -1212,7 +1278,7 @@ esp_err_t net_esp_start(void)
     wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&wcfg));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_MIN_MODEM));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi_event, NULL));
 
@@ -1222,9 +1288,10 @@ esp_err_t net_esp_start(void)
 
 void net_esp_prepare_sleep(void)
 {
-    ESP_LOGI(TAG, "Cleanly shutting down Wi-Fi before sleep/power-off...");
+    ESP_LOGI(TAG, "Cleanly shutting down Wi-Fi & BLE ParkLink before sleep/power-off...");
     s_stopping = true;
     s_ap_active = false;
+    park_net_esp_stop();
     if (s_httpd) {
         httpd_stop(s_httpd);
         s_httpd = NULL;
@@ -1244,7 +1311,12 @@ void net_esp_request_sync(void)
 void net_esp_request_install(const lib_game_t *game)
 {
     if (!game || !s_cmd_q) return;
-    net_cmd_t c = {.type = CMD_INSTALL, .game = *game};
+    net_cmd_t c = {.type = CMD_INSTALL};
+    snprintf(c.inst.id, sizeof(c.inst.id), "%.23s", game->id);
+    snprintf(c.inst.ver, sizeof(c.inst.ver), "%.15s", game->ver);
+    c.inst.size = game->size;
+    snprintf(c.inst.sha256, sizeof(c.inst.sha256), "%.64s", game->sha256);
+    snprintf(c.inst.bin_path, sizeof(c.inst.bin_path), "%.63s", game->bin_path);
     xQueueSend(s_cmd_q, &c, 0);
 }
 

@@ -1,15 +1,20 @@
-MAIN = ../main
-PIX8 = ../../common/components/pix8
-CC   = cc
-CFLAGS = -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
-         -fsanitize=address,undefined -fno-omit-frame-pointer \
-         -I$(MAIN) -I$(PIX8)/include -I.
+MAIN    = ../main
+PIX8    = ../../common/components/pix8
+CARTLIB = ../../common/components/cartlib
+CC      = cc
+CFLAGS  = -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
+          -fsanitize=address,undefined -fno-omit-frame-pointer \
+          -I$(MAIN) -I$(PIX8)/include -I$(CARTLIB)/include -I.
 
-SRCS = sim.c plat_host.c png.c $(MAIN)/lib.c $(MAIN)/draw.c $(MAIN)/gfx.c $(PIX8)/pixfont.c
+COMMON_SRCS = $(MAIN)/lib.c $(MAIN)/draw.c $(MAIN)/park_draw.c $(MAIN)/park_world.c \
+              $(MAIN)/park_link.c $(MAIN)/gfx.c \
+              $(PIX8)/pixfont.c $(CARTLIB)/cart_avatar.c $(CARTLIB)/cart_parkcode.c
+
+SRCS = sim.c plat_host.c png.c $(COMMON_SRCS)
 
 all: lib-sim
 
-lib-sim: $(SRCS) $(wildcard $(MAIN)/*.h) png.h
+lib-sim: $(SRCS) $(wildcard $(MAIN)/*.h) $(wildcard $(CARTLIB)/include/*.h) png.h
 	$(CC) $(CFLAGS) -o $@ $(SRCS) -lm
 
 test: lib-sim
@@ -22,6 +27,6 @@ clean:
 
 # Playable SDL2 watch window (see games/common/hostplay/)
 PLAY_BIN  := lib-play
-PLAY_SRCS := play.c plat_host.c $(MAIN)/lib.c $(MAIN)/draw.c $(MAIN)/gfx.c $(PIX8)/pixfont.c
+PLAY_SRCS := play.c plat_host.c $(COMMON_SRCS)
 HOSTPLAY  := ../../common/hostplay
 include $(HOSTPLAY)/play.mk

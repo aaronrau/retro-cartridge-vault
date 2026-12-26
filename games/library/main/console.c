@@ -14,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "gfx.h"
+#include "input.h"
 #include "lib.h"
 #include "net_esp.h"
 #include "screen.h"
@@ -45,20 +46,18 @@ static void b64_lines(const char *tag, const uint8_t *p, int bytes)
 
 static void shot_dump(void)
 {
-    uint8_t *buf = heap_caps_malloc(LWP * TH_ROWS, MALLOC_CAP_SPIRAM);
+    uint16_t *buf = heap_caps_malloc((size_t)LWP * TH_ROWS * sizeof(uint16_t), MALLOC_CAP_SPIRAM);
     if (!buf || !screen_snapshot(buf)) {
         ESP_LOGW(TAG, "no snapshot");
         free(buf);
         return;
     }
-    for (int y = 1; y < LH; y++) memmove(buf + y * LW, buf + y * LWP, LW);
     esp_log_level_set("*", ESP_LOG_NONE);
     fflush(stdout);
     vTaskDelay(pdMS_TO_TICKS(20));
     usb_serial_jtag_write_bytes("\n", 1, portMAX_DELAY);
-    b64_lines("SHOT", buf, LW * LH);
-    b64_lines("PAL", (const uint8_t *)gfx_palette, P_COUNT * 2);
-    printf("SHOT END %d %d\n", LW, LH);
+    b64_lines("SHOT565", (const uint8_t *)buf, LW * LH * 2);
+    printf("SHOT565 END %d %d\n", LW, LH);
     fflush(stdout);
     esp_log_level_set("*", ESP_LOG_INFO);
     free(buf);
@@ -103,6 +102,43 @@ static void run(char *line)
         lib_post_simple(EV_NET_PLAY, 0, 0);
     } else if (!strcmp(line, "ap")) {
         lib_post_simple(EV_NET_AP_TOGGLE, 0, 0);
+    } else if (!strcmp(line, "park")) {
+        lib_post_simple(EV_OPEN_MODE, 0, 0);
+    } else if (!strcmp(line, "rides")) {
+        lib_post_simple(EV_OPEN_MODE, 1, 0);
+    } else if (!strcmp(line, "avatar")) {
+        lib_post_simple(EV_OPEN_MODE, 2, 0);
+    } else if (!strcmp(line, "party")) {
+        lib_post_simple(EV_OPEN_MODE, 4, 0);
+    } else if (!strcmp(line, "map")) {
+        lib_post_simple(EV_OPEN_MODE, 6, 0);
+    } else if (!strcmp(line, "menu")) {
+        lib_post_simple(EV_OPEN_MODE, 14, 0);
+    } else if (!strcmp(line, "imu")) {
+        float acc[3] = {0}, gyr[3] = {0}, gx0 = 0, gy0 = 0, gz0 = 0;
+        lib_motion_t m = {0};
+        input_imu_raw(acc, gyr);
+        bool ok = input_motion(&m);
+        lib_gyro_get_neutral(&gx0, &gy0, &gz0);
+        ESP_LOGI(TAG, "IMU valid=%d gyro_move=%s | acc=(%.2f,%.2f,%.2f)g gyr=(%.1f,%.1f,%.1f)dps | tilt=(%.2f,%.2f,%.2f) zero=(%.2f,%.2f,%.2f)",
+                 (int)ok, lib_gyro_is_enabled() ? "ON" : "OFF",
+                 acc[0], acc[1], acc[2], gyr[0], gyr[1], gyr[2], m.gx, m.gy, m.gz, gx0, gy0, gz0);
+    } else if (!strcmp(line, "level")) {
+        lib_gyro_level();
+        ESP_LOGI(TAG, "gyro neutral angle re-leveled");
+    } else if (sscanf(line, "gyro %f", &f[0]) == 1) {
+        lib_gyro_set_enabled(f[0] != 0.0f);
+        ESP_LOGI(TAG, "gyro movement -> %s", lib_gyro_is_enabled() ? "ON" : "OFF");
+    } else if (sscanf(line, "tilt %f %f", &f[0], &f[1]) == 2) {
+        lib_motion_t m = {.gx = f[0], .gy = f[1], .gz = 0.9f, .valid = true};
+        lib_on_motion(&m);
+        ESP_LOGI(TAG, "injected tilt gx=%.2f gy=%.2f", f[0], f[1]);
+    } else if (!strcmp(line, "host")) {
+        lib_park_host();
+    } else if (!strcmp(line, "nearby")) {
+        lib_park_join_nearby();
+    } else if (sscanf(line, "code %15s", a) == 1) {
+        ESP_LOGI(TAG, "joining park code '%s' -> %s", a, lib_park_join_code(a) ? "OK" : "BAD CODE");
     } else if (sscanf(line, "wifi %63s %63s", a, b) == 2) {
         ESP_LOGI(TAG, "setting Wi-Fi SSID='%s'...", a);
         net_esp_set_wifi(a, b);
@@ -150,7 +186,7 @@ static void run(char *line)
         }
         ESP_LOGI(TAG, "stack bytes free: %s", out);
     } else if (line[0]) {
-        ESP_LOGI(TAG, "cmds: status | ver | wifi <ssid> [pass] | server <url> | sync | install <idx> | play | ap | tap x y | boot | pwr | shot | fps | stacks");
+        ESP_LOGI(TAG, "cmds: status | ver | imu | gyro <0|1> | level | park | menu | rides | avatar | party | map | host | nearby | code <XXXX-XXXX> | wifi <ssid> [pass] | server <url> | sync | install <idx> | play | ap | tap x y | boot | pwr | shot | fps | stacks");
     }
 }
 

@@ -1,9 +1,10 @@
-// Host simulator platform stubs for Retro Cartridge Library OS.
+// Host simulator platform stubs for Retro Amusement Park Library OS.
 #include "plat.h"
 #include "lib.h"
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern double host_t;
@@ -11,7 +12,20 @@ bool host_play_called = false;
 bool host_installing = false;
 int  host_sync_count = 0;
 int  host_poweroff_count = 0;
+int  host_avatar_saves = 0;
+int  host_relay_pokes = 0;
+int  host_handoff_saves = 0;
 lib_game_t host_inst_game;
+
+static cart_avatar_t s_mock_avatar;
+static bool          s_mock_avatar_set = false;
+
+void host_reset_avatar(bool registered)
+{
+    cart_avatar_default(&s_mock_avatar);
+    s_mock_avatar.registered = registered ? 1 : 0;
+    s_mock_avatar_set = registered;
+}
 
 void plat_log(const char *fmt, ...)
 {
@@ -27,6 +41,7 @@ void plat_sfx(sfx_t s) { (void)s; }
 void plat_set_volume_mode(int mode) { (void)mode; }
 void plat_lock(void) {}
 void plat_unlock(void) {}
+void *plat_psram_calloc(size_t n, size_t sz) { return calloc(n, sz); }
 
 void plat_net_sync(void) { host_sync_count++; plat_log("sync requested (#%d)", host_sync_count); }
 
@@ -42,7 +57,7 @@ void plat_net_install(const lib_game_t *game)
 void plat_net_play_slot(void)
 {
     host_play_called = true;
-    plat_log("booting active cartridge slot!");
+    plat_log("booting active ride cartridge slot!");
 }
 
 void plat_net_ap_start(void) { plat_log("SoftAP RETROCART-SETUP started"); }
@@ -124,12 +139,45 @@ void plat_wipe_save(const char *game_id)
     if (i >= 0) s_mock_save[i] = false;
     plat_log("wiped save partition for %s", game_id ? game_id : "?");
 }
+
+bool plat_avatar_load(cart_avatar_t *out)
+{
+    if (!out) return false;
+    if (s_mock_avatar_set) {
+        *out = s_mock_avatar;
+        return true;
+    }
+    cart_avatar_default(out);
+    return false;
+}
+
+void plat_avatar_save(const cart_avatar_t *in)
+{
+    if (!in) return;
+    s_mock_avatar = *in;
+    s_mock_avatar.registered = 1;
+    s_mock_avatar_set = true;
+    host_avatar_saves++;
+    plat_log("saved registered avatar '%s' dna=0x%08lX (#%d)",
+             s_mock_avatar.name, (unsigned long)cart_avatar_pack(&s_mock_avatar), host_avatar_saves);
+}
+
+uint16_t plat_node_id(void) { return 0x4201u; }
+void plat_park_notify(const park_link_t *pl) { (void)pl; }
+void plat_park_request_relay(void) { host_relay_pokes++; }
+void plat_party_handoff_save(const park_link_t *pl, const char *game_id)
+{
+    host_handoff_saves++;
+    plat_log("saved 10P party handoff for '%s' (players=%d code=%s)",
+             game_id ? game_id : "", pl ? pl->party_count : 1, pl ? pl->local.room_code : "");
+}
+
 void plat_power_off(void)
 {
     host_poweroff_count++;
-    plat_log("device powered off (#%d; next PWR press boots Library)", host_poweroff_count);
+    plat_log("device powered off (#%d; next PWR press boots Park Library)", host_poweroff_count);
 }
-const char *plat_os_version(void) { return "1.2.17"; }
+const char *plat_os_version(void) { return "2.0.0"; }
 
 static plat_battery_t s_mock_bat = {
     .valid = true, .present = true, .usb = false, .charging = false, .percent = 82, .mv = 4020,
@@ -152,11 +200,11 @@ bool plat_battery_read(plat_battery_t *out)
 
 static plat_storage_t s_mock_sto = {
     .valid = true,
-    .slot_total = 0xA00000, /* 10.0 MB max-slot layout */
+    .slot_total = 0xA00000,
     .slot_used  = 766912,
     .slot_free  = 0xA00000 - 766912,
     .factory_total = 0x180000,
-    .factory_used  = 1011456,
+    .factory_used  = 1180000,
     .ota_slots  = 1,
 };
 bool plat_storage_read(plat_storage_t *out)

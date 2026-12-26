@@ -8,6 +8,7 @@
 #include "input.h"
 #include "lib.h"
 #include "net_esp.h"
+#include "park_net_esp.h"
 #include "screen.h"
 
 static const char *TAG = "library";
@@ -25,6 +26,7 @@ void app_main(void)
     ESP_ERROR_CHECK(audio_init());
     lib_init();
     ESP_ERROR_CHECK(net_esp_start());
+    ESP_ERROR_CHECK(park_net_esp_start());
     ESP_ERROR_CHECK(screen_start());
     if (input_start() != ESP_OK) ESP_LOGW(TAG, "touch/buttons unavailable");
     console_start();

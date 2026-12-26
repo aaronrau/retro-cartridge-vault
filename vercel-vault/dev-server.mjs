@@ -13,6 +13,7 @@ import commitHandler from "./api/commit.mjs";
 import deviceCatalogHandler from "./api/device-catalog.mjs";
 import downloadHandler from "./api/download.mjs";
 import itemsHandler from "./api/items.mjs";
+import partyHandler from "./api/party.mjs";
 import statusHandler from "./api/status.mjs";
 import updatesHandler from "./api/updates.mjs";
 import uploadHandler from "./api/upload.mjs";
@@ -52,6 +53,7 @@ export function createServer() {
       if (p === "/api/blob-upload") return await blobUploadHandler(req, res);
       if (p === "/api/commit") return await commitHandler(req, res);
       if (p === "/api/items") return await itemsHandler(req, res);
+      if (p === "/api/party") return await partyHandler(req, res);
 
       const gameMatch = p.match(/^\/api\/games\/([^/]+)\.bin$/);
       if (gameMatch) {

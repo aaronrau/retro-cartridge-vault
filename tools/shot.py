@@ -40,7 +40,7 @@ while time.time() - t0 < end:
         s.write((cmds.pop(0)[1] + "\n").encode())
     buf += s.read(65536)
 lines = buf.decode(errors="replace").splitlines()
-img, pal = b"", b""
+img, pal, img565 = b"", b"", b""
 frames = []
 
 
@@ -52,7 +52,24 @@ def png(path, w, h, rgb):
 
 
 for l in lines:
-    if l.startswith("SHOT END"):
+    if l.startswith("SHOT565 END"):
+        w, h = map(int, l.split()[2:4])
+        sc = 2 if w <= 240 else 1
+        px = [struct.unpack_from("<H", img565, i * 2)[0] for i in range(min(w * h, len(img565) // 2))]
+        out = bytearray()
+        for y in range(h * sc):
+            ry = (y // sc) * w
+            for x in range(w * sc):
+                c = px[ry + (x // sc)] if (ry + (x // sc)) < len(px) else 0
+                out += bytes(((c >> 11) * 255 // 31, ((c >> 5) & 63) * 255 // 63, (c & 31) * 255 // 31))
+        path = a.out if n == 0 else a.out.replace(".png", f"_{n}.png")
+        png(path, w * sc, h * sc, bytes(out))
+        print("wrote", path)
+        n += 1
+        img565 = b""
+    elif "SHOT565 " in l and not l.startswith("SHOT565 END"):
+        img565 += base64.b64decode(l[l.index("SHOT565 ") + 8:])
+    elif l.startswith("SHOT END"):
         w, h = map(int, l.split()[2:4])
         p = [struct.unpack("<H", pal[i:i + 2])[0] for i in range(0, len(pal), 2)]
         rgb = [((c >> 11) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31) for c in p]

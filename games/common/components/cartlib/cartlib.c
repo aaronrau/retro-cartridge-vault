@@ -468,28 +468,51 @@ static const save_map_t *find_save_map(const char *game_id)
 
 bool cartlib_has_save(const char *game_id)
 {
+    if (!game_id || !game_id[0]) return false;
     const save_map_t *m = find_save_map(game_id);
-    if (!m) return false;
-    const esp_partition_t *p = esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
-    if (p) {
-        /* Each store.c writes 512-byte slots starting with a 4-byte magic word. */
-        for (size_t off = 0; off < p->size; off += 512) {
-            uint32_t magic = 0;
-            if (esp_partition_read(p, off, &magic, sizeof(magic)) == ESP_OK && magic == m->magic) {
-                return true;
+    if (m) {
+        const esp_partition_t *p = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
+        if (p) {
+            /* Each store.c writes 512-byte slots starting with a 4-byte magic word. */
+            for (size_t off = 0; off < p->size; off += 512) {
+                uint32_t magic = 0;
+                if (esp_partition_read(p, off, &magic, sizeof(magic)) == ESP_OK && magic == m->magic) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        /* NVS fallback for mapped games installed via Wi-Fi OTA */
+        if (ensure_nvs() == ESP_OK) {
+            nvs_handle_t h;
+            if (nvs_open(m->part_name, NVS_READONLY, &h) == ESP_OK) {
+                size_t sz = 0;
+                bool ok = (nvs_get_blob(h, "save", NULL, &sz) == ESP_OK && sz > 0);
+                nvs_close(h);
+                return ok;
             }
         }
         return false;
     }
-    /* NVS fallback for games installed via Wi-Fi OTA onto boards with older partition tables */
-    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") ||
-         !strcmp(game_id, "warpdrift") || !strcmp(game_id, "nightheist") ||
-         !strcmp(game_id, "isekai") || !strcmp(game_id, "novawing") ||
-         !strcmp(game_id, "botanica")) &&
-        ensure_nvs() == ESP_OK) {
+
+    /* Dynamic zero-reflash discovery for ANY future OTA game:
+     * 1) Dedicated data partition whose label matches game_id (first 15 chars)
+     * 2) NVS namespace matching game_id (first 15 chars) with a "save" blob */
+    char ns[16];
+    snprintf(ns, sizeof(ns), "%.15s", game_id);
+    const esp_partition_t *dp = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, ns);
+    if (dp && dp->subtype != ESP_PARTITION_SUBTYPE_DATA_NVS &&
+        dp->subtype != ESP_PARTITION_SUBTYPE_DATA_OTA) {
+        uint32_t w = 0xFFFFFFFFu;
+        if (esp_partition_read(dp, 0, &w, sizeof(w)) == ESP_OK && w != 0xFFFFFFFFu && w != 0u) {
+            return true;
+        }
+    }
+    if (ensure_nvs() == ESP_OK) {
         nvs_handle_t h;
-        if (nvs_open(m->part_name, NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_open(ns, NVS_READONLY, &h) == ESP_OK) {
             size_t sz = 0;
             bool ok = (nvs_get_blob(h, "save", NULL, &sz) == ESP_OK && sz > 0);
             nvs_close(h);
@@ -501,22 +524,40 @@ bool cartlib_has_save(const char *game_id)
 
 esp_err_t cartlib_wipe_save(const char *game_id)
 {
+    if (!game_id || !game_id[0]) return ESP_ERR_INVALID_ARG;
     const save_map_t *m = find_save_map(game_id);
-    if (!m) return ESP_ERR_NOT_FOUND;
-    const esp_partition_t *p = esp_partition_find_first(
-        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
-    if (p) {
-        ESP_LOGI(TAG, "erasing save partition '%s' for %s (%lu KB)",
-                 p->label, game_id, (unsigned long)(p->size / 1024));
-        return esp_partition_erase_range(p, 0, p->size);
+    if (m) {
+        const esp_partition_t *p = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, m->part_name);
+        if (p) {
+            ESP_LOGI(TAG, "erasing save partition '%s' for %s (%lu KB)",
+                     p->label, game_id, (unsigned long)(p->size / 1024));
+            return esp_partition_erase_range(p, 0, p->size);
+        }
+        if (ensure_nvs() == ESP_OK) {
+            nvs_handle_t h;
+            if (nvs_open(m->part_name, NVS_READWRITE, &h) == ESP_OK) {
+                nvs_erase_all(h);
+                esp_err_t err = nvs_commit(h);
+                nvs_close(h);
+                return err;
+            }
+        }
+        return ESP_ERR_NOT_FOUND;
     }
-    if ((!strcmp(game_id, "gigawatt") || !strcmp(game_id, "cryptrush") ||
-         !strcmp(game_id, "warpdrift") || !strcmp(game_id, "nightheist") ||
-         !strcmp(game_id, "isekai") || !strcmp(game_id, "novawing") ||
-         !strcmp(game_id, "botanica")) &&
-        ensure_nvs() == ESP_OK) {
+
+    char ns[16];
+    snprintf(ns, sizeof(ns), "%.15s", game_id);
+    const esp_partition_t *dp = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, ns);
+    if (dp && dp->subtype != ESP_PARTITION_SUBTYPE_DATA_NVS &&
+        dp->subtype != ESP_PARTITION_SUBTYPE_DATA_OTA) {
+        ESP_LOGI(TAG, "erasing dynamic save partition '%s' for %s", dp->label, game_id);
+        return esp_partition_erase_range(dp, 0, dp->size);
+    }
+    if (ensure_nvs() == ESP_OK) {
         nvs_handle_t h;
-        if (nvs_open(m->part_name, NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_open(ns, NVS_READWRITE, &h) == ESP_OK) {
             nvs_erase_all(h);
             esp_err_t err = nvs_commit(h);
             nvs_close(h);
@@ -524,4 +565,88 @@ esp_err_t cartlib_wipe_save(const char *game_id)
         }
     }
     return ESP_ERR_NOT_FOUND;
+}
+
+uint16_t cartlib_node_id(void)
+{
+    uint8_t mac[6] = {0};
+    esp_efuse_mac_get_default(mac);
+    return cart_node_id_from_mac(mac);
+}
+
+bool cartlib_get_avatar(cart_avatar_t *out)
+{
+    if (!out) return false;
+    cart_avatar_default(out);
+    if (ensure_nvs() != ESP_OK) return false;
+    nvs_handle_t h;
+    if (nvs_open(CARTLIB_NS, NVS_READONLY, &h) != ESP_OK) return false;
+    cart_avatar_t tmp = {0};
+    size_t sz = sizeof(tmp);
+    bool ok = (nvs_get_blob(h, "avatar_v1", &tmp, &sz) == ESP_OK &&
+               sz == sizeof(tmp) && tmp.magic == CART_AVATAR_MAGIC);
+    nvs_close(h);
+    if (ok) {
+        cart_avatar_sanitize(&tmp);
+        *out = tmp;
+        return true;
+    }
+    return false;
+}
+
+esp_err_t cartlib_set_avatar(const cart_avatar_t *in)
+{
+    if (!in || ensure_nvs() != ESP_OK) return ESP_ERR_INVALID_ARG;
+    cart_avatar_t clean = *in;
+    clean.registered = 1;
+    cart_avatar_sanitize(&clean);
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(CARTLIB_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+    err = nvs_set_blob(h, "avatar_v1", &clean, sizeof(clean));
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "saved registered avatar '%s' (dna=0x%08lX)",
+                 clean.name, (unsigned long)cart_avatar_pack(&clean));
+    }
+    return err;
+}
+
+bool cartlib_has_registered_avatar(void)
+{
+    cart_avatar_t av;
+    return cartlib_get_avatar(&av) && av.registered != 0;
+}
+
+#define CART_PARTY_MAGIC 0x31545250u /* "PRT1" */
+
+bool cartlib_get_party_handoff(cart_party_handoff_t *out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    if (ensure_nvs() != ESP_OK) return false;
+    nvs_handle_t h;
+    if (nvs_open(CARTLIB_NS, NVS_READONLY, &h) != ESP_OK) return false;
+    size_t sz = sizeof(*out);
+    bool ok = (nvs_get_blob(h, "party_v1", out, &sz) == ESP_OK &&
+               sz == sizeof(*out) && out->magic == CART_PARTY_MAGIC && out->active);
+    nvs_close(h);
+    if (!ok) memset(out, 0, sizeof(*out));
+    return ok;
+}
+
+esp_err_t cartlib_set_party_handoff(const cart_party_handoff_t *in)
+{
+    if (!in || ensure_nvs() != ESP_OK) return ESP_ERR_INVALID_ARG;
+    cart_party_handoff_t clean = *in;
+    clean.magic = CART_PARTY_MAGIC;
+    if (clean.count > PARK_MAX_PLAYERS) clean.count = PARK_MAX_PLAYERS;
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(CARTLIB_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+    err = nvs_set_blob(h, "party_v1", &clean, sizeof(clean));
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    return err;
 }

@@ -1,13 +1,15 @@
-// Playable SDL2 host for Retro Cartridge Library OS.
+// Playable SDL2 host for HD-2D Pixel Park Cartridge Library OS (232x232 RGB565).
 #include "watch_view.h"
 #include "lib.h"
 #include "gfx.h"
+#include "park_link.h"
 #include <string.h>
 #include <stdio.h>
 
 double host_t = 0.0;
+extern void host_reset_avatar(bool registered);
 
-static uint8_t s_fb[LH * LW];
+static uint16_t s_fb[LH * LW];
 
 static void seed_mock_catalog(void)
 {
@@ -68,30 +70,47 @@ static void seed_mock_catalog(void)
 static void on_init(void *ud)
 {
     (void)ud;
+    host_reset_avatar(false);
     lib_init();
     seed_mock_catalog();
+    uint32_t pub_ip = 0;
+    cart_ipv4_parse("203.0.113.77", &pub_ip);
+    lib_on_park_transport_ready(true, true, true, pub_ip);
 }
 
 static void on_tick(void *ud, float t, float dt, const wv_motion_t *m)
 {
-    (void)ud; (void)m;
+    (void)ud;
     host_t = t;
+    if (m && m->valid) {
+        lib_motion_t lm = {
+            .gx = m->gx, .gy = m->gy, .gz = m->gz,
+            .wx = 0.0f, .wy = 0.0f, .wz = m->wz * (180.0f / 3.14159265f),
+            .valid = true,
+        };
+        lib_on_motion(&lm);
+    }
     lib_tick(t, dt);
 }
 
 static void on_render(void *ud, uint8_t *rgb)
 {
     (void)ud;
-    uint8_t band[LWP * TILE];
+    uint16_t band[LWP * TILE];
     lib_frame_begin();
     for (int y0 = 0; y0 < LH; y0 += TILE) {
         int y1 = y0 + TILE < LH ? y0 + TILE : LH;
         memset(band, 0, sizeof(band));
         band_t B = {band, y0, y1};
         lib_draw(&B);
-        for (int y = y0; y < y1; y++) memcpy(s_fb + y * LW, band + (y - y0) * LWP, LW);
+        for (int y = y0; y < y1; y++) memcpy(s_fb + y * LW, band + (y - y0) * LWP, LW * sizeof(uint16_t));
     }
-    wv_rgb_from_palette8(rgb, s_fb, LW, LH, LW, gfx_palette, P_COUNT);
+    for (int i = 0; i < LW * LH; i++) {
+        uint16_t c = s_fb[i];
+        rgb[i * 3 + 0] = (uint8_t)(((c >> 11) & 31) * 255 / 31);
+        rgb[i * 3 + 1] = (uint8_t)(((c >> 5) & 63) * 255 / 63);
+        rgb[i * 3 + 2] = (uint8_t)((c & 31) * 255 / 31);
+    }
 }
 
 static void on_event(void *ud, const wv_ev_t *e)
@@ -114,8 +133,8 @@ static void on_event(void *ud, const wv_ev_t *e)
 int main(int argc, char **argv)
 {
     watch_view_cfg_t cfg = {
-        .title = "Retro Cartridge Library",
-        .lw = LW, .lh = LH, .scale = 3,
+        .title = "Pixel Park HD-2D Library OS",
+        .lw = LW, .lh = LH, .scale = 2,
         .view_cx = LC, .view_cy = LC, .view_r = VIEW_R,
         .fps = 30.0f,
         .boot_mode = WV_BOOT_DOWN_UP,

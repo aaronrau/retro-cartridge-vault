@@ -5,8 +5,27 @@ const PX_PAL = {
   K: "#0c0e18", W: "#fafaff", C: "#f2ecd6", S: "#98a0b6", D: "#444a60",
   Y: "#ffd63e", y: "#b88412", G: "#44e076", g: "#1a7e40", c: "#40e0ec",
   d: "#16748a", R: "#e83e44", r: "#921a24", B: "#3a86f2", b: "#1a4498",
-  O: "#f6862a", o: "#a64810",
+  O: "#f6862a", o: "#a64810", P: "#f876b8", p: "#9e2a6e", M: "#a856f2",
+  m: "#582296", T: "#22c2a6", t: "#126c5e",
 };
+
+const KNOWN_ICON_BY_ID = {
+  monvale: 0, minigp: 1, ringroad: 2, lamplight: 3, chomp: 4, gigawatt: 5, cryptrush: 6,
+  warpdrift: 7, nightheist: 8, isekai: 9, novawing: 10, botanica: 11, discodrop: 12,
+  pingpong: 13, hamstersky: 14, ventbuddy: 15, pawpounce: 16, gamedemo: 17,
+  pocketwatch: 18, bombblitz: 19, acecourt: 20,
+};
+
+function gameIconSvg(g) {
+  if (g && Array.isArray(g.icon16) && g.icon16.length === 16) return pxIconSvg(g.icon16);
+  if (g && typeof g.icon16 === "string" && g.icon16.length === 256) {
+    const rows = [];
+    for (let r = 0; r < 16; r++) rows.push(g.icon16.slice(r * 16, r * 16 + 16));
+    return pxIconSvg(rows);
+  }
+  const idx = (g && g.id in KNOWN_ICON_BY_ID) ? KNOWN_ICON_BY_ID[g.id] : ((g?.icon || 0) % ICONS_SVG.length);
+  return ICONS_SVG[idx % ICONS_SVG.length];
+}
 
 function pxIconSvg(rows, bg = null) {
   let out = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">`;
@@ -46,86 +65,48 @@ const ICONS_SVG = [
     ".gGGGgGGGGgGGg..",
     "..gggggggggggg..",
   ]),
-  // 1: Mini GP
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="2" y="3" width="3" height="4" fill="#0c0e18"/>
-    <rect x="11" y="3" width="3" height="4" fill="#0c0e18"/>
-    <rect x="2" y="10" width="3" height="4" fill="#0c0e18"/>
-    <rect x="11" y="10" width="3" height="4" fill="#0c0e18"/>
-    <rect x="5" y="2" width="6" height="12" fill="#e83e44"/>
-    <rect x="6" y="1" width="4" height="2" fill="#ffd63e"/>
-    <rect x="6" y="6" width="4" height="4" fill="#ffffff"/>
-    <rect x="7" y="7" width="2" height="2" fill="#40e0ec"/>
-    <rect x="4" y="13" width="8" height="2" fill="#ffd63e"/>
-  </svg>`,
-  // 2: Ring Road
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="2" y="5" width="12" height="7" fill="#3a86f2"/>
-    <rect x="4" y="3" width="8" height="4" fill="#40e0ec"/>
-    <rect x="3" y="12" width="3" height="3" fill="#0c0e18"/>
-    <rect x="10" y="12" width="3" height="3" fill="#0c0e18"/>
-    <rect x="1" y="7" width="2" height="2" fill="#ffd63e"/>
-    <rect x="13" y="7" width="2" height="2" fill="#e83e44"/>
-    <rect x="1" y="15" width="14" height="1" fill="#444a60"/>
-  </svg>`,
-  // 3: Lamplight
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="6" y="1" width="4" height="2" fill="#b88412"/>
-    <rect x="4" y="3" width="8" height="2" fill="#0c0e18"/>
-    <rect x="4" y="5" width="8" height="7" fill="#ffd63e"/>
-    <rect x="6" y="6" width="4" height="5" fill="#ffffff"/>
-    <rect x="3" y="12" width="10" height="2" fill="#0c0e18"/>
-    <rect x="5" y="14" width="6" height="1" fill="#b88412"/>
-  </svg>`,
-  // 4: Chomp
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="3" y="4" width="10" height="9" fill="#f6862a"/>
-    <rect x="5" y="2" width="6" height="3" fill="#f6862a"/>
-    <rect x="5" y="6" width="2" height="2" fill="#0c0e18"/>
-    <rect x="9" y="6" width="2" height="2" fill="#0c0e18"/>
-    <rect x="6" y="9" width="4" height="2" fill="#921a24"/>
-    <rect x="7" y="9" width="2" height="1" fill="#ffffff"/>
-    <rect x="4" y="13" width="3" height="2" fill="#a64810"/>
-    <rect x="9" y="13" width="3" height="2" fill="#a64810"/>
-  </svg>`,
-  // 5: GigaWatt (Neon Lightning GPU Chip)
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="4" y="1" width="2" height="2" fill="#ffd63e"/>
-    <rect x="7" y="1" width="2" height="2" fill="#ffd63e"/>
-    <rect x="10" y="1" width="2" height="2" fill="#ffd63e"/>
-    <rect x="4" y="13" width="2" height="2" fill="#ffd63e"/>
-    <rect x="7" y="13" width="2" height="2" fill="#ffd63e"/>
-    <rect x="10" y="13" width="2" height="2" fill="#ffd63e"/>
-    <rect x="1" y="4" width="2" height="2" fill="#ffd63e"/>
-    <rect x="1" y="7" width="2" height="2" fill="#ffd63e"/>
-    <rect x="1" y="10" width="2" height="2" fill="#ffd63e"/>
-    <rect x="13" y="4" width="2" height="2" fill="#ffd63e"/>
-    <rect x="13" y="7" width="2" height="2" fill="#ffd63e"/>
-    <rect x="13" y="10" width="2" height="2" fill="#ffd63e"/>
-    <rect x="3" y="3" width="10" height="10" fill="#1a843c"/>
-    <rect x="4" y="4" width="8" height="8" fill="#0c0e18"/>
-    <rect x="8" y="4" width="3" height="2" fill="#ffd63e"/>
-    <rect x="6" y="6" width="4" height="2" fill="#ffd63e"/>
-    <rect x="7" y="7" width="4" height="2" fill="#ffffff"/>
-    <rect x="6" y="9" width="3" height="2" fill="#ffd63e"/>
-    <rect x="5" y="11" width="2" height="1" fill="#40e0ec"/>
-  </svg>`,
-  // 6: Crypt Rush (Dungeon Shield + Crossed Swords)
-  `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-    <rect x="1" y="1" width="3" height="3" fill="#ffd63e"/>
-    <rect x="3" y="3" width="2" height="2" fill="#ffffff"/>
-    <rect x="12" y="1" width="3" height="3" fill="#ffd63e"/>
-    <rect x="11" y="3" width="2" height="2" fill="#ffffff"/>
-    <rect x="2" y="12" width="2" height="3" fill="#ffffff"/>
-    <rect x="12" y="12" width="2" height="3" fill="#ffffff"/>
-    <rect x="3" y="3" width="10" height="7" fill="#22c2a6"/>
-    <rect x="4" y="10" width="8" height="3" fill="#22c2a6"/>
-    <rect x="6" y="13" width="4" height="2" fill="#126c5e"/>
-    <rect x="4" y="4" width="8" height="6" fill="#0c0e18"/>
-    <rect x="7" y="4" width="2" height="7" fill="#ffd63e"/>
-    <rect x="5" y="6" width="6" height="2" fill="#ffd63e"/>
-    <rect x="7" y="6" width="2" height="2" fill="#40e0ec"/>
-  </svg>`,
+  // 1: Mini GP (Top-Down Red/White Formula Kart on Curbed Asphalt Circuit)
+  pxIconSvg([
+    "RRDDDDKKKKDDDDRR", "WWDDDKYYYYKDDDWW", "RRDDKKRRRRKKDDRR", "WWKSSKRRRRKSSKWW",
+    "RRKDDKRWWRKDDKRR", "WWKDDKRRRRKDDKWW", "RRDDDKRWWRKDDDRR", "WWDDKRWccWRKDDWW",
+    "RRDDKRWccWRKDDRR", "WWDDKRRRRRRKDDWW", "RRKSSKRRRRKSSKRR", "WWKDDKRRRRKDDKWW",
+    "RRKDDKrrrrKDDKRR", "WWDDKYYYYYYKDDWW", "RRDDDKyyyyKDDDRR", "WWDDDDKKKKDDDDWW",
+  ], "D"),
+  // 2: Ring Road (Top-Down Teal Sports Car on Lit City Avenue)
+  pxIconSvg([
+    "ooYSDDDYYDDDSYoo", "oooSDDDDDDDDSooo", "ooYSDDDYYDDDSYoo", "oooSDDKYYKDDSooo",
+    "ooYSDKTTTTKDSYoo", "oooSDKcTTcKDSooo", "ooYSDKccccKDSYoo", "oooSDKcWWcKDSooo",
+    "ooYSDKTTTTKDSYoo", "oooSDKTTTTKDSooo", "ooYSDKtTTtKDSYoo", "oooSDKRttRKDSooo",
+    "ooYSDDKKKKDDSYoo", "oooSDDDYYDDDSooo", "ooYSDDDYYDDDSYoo", "oooSDDDDDDDDSooo",
+  ], "D"),
+  // 3: Lamplight (Glowing Brass Dungeon Lantern over Emerald Meadow)
+  pxIconSvg([
+    "bbbbbbKKKKbbbbbb", "bbbbbKyYYyKbbbbb", "bbbbbbKyyKbbbbbb", "bbbbKKyyyyKKbbbb",
+    "bbbKyyyyyyyyKbbb", "bbKKKYYYYYYKKKbb", "bbyKYWYYYYWYKybb", "bbYKYWWWWWYYKYbb",
+    "bbYKYWWWWWYYKYbb", "bbyKYWYYYYWYKybb", "bbbKYYOYYOYYKbbb", "bbbKKyyyyyyKKbbb",
+    "bbKyyyyyyyyyyKbb", "ggKKKKKKKKKKKKgg", "GGGGgGGGGGGgGGGG", "ggggGGGGGGGGgggg",
+  ], "b"),
+  // 4: Chomp (Glossy Round Golden-Orange Virtual Pet w/ Anime Eyes & Blush)
+  pxIconSvg([
+    "bbbbbbbbbbbbbbbb", "bbbbbKKKKKKbbbbb", "bbbKKYYYYYYKKbbb", "bbKYYWYYYYYYYKbb",
+    "bKYYWYYYYYYYOYKb", "bKYYYYYYYYYYOYKb", "bKYYWKYYYWKYOYKb", "bKYYKKYYYKKYOYKb",
+    "bKYPYYYYYYPYOYKb", "bKYYYYKKKKYYOYKb", "bKYYYYKWWKYYOYKb", "bbKYYYOOOOYYOKbb",
+    "bbbKOOYYYYOOKbbb", "bbbbKKOOOOOKbbbb", "bbbbbKKKKKKbbbbb", "bbbbbbbbbbbbbbbb",
+  ], "b"),
+  // 5: GigaWatt (Neon Cyberpunk GPU Chip w/ Blazing Lightning Core)
+  pxIconSvg([
+    "bbbYbbYbbYbbYbbb", "bbbYbbYbbYbbYbbb", "bbKKKKKKKKKKKKbb", "YYKTTTTTTTTTTKYY",
+    "bbKTKKKKKKKKTKbb", "YYKTKKKYYWKKTKYY", "bbKTKKYYWWKKTKbb", "YYKTKYYWWccKTKYY",
+    "bbKTKcccWWYKTKbb", "YYKTKKKWWYYKTKYY", "bbKTKKcYYKKKTKbb", "YYKTKKKKKKKKTKYY",
+    "bbKttttttttttKbb", "bbKKKKKKKKKKKKbb", "bbbYbbYbbYbbYbbb", "bbbYbbYbbYbbYbbb",
+  ], "b"),
+  // 6: Crypt Rush (Crossed Steel Blades & Gold-Rimmed Arcane Dungeon Shield)
+  pxIconSvg([
+    "ttKttttttttttKtt", "tKWWKttttttKWWKt", "ttKWWKttttKWWKtt", "tttKKKKKKKKKKttt",
+    "ttKYYYYYYYYYYKtt", "ttKYMMMMMMMMYKtt", "ttKYMMcWWcMMYKtt", "ttKYMcWWWWcMYKtt",
+    "ttKYMMcWWcMMYKtt", "ttKYMMMccMMMYKtt", "tttKYMMMMMMYKttt", "tttKYYMMMMYYKttt",
+    "tKYYKYYMMYYKYYKt", "tKyyKtKYYKtKyyKt", "ttKKtttKKtttKKtt", "tttttttttttttttt",
+  ], "t"),
   // 7: Warp Drift (Retro Vanguard Star Cruiser + Ringed Planet in Deep Space)
   pxIconSvg([
     "KKKKKKKKKKKKKKKK",
@@ -221,119 +202,47 @@ const ICONS_SVG = [
     "....KOOOOOK.....",
     "...KKKKKKKKK....",
   ], "c"),
-  // 12: Disco Drop (Sparkling 3D Chrome Disco Ball + Neon Circular Tetris Arcs)
+  // 12: Disco Drop (Centered Faceted Chrome Mirrorball + Neon Dance-Floor Arcs)
   pxIconSvg([
-    "KKKKKccccccKKKKK",
-    "KKKccKKKKKKYYKKK",
-    "KKcKKWKKKKKKYYKK",
-    "KcKKKWWKSSKKKYYK",
-    "KcKKKSWSWWSKKKYK",
-    "KKKKKWSWSWSKKKKK",
-    "KRKKKSWSSWSKKGKK",
-    "KRKKKWSWWWSKKGKK",
-    "KRKKKSSWSWSKKGKK",
-    "KRKKKKSSDSKKKGKK",
-    "KKKKKKKSSKKKKGKK",
-    "KOKKKKKKKKKKKGKK",
-    "KOOKKKWKKKWKKOKK",
-    "KKOOKKKKKKKOOKKK",
-    "KKKOOOKKKOOOKKKK",
-    "KKKKKRRRRRKKKKKK",
+    "KKKKKKKSSKKKKKKK", "KKPPPKKSSKKcccKK", "KPPKKKSSSSKKKccK", "KPKKKSWWSSWSKKcK",
+    "KKKKSWWScWSSWKKK", "KKKWSWSWWSWSWSKK", "KYKScWWSWWSWcKGK", "KYKWSWSWWSWSWKGK",
+    "KYKSWSWScWWSWKGK", "KYKKDSWSWSSDKKGK", "KKKKKDDDDDDKKKKK", "KMKKKKWKKWKKKKOK",
+    "KMMKKKKKKKKKKOOK", "KKMMMKKKKKKOOOKK", "KKKKKYYYYYYKKKKK", "KKKKKKKKKKKKKKKK",
   ], "K"),
-  // 13: Ping Pong (Retro Arcade Table Tennis Paddle, Dashed Net & Glowing Ball)
+  // 13: Ping Pong (Glossy Red Table Tennis Paddle, White Net & Glowing Ball)
   pxIconSvg([
-    "KKKKKKKKKKKKKKKK",
-    "KggggggKgggggggK",
-    "KggggKKKKKgggggK",
-    "KgggKRRRRRKggWWK",
-    "KggKRRRRRRRKWWWK",
-    "KggKRRRRRRRKWWKK",
-    "KggKRRRRRRRKgggK",
-    "KWWKRRRRRRKWWWWK",
-    "KgggKRRRRKgggggK",
-    "KggggKKKKggggggK",
-    "KgggggKOOKgggggK",
-    "KggggggKOOKggggK",
-    "KgggggggKOOKgggK",
-    "KggBBBBBBKKggggK",
-    "KggggggKgggggggK",
-    "KKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKK", "KggggggWgggggggK", "KggggKKKKKgggggK", "KgggKPRRRRKggWWK",
+    "KggKPRRRRRRKWWYK", "KggKRRRRRRRKWWKK", "KggKRRRRRRRKgggK", "KWWKRRRRRRKWWWWK",
+    "KgggKRRRRrKggggK", "KggggKKKKggggggK", "KgggggKOoKgggggK", "KggggggKOoKggggK",
+    "KgggggggKOoKgggK", "KggBBBBBBKKggggK", "KggggggWgggggggK", "KKKKKKKKKKKKKKKK",
   ], "K"),
-  // 14: Hamster Skies (Cute Hamster-Ball Pilot & Bluejay Bird in Starry Sky)
+  // 14: Hamster Skies (Cute Hamster-Bubble Pilot & Sky Bird)
   pxIconSvg([
-    "bbbbbbbbbbbbbbbb",
-    "bWbbbccccbbbbbWb",
-    "bbbbccKKccbbbbbb",
-    "bbbKcObbOcKbbBbb",
-    "bbKcOOOOOOcKBBBb",
-    "bbKcORWOROcKBYBb",
-    "bbKcOCCCCCcKBBbb",
-    "bbKcOCCCCOcKbBbb",
-    "bbbKcOOOOcKbbbbb",
-    "bROObbccbbbbbWbb",
-    "RYObbbbbbbbbbbbb",
-    "bbbWbbbbYYYYbbbb",
-    "bbbbbbbYYYYYYbbb",
-    "bbbbbbYYKYYOYYbb",
-    "bbbbbbbYYYYYYbbb",
-    "bbbbbbbbbbbbbbbb",
+    "BBBBBBBBBBBBBBBB", "BWWBBcccccBBBWWB", "BBBBccKKKccBBBBB", "BBBcKOOOOOKcBBBB",
+    "BBcKOOOWOOOKcBBB", "BBcKOKOOKOKKcBYB", "BBcKOPCCCPoKcBYY", "BBcKOCCCCCoKcBYB",
+    "BBBcKOOOOOKcBBBB", "BROBBcccccBBBWWB", "RYOBBBBBBBBBWWWB", "BBBBBBBBBYYYYBBB",
+    "BWWBBBBBYYYYYYBB", "BBBBBBBYYKYYOYBB", "BBBBBBBBYYYYYYBB", "BBBBBBBBBBBBBBBB",
+  ], "B"),
+  // 15: Vent Buddy (Warm Smiling Golden Voice Buddy w/ Rosy Cheeks & Sound Waves)
+  pxIconSvg([
+    "bbbbbbPbbPbbbbbb", "bbbbbPRRRRPbbbbb", "bbbbbbRRRRbbbbbb", "bbbbbbbRRbbbbbbb",
+    "bbbbbKKKKKKbbbbb", "bYbbKYYWWYYKbbYb", "YbKKYYYYYYYYKKbY", "YbKYKKKYYKKKYKbY",
+    "YbKYKYYKKYYKYKbY", "YbKPPYYYYYYPPKbY", "YbKYYYKYYKYYYKbY", "bYbbKYYKKYYKbbYb",
+    "bbbbKYYYYYYyKbbb", "bbbbbKYYYYyKbbbb", "bbbbbbKKKKKbbbbb", "bbbbbbbbbbbbbbbb",
   ], "b"),
-  // 15: Vent Buddy (Smiling Pac-Man Emotional Support Buddy + Voice Waves + Heart)
+  // 16: Paw Pounce (Top-Down Cat-Toy Grey Mouse w/ Cute Pink Ears, Nose & Tail)
   pxIconSvg([
-    "bbbbbbRbbRbbbbbb",
-    "bbbbbRRRRRRbbbbb",
-    "bbbbbbRRRRbbbbbb",
-    "bbbbbbbRRbbbbbbb",
-    "bbbbbKKKKKKbbbbb",
-    "bcbdKYYYYYYKdbcb",
-    "cbKKYYYYYYYYKKbc",
-    "cbKYKWKYYKWKYKbc",
-    "cbKYKKKYYKKKYKbc",
-    "cbKRYKYYYYKYRKbc",
-    "cbKYYYKYYKYYYKbc",
-    "bcbdKYYKKYYKdbcb",
-    "bbbbKYYYYYYyKbbb",
-    "bbbbbKYYYYyKbbbb",
-    "bbbbbbKKKKKbbbbb",
-    "bbbbbbbbbbbbbbbb",
-  ], "b"),
-  // 16: Paw Pounce (Top-Down Cat-Play Mouse with Pink Ears & Curling Tail)
-  pxIconSvg([
-    "CCCCCCCCCCCCCCCC",
-    "CCCCCCKKKKCCCCCC",
-    "CCCCCCKRRKCCCCCC",
-    "CCCCKSKSSKSKCCCC",
-    "CCKKKSSSSSSKKKCC",
-    "CKRRKSSWWSSKRRKC",
-    "CKRRKSSWWSSKRRKC",
-    "CCKKKSSSSSSKKKCC",
-    "CCCCKSSWWSSKCCCC",
-    "CCCCKSSSSDSKCCCC",
-    "CCCCCKSDDDKCCCCC",
-    "CCCCCCKKKKCCCCCC",
-    "CCCCCCCKRRKCCCCC",
-    "CCCCCCCCKRRKCCCC",
-    "CCCCCCCKRRKCCCCC",
-    "CCCCCCKRRKCCCCCC",
+    "CCCCCCCCCCCCCCCC", "CCCCCCKKKKCCCCCC", "CCCCCCKPPKCCCCCC", "CCCCKSKSSKSKCCCC",
+    "CCKKKSSSSSSKKKCC", "CKPPKSSWWSSKPPKC", "CKPpKSSWWSSKpPKC", "CCKKKSSSSSSKKKCC",
+    "CCCCKSSWWSSKCCCC", "CCCCKSSSSDSKCCCC", "CCCCCKSDDDKCCCCC", "CCCCCCKKKKCCCCCC",
+    "CCCCCCCKPPKCCCCC", "CCCCCCCCKPPKCCCC", "CCCCCCCKPpKCCCCC", "CCCCCCKPPKCCCCCC",
   ], "C"),
-  // 17: Game Demo (Photorealistic 3D Chrome Orb & 24K Gold Ring over Marble Checker)
+  // 17: Game Demo (Aurelia 3D: 24K Gold Torus Knot, Cyan Crystal & Silver Orbital Ring)
   pxIconSvg([
-    "bbbbbbbbbbbbbbbb",
-    "bbbbBBccBBBBbbbb",
-    "bbBBcKKKKcBBYbbb",
-    "bbBcKWWWWKcBYybb",
-    "bbBKWWccWWKBybbb",
-    "bbBKWccccWKbbbbb",
-    "bbBKcBBBBcKbbbbb",
-    "bYYKBBddBBKbbbbb",
-    "YyyKBBBBbBKYYbbb",
-    "bbYKKddddKKyyYbb",
-    "bbbYYKKKKYYYbbbb",
-    "bDDbbYYYYbbDDbbb",
-    "WWDWWDDWWDDWWDWW",
-    "DDWDDWWDDWWDDWDD",
-    "WWDWWccWWDDWWDWW",
-    "DDWDDccDDWWDDWDD",
+    "bbbbbbbbbbbbbbbb", "bbbbbbKKKKbbbbbb", "bbbbKKYWWYKKbbbb", "bbbKYYWWWWYYKbbb",
+    "bbKYYKbbbbKYYKbb", "bKYYKbbccbbKYYKb", "bKYKbKccccKbKYKb", "bKYKbKcWWcKbKYKb",
+    "bKYKbKBBBBKbKYKb", "bKyyKbbBBbbKYYKb", "bbKyyKbbbbKyyKbb", "bbbKyyYYYYyyKbbb",
+    "bbScKKyyyyKKcSbb", "bSccccKKKKccccSb", "bbbSSSSSSSSSSbbb", "bbbbbbbbbbbbbbbb",
   ], "b"),
   // 18: Pocket Watch (24K Gold Grand Complication Mechanical Pocket Watch)
   pxIconSvg([
@@ -424,7 +333,7 @@ function renderShelf(cat) {
             <span>${esc(g.players || "1P")}</span>
             <span class="sticker-ver">v${esc(g.version)}</span>
           </div>
-          <div class="sticker-art">${ICONS_SVG[(g.icon || 0) % ICONS_SVG.length]}</div>
+          <div class="sticker-art">${gameIconSvg(g)}</div>
           <div class="sticker-title">
             ${esc(g.name.toUpperCase())}
             <span class="sticker-sub">${esc(g.genre)}</span>
@@ -468,7 +377,7 @@ function openGameModal(id) {
 
   body.innerHTML = `
     <div class="modal-header" style="--shell:${esc(g.shell_hex)}">
-      <div class="modal-icon-box">${ICONS_SVG[(g.icon || 0) % ICONS_SVG.length]}</div>
+      <div class="modal-icon-box">${gameIconSvg(g)}</div>
       <div>
         <h2 style="margin:0;color:var(--gold)">${esc(g.name.toUpperCase())} <span class="update-ver">v${esc(g.version)}</span></h2>
         <p class="muted" style="margin:4px 0 8px">${esc(g.tagline)}</p>

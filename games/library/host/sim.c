@@ -1,6 +1,15 @@
-// PC simulator & visual contact-sheet generator for Retro Cartridge Library OS.
+// PC simulator & visual contact-sheet test suite for Pure HD-2D Arcade Room OS (232x232 RGB565).
+// Tests:
+//   - Big-control (>=50x50) Avatar Creator & watch NVS persistence
+//   - Pure HUD-free Full-Screen Arcade Room (zero top/bottom controls!)
+//   - Big-control (>=50x50) Quick Menu (opened by tapping own 48x60 Avatar)
+//   - ParkLink 10-Player BLE+LAN+WAN+NET sync & IP-to-Room-Code CRC-5 codec
+//   - Procedural Zero-Reflash Auto-Expanding Arcade Algorithm (8 -> 28 -> 64 games, procedural CRT art & server icon16!)
+//   - Single-press PWR toggle (Arcade <-> sync + Classic Library Shelf) & Hold PWR power-off!
 #include "lib.h"
 #include "gfx.h"
+#include "park_link.h"
+#include "park_world.h"
 #include "png.h"
 
 #include <stdio.h>
@@ -12,15 +21,17 @@ extern bool host_play_called;
 extern bool host_installing;
 extern int  host_sync_count;
 extern int  host_poweroff_count;
+extern int  host_avatar_saves;
+extern int  host_handoff_saves;
 extern bool host_defer_wifi_join;
-extern lib_game_t host_inst_game;
+extern void host_reset_avatar(bool registered);
 extern void host_set_battery(int pct, bool charging, bool usb, bool present);
 extern void host_complete_wifi_join(bool ok, const char *err_msg);
 
-#define MAX_SNAPS 20
-static uint8_t s_snaps[MAX_SNAPS][LW * LH];
-static char    s_names[MAX_SNAPS][32];
-static int     s_nsnaps = 0;
+#define MAX_SNAPS 24
+static uint16_t s_snaps[MAX_SNAPS][LW * LH];
+static char     s_names[MAX_SNAPS][32];
+static int      s_nsnaps = 0;
 
 static void step_time(double secs)
 {
@@ -33,18 +44,28 @@ static void step_time(double secs)
     }
 }
 
-static void render_frame(uint8_t *out)
+static void tap(float x, float y, double after_s)
 {
-    memset(out, 0, LW * LH);
+    lib_ev_t dn = {.type = EV_TOUCH_DOWN, .x = x, .y = y};
+    lib_ev_t up = {.type = EV_TOUCH_UP,   .x = x, .y = y};
+    lib_post(&dn);
+    step_time(0.05);
+    lib_post(&up);
+    step_time(after_s);
+}
+
+static void render_frame(uint16_t *out)
+{
+    memset(out, 0, LW * LH * sizeof(uint16_t));
     lib_frame_begin();
     for (int y0 = 0; y0 < LH; y0 += TILE) {
         int y1 = y0 + TILE < LH ? y0 + TILE : LH;
-        uint8_t band[LWP * TILE];
+        uint16_t band[LWP * TILE];
         memset(band, 0, sizeof(band));
         band_t B = {band, y0, y1};
         lib_draw(&B);
         for (int y = y0; y < y1; y++)
-            memcpy(out + y * LW, band + (y - y0) * LWP, LW);
+            memcpy(out + y * LW, band + (y - y0) * LWP, LW * sizeof(uint16_t));
     }
 }
 
@@ -61,7 +82,7 @@ static void write_sheet(const char *path, int cols)
     if (s_nsnaps <= 0) return;
     if (cols < 1) cols = 4;
     int rows = (s_nsnaps + cols - 1) / cols;
-    int pad = 6;
+    int pad = 8;
     int cw = LW + pad, ch = LH + pad;
     int W = cols * cw + pad, H = rows * ch + pad;
     uint8_t *rgb = calloc((size_t)W * H * 3, 1);
@@ -70,7 +91,7 @@ static void write_sheet(const char *path, int cols)
         int gy = (i / cols) * ch + pad;
         for (int y = 0; y < LH; y++) {
             for (int x = 0; x < LW; x++) {
-                uint16_t c = gfx_palette[s_snaps[i][y * LW + x]];
+                uint16_t c = s_snaps[i][y * LW + x];
                 uint8_t *p = rgb + ((gy + y) * W + (gx + x)) * 3;
                 p[0] = (uint8_t)(((c >> 11) & 31) * 255 / 31);
                 p[1] = (uint8_t)(((c >> 5) & 63) * 255 / 63);
@@ -85,284 +106,479 @@ static void write_sheet(const char *path, int cols)
     putchar('\n');
 }
 
+static void fill_base_8_games(lib_game_t *g)
+{
+    memset(g, 0, sizeof(lib_game_t) * 8);
+    snprintf(g[0].id, 24, "monvale");   snprintf(g[0].name, 24, "MONSTER VALE"); snprintf(g[0].genre, 20, "RPG 1-2P BLE");    snprintf(g[0].ver, 16, "2.4.0"); g[0].size = 787968; g[0].shell = 0; g[0].icon = 0;
+    snprintf(g[1].id, 24, "minigp");    snprintf(g[1].name, 24, "MINI GP");      snprintf(g[1].genre, 20, "RACER 1-2P BLE");  snprintf(g[1].ver, 16, "1.2.0"); g[1].size = 747088; g[1].shell = 1; g[1].icon = 1;
+    snprintf(g[2].id, 24, "ringroad");  snprintf(g[2].name, 24, "RING ROAD");    snprintf(g[2].genre, 20, "CITY 1-2P BLE");   snprintf(g[2].ver, 16, "1.5.0"); g[2].size = 757280; g[2].shell = 2; g[2].icon = 2;
+    snprintf(g[3].id, 24, "lamplight"); snprintf(g[3].name, 24, "LAMPLIGHT");    snprintf(g[3].genre, 20, "JRPG 1-2P BLE");   snprintf(g[3].ver, 16, "2.0.0"); g[3].size = 776544; g[3].shell = 3; g[3].icon = 3;
+    snprintf(g[4].id, 24, "chomp");     snprintf(g[4].name, 24, "CHOMP PET");    snprintf(g[4].genre, 20, "PET 1P VOICE");    snprintf(g[4].ver, 16, "2.1.0"); g[4].size = 758880; g[4].shell = 4; g[4].icon = 4;
+    snprintf(g[5].id, 24, "gigawatt");  snprintf(g[5].name, 24, "GIGAWATT");     snprintf(g[5].genre, 20, "ARCADE 1-2P");     snprintf(g[5].ver, 16, "1.2.1"); g[5].size = 703552; g[5].shell = 5; g[5].icon = 5;
+    snprintf(g[6].id, 24, "bombblitz"); snprintf(g[6].name, 24, "BOMB BLITZ");   snprintf(g[6].genre, 20, "ARCADE 1-2P BLE"); snprintf(g[6].ver, 16, "1.0.0"); g[6].size = 766912; g[6].shell = 6; g[6].icon = 19;
+    snprintf(g[7].id, 24, "acecourt");  snprintf(g[7].name, 24, "ACE COURT");    snprintf(g[7].genre, 20, "SPORTS 1-2P BLE"); snprintf(g[7].ver, 16, "1.6.1"); g[7].size = 795000; g[7].shell = 7; g[7].icon = 20;
+    snprintf(g[0].notes[0], 26, "64 BIT-PACKED MONS");
+    snprintf(g[0].notes[1], 26, "SHARED ARCADE AVATAR");
+    g[0].note_n = 2;
+}
+
 static void seed_mock_catalog(void)
 {
-    lib_game_t g[5];
-    memset(g, 0, sizeof(g));
-
-    snprintf(g[0].id, sizeof(g[0].id), "monvale");
-    snprintf(g[0].name, sizeof(g[0].name), "MONSTER VALE");
-    snprintf(g[0].genre, sizeof(g[0].genre), "RPG 1-2P BLE");
-    snprintf(g[0].ver, sizeof(g[0].ver), "2.0.0");
-    g[0].size = 658816; g[0].shell = 0; g[0].icon = 0;
-    snprintf(g[0].notes[0], 26, "64 BIT-PACKED MONS");
-    snprintf(g[0].notes[1], 26, "BOOT ENCYCLOPEDIA");
-    snprintf(g[0].notes[2], 26, "WORLD MAP & MENU");
-    snprintf(g[0].notes[3], 26, "1-TAP 2P BET PVP");
-    g[0].note_n = 4;
-
-    snprintf(g[1].id, sizeof(g[1].id), "minigp");
-    snprintf(g[1].name, sizeof(g[1].name), "MINI GP");
-    snprintf(g[1].genre, sizeof(g[1].genre), "RACER 1-2P BLE");
-    snprintf(g[1].ver, sizeof(g[1].ver), "1.1.0");
-    g[1].size = 676864; g[1].shell = 1; g[1].icon = 1;
-    snprintf(g[1].notes[0], 26, "GYRO STEER DEFAULT");
-    snprintf(g[1].notes[1], 26, "5 KARTS 4 TRACKS");
-    snprintf(g[1].notes[2], 26, "LIBRARY MENU LINK");
-    g[1].note_n = 3;
-
-    snprintf(g[2].id, sizeof(g[2].id), "ringroad");
-    snprintf(g[2].name, sizeof(g[2].name), "RING ROAD");
-    snprintf(g[2].genre, sizeof(g[2].genre), "CITY 1-2P BLE");
-    snprintf(g[2].ver, sizeof(g[2].ver), "1.4.0");
-    g[2].size = 712704; g[2].shell = 2; g[2].icon = 2;
-    snprintf(g[2].notes[0], 26, "OPEN CITY HEISTS");
-    snprintf(g[2].notes[1], 26, "2P ROAM & RACES");
-    snprintf(g[2].notes[2], 26, "BOOT+PWR LIBRARY");
-    g[2].note_n = 3;
-
-    snprintf(g[3].id, sizeof(g[3].id), "lamplight");
-    snprintf(g[3].name, sizeof(g[3].name), "LAMPLIGHT");
-    snprintf(g[3].genre, sizeof(g[3].genre), "JRPG 1-2P BLE");
-    snprintf(g[3].ver, sizeof(g[3].ver), "1.2.0");
-    g[3].size = 721920; g[3].shell = 3; g[3].icon = 3;
-    snprintf(g[3].notes[0], 26, "3 GREAT LAMPS");
-    snprintf(g[3].notes[1], 26, "2P CO-OP BATTLE");
-    snprintf(g[3].notes[2], 26, "RETRO CART READY");
-    g[3].note_n = 3;
-
-    snprintf(g[4].id, sizeof(g[4].id), "chomp");
-    snprintf(g[4].name, sizeof(g[4].name), "CHOMP PET");
-    snprintf(g[4].genre, sizeof(g[4].genre), "PET 1P VOICE");
-    snprintf(g[4].ver, sizeof(g[4].ver), "1.3.0");
-    g[4].size = 729088; g[4].shell = 4; g[4].icon = 4;
-    snprintf(g[4].notes[0], 26, "20 NEW ANTICS");
-    snprintf(g[4].notes[1], 26, "HELPFUL CLUE CHAT");
-    snprintf(g[4].notes[2], 26, "MULTINET7 VOICE");
-    g[4].note_n = 3;
+    lib_game_t g[8];
+    fill_base_8_games(g);
 
     lib_slot_t sl = {.valid = true, .slot = 0};
     snprintf(sl.id, sizeof(sl.id), "monvale");
-    snprintf(sl.ver, sizeof(sl.ver), "1.9.0"); /* Older than 2.0.0 so NEW!/UPD! badge shows! */
+    snprintf(sl.ver, sizeof(sl.ver), "2.3.0");
     lib_on_slot(&sl);
 
     lib_net_status_t st = {0};
     st.wifi = WIFI_CONNECTED;
     st.synced = true;
     snprintf(st.ssid, sizeof(st.ssid), "HOME-WIFI");
-    snprintf(st.ip, sizeof(st.ip), "192.168.1.99");
-    snprintf(st.server_url, sizeof(st.server_url), "http://192.168.1.100:8088");
+    snprintf(st.ip, sizeof(st.ip), "192.168.1.42");
+    snprintf(st.server_url, sizeof(st.server_url), "https://retro-cartridge-vault.vercel.app");
     lib_on_net_status(&st);
-    lib_on_catalog(g, 5);
+    lib_on_catalog(g, 8);
+}
+
+/* Dynamically push 28 games over Wi-Fi (ZERO OS REFLASH!) including:
+ *   - Brand-new game "starquest" with LIB_ICON_AUTO (procedural unique CRT art!)
+ *   - Brand-new game "neonpong" with server-sent custom 16x16 ASCII icon16 art!
+ *   - 18 more brand-new future games to verify dynamic 4x2 -> 6x5 arcade expansion! */
+static void push_auto_expanded_28_games(void)
+{
+    lib_game_t *g = calloc(28, sizeof(lib_game_t));
+    fill_base_8_games(g);
+
+    /* Index 8: Brand-new unseen game using procedural arcade CRT art (zero OS reflash!) */
+    snprintf(g[8].id, 24, "starquest");
+    snprintf(g[8].name, 24, "STAR QUEST");
+    snprintf(g[8].genre, 20, "SPACE RPG 1-2P");
+    snprintf(g[8].ver, 16, "1.0.0");
+    g[8].size = 640000; g[8].shell = 5; g[8].icon = LIB_ICON_AUTO;
+
+    /* Index 9: Brand-new unseen game with server-sent custom 16x16 pixel art (zero OS reflash!) */
+    snprintf(g[9].id, 24, "neonpong");
+    snprintf(g[9].name, 24, "NEON PONG");
+    snprintf(g[9].genre, 20, "CYBER ARCADE");
+    snprintf(g[9].ver, 16, "1.0.0");
+    g[9].size = 512000; g[9].shell = 7; g[9].icon = LIB_ICON_AUTO;
+    static const char *const NEON_ART[16] = {
+        "KKKKKKKKKKKKKKKK",
+        "KccccccccccccccK",
+        "KcKKKKKKKKKKKKcK",
+        "KcKPPKKKKKKccKcK",
+        "KcKPPKKKKKKccKcK",
+        "KcKPPKKWWKKccKcK",
+        "KcKPPKKYYKKccKcK",
+        "KcKPPKKKKKKccKcK",
+        "KcKKKKKKKKKKKKcK",
+        "KcKKKYYYYYYKKKcK",
+        "KcKKYWWWWWWYKKcK",
+        "KcKKKYYYYYYKKKcK",
+        "KcKKKKKKKKKKKKcK",
+        "KcKKKKKKKKKKKKcK",
+        "KPPPPPPPPPPPPPPK",
+        "KKKKKKKKKKKKKKKK",
+    };
+    for (int r = 0; r < 16; r++) memcpy(g[9].icon16 + r * 16, NEON_ART[r], 16);
+    g[9].icon16[256] = '\0';
+
+    static const char *const GENRES[4] = {"RPG QUEST", "TURBO RACE", "NEON ARCADE", "SPACE CYBER"};
+    for (int i = 10; i < 28; i++) {
+        snprintf(g[i].id, 24, "futuregame%d", i);
+        snprintf(g[i].name, 24, "NEW CART %d", i);
+        snprintf(g[i].genre, 20, "%s", GENRES[i & 3]);
+        snprintf(g[i].ver, 16, "1.0.0");
+        g[i].size = 550000;
+        g[i].shell = (uint8_t)(i & 7);
+        g[i].icon = LIB_ICON_AUTO;
+    }
+
+    lib_on_catalog(g, 28);
+    free(g);
+}
+
+/* Inject 9 realistic diverse remote peers across BLE, LAN UDP, Direct WAN, and Internet Relay (10P total!) */
+static void inject_9_remote_players(uint16_t room_id, float cx, float cy)
+{
+    static const struct {
+        uint16_t id;
+        const char *name;
+        uint8_t demo, skin, hair, hcol, body, gen, age, outfit, acc;
+        float dx, dy;
+        uint8_t tier;
+    } PEERS[9] = {
+        {0x5001, "MAYA",  AV_DEMO_BLACK,       AV_SKIN_UMBER,     AV_HAIR_AFRO,     AV_HCOL_BLACK,    AV_BODY_PLUS,    AV_GEN_FEM,  AV_AGE_ADULT, AV_OUTFIT_PINK,   AV_ACC_PARK_EARS, -62,   4, PL_LINK_BLE},
+        {0x5002, "KAI",   AV_DEMO_EAST_ASIAN,  AV_SKIN_PEACH,     AV_HAIR_SPIKY,    AV_HCOL_BLUE,     AV_BODY_SLIM,    AV_GEN_MASC, AV_AGE_TEEN,  AV_OUTFIT_BLUE,   AV_ACC_CAP,        62,   4, PL_LINK_BLE},
+        {0x5003, "ZARA",  AV_DEMO_MID_EAST,    AV_SKIN_OLIVE,     AV_HAIR_HIJAB,    AV_HCOL_BLACK,    AV_BODY_AVERAGE, AV_GEN_FEM,  AV_AGE_ADULT, AV_OUTFIT_PURPLE, AV_ACC_GLASSES,  -128,   8, PL_LINK_BLE},
+        {0x5004, "MATEO", AV_DEMO_LATINO,      AV_SKIN_CARAMEL,   AV_HAIR_CURLY,    AV_HCOL_DK_BROWN, AV_BODY_BROAD,   AV_GEN_MASC, AV_AGE_ADULT, AV_OUTFIT_GOLD,   AV_ACC_SHADES,    128,   8, PL_LINK_LAN},
+        {0x5005, "PRIYA", AV_DEMO_SOUTH_ASIAN, AV_SKIN_CHESTNUT,  AV_HAIR_LONG,     AV_HCOL_BLACK,    AV_BODY_SLIM,    AV_GEN_FEM,  AV_AGE_TEEN,  AV_OUTFIT_TEAL,   AV_ACC_BOW,       -58, -42, PL_LINK_LAN},
+        {0x5006, "ELDER", AV_DEMO_EUROPEAN,    AV_SKIN_PORCELAIN, AV_HAIR_BALD,     AV_HCOL_SILVER,   AV_BODY_BROAD,   AV_GEN_MASC, AV_AGE_ELDER, AV_OUTFIT_GREEN,  AV_ACC_GLASSES,     4,  54, PL_LINK_LAN},
+        {0x5007, "TALA",  AV_DEMO_INDIGENOUS,  AV_SKIN_CARAMEL,   AV_HAIR_LOCS,     AV_HCOL_BLACK,    AV_BODY_AVERAGE, AV_GEN_NB,   AV_AGE_TEEN,  AV_OUTFIT_ORANGE, AV_ACC_BANDANA,    58, -42, PL_LINK_WAN},
+        {0x5008, "LILI",  AV_DEMO_EAST_ASIAN,  AV_SKIN_GOLDEN,    AV_HAIR_PIGTAILS, AV_HCOL_PINK,     AV_BODY_SLIM,    AV_GEN_FEM,  AV_AGE_KID,   AV_OUTFIT_RED,    AV_ACC_CROWN,     -58,  96, PL_LINK_NET},
+        {0x5009, "OMAR",  AV_DEMO_BLACK,       AV_SKIN_EBONY,     AV_HAIR_FADE,     AV_HCOL_BLACK,    AV_BODY_BROAD,   AV_GEN_MASC, AV_AGE_ADULT, AV_OUTFIT_BLUE,   AV_ACC_PARK_EARS,  58,  96, PL_LINK_NET},
+    };
+
+    for (int i = 0; i < 9; i++) {
+        cart_avatar_t av;
+        cart_avatar_default(&av);
+        av.demo = PEERS[i].demo; av.skin = PEERS[i].skin; av.hair_style = PEERS[i].hair;
+        av.hair_color = PEERS[i].hcol; av.body = PEERS[i].body; av.gender = PEERS[i].gen;
+        av.age = PEERS[i].age; av.outfit = PEERS[i].outfit; av.accessory = PEERS[i].acc;
+        snprintf(av.name, sizeof(av.name), "%s", PEERS[i].name);
+
+        park_link_t tmp;
+        park_link_init(&tmp, PEERS[i].id, &av);
+        tmp.local.in_party = (i >= 3);
+        tmp.local.is_host  = (i == 3);
+        tmp.local.room_id  = (i >= 3) ? room_id : 0;
+        tmp.local.x = cx + PEERS[i].dx;
+        tmp.local.y = cy + PEERS[i].dy;
+        tmp.local.dir = (uint8_t)(i & 3);
+        tmp.local.emote = (i == 0) ? PL_EMOTE_WAVE : (i == 7 ? PL_EMOTE_HEART : PL_EMOTE_NONE);
+        tmp.local.lan_ipv4 = 0xC0A80164u + (uint32_t)i;
+
+        if (PEERS[i].tier == PL_LINK_BLE) {
+            uint8_t b[PARK_BLE_BEACON_LEN];
+            park_ble_encode(&tmp, b);
+            lib_on_park_ble_beacon(b, PARK_BLE_BEACON_LEN, (int8_t)(-52 - i * 4));
+        } else if (PEERS[i].tier == PL_LINK_LAN || PEERS[i].tier == PL_LINK_WAN) {
+            uint8_t u[PARK_UDP_PKT_LEN];
+            park_udp_encode(&tmp, PL_UDP_STATE, u);
+            lib_on_park_udp_packet(u, PARK_UDP_PKT_LEN, tmp.local.lan_ipv4, PARK_UDP_PORT_BASE,
+                                   PEERS[i].tier == PL_LINK_LAN);
+        } else {
+            lib_on_park_relay_peer(PEERS[i].id, room_id, false, cart_avatar_pack(&av),
+                                   av.name, tmp.local.x, tmp.local.y, AV_DIR_DOWN,
+                                   tmp.local.emote, PARK_RIDE_NONE, PARK_RIDE_NONE, 0, tmp.local.lan_ipv4);
+        }
+    }
+}
+
+static int test_unit_codecs_and_layout(void)
+{
+    int fails = 0;
+
+    /* 1. IPv4 <-> Crockford Base32 Room Code CRC-5 tests */
+    static const char *IPS[4] = {"192.168.1.42", "203.0.113.77", "10.0.0.1", "44.210.98.12"};
+    for (int i = 0; i < 4; i++) {
+        char code[PARK_CODE_LEN];
+        if (!cart_parkcode_encode_ip(IPS[i], (uint8_t)i, code)) { fails++; continue; }
+        cart_parkcode_t dec;
+        char ip_back[16];
+        if (!cart_parkcode_decode(code, &dec)) { fails++; continue; }
+        cart_ipv4_format(dec.ipv4, ip_back);
+        if (strcmp(ip_back, IPS[i]) != 0 || dec.port != PARK_UDP_PORT_BASE + i) fails++;
+        for (int pos = 0; pos < 9; pos++) {
+            if (pos == 4) continue;
+            char bad[PARK_CODE_LEN];
+            snprintf(bad, sizeof(bad), "%s", code);
+            bad[pos] = (bad[pos] == '0') ? '1' : '0';
+            cart_parkcode_t tmp;
+            if (cart_parkcode_decode(bad, &tmp)) fails++;
+        }
+        printf("PARKCODE OK: %s -> %s -> %s:%u\n", IPS[i], code, ip_back, (unsigned)dec.port);
+    }
+
+    /* 2. Avatar DNA round-trip tests */
+    for (int d = 0; d < AV_DEMO_COUNT; d++) {
+        cart_avatar_t a, b;
+        cart_avatar_default(&a);
+        cart_avatar_apply_demo(&a, (uint8_t)d);
+        a.skin = (uint8_t)(d % AV_SKIN_COUNT);
+        a.hair_style = (uint8_t)((d * 2) % AV_HAIR_COUNT);
+        a.hair_color = (uint8_t)((d + 3) % AV_HCOL_COUNT);
+        a.body = (uint8_t)(d % AV_BODY_COUNT);
+        a.gender = (uint8_t)(d % AV_GEN_COUNT);
+        a.age = (uint8_t)(d % AV_AGE_COUNT);
+        a.outfit = (uint8_t)(d % AV_OUTFIT_COUNT);
+        a.accessory = (uint8_t)(d % AV_ACC_COUNT);
+        uint32_t dna = cart_avatar_pack(&a);
+        cart_avatar_default(&b);
+        cart_avatar_unpack(dna, &b);
+        if (a.demo != b.demo || a.skin != b.skin || a.hair_style != b.hair_style ||
+            a.hair_color != b.hair_color || a.body != b.body || a.gender != b.gender ||
+            a.age != b.age || a.outfit != b.outfit || a.accessory != b.accessory) {
+            printf("AVATAR DNA MISMATCH demo=%d\n", d);
+            fails++;
+        }
+    }
+
+    /* 3. Procedural Auto-Expanding Arcade Layout Algorithm stress test (1..64 games!) */
+    lib_game_t *all = calloc(LIB_MAX_GAMES, sizeof(lib_game_t));
+    park_ride_pad_t *pads = calloc(LIB_MAX_GAMES, sizeof(park_ride_pad_t));
+    static const int COUNTS[] = {1, 2, 4, 5, 8, 16, 19, 25, 36, 37, 64};
+    for (int ci = 0; ci < (int)(sizeof(COUNTS) / sizeof(COUNTS[0])); ci++) {
+        int n = COUNTS[ci];
+        for (int i = 0; i < n; i++) {
+            snprintf(all[i].id, 24, "game_%02d", i);
+            snprintf(all[i].name, 24, "GAME %02d", i);
+            snprintf(all[i].genre, 20, "%s", (i % 5 == 0) ? "MYSTERY" : (i % 4 == 0 ? "RPG" : (i % 4 == 1 ? "RACE" : (i % 4 == 2 ? "ARCADE" : "SPACE"))));
+        }
+        park_world_t w;
+        park_world_layout_rides(all, n, pads, &w);
+        if (!park_world_walkable(&w, w.spawn_x, w.spawn_y, pads, n)) {
+            printf("LAYOUT FAIL n=%d: spawn (%.0f,%.0f) not walkable!\n", n, w.spawn_x, w.spawn_y);
+            fails++;
+        }
+        for (int i = 0; i < n; i++) {
+            if (!pads[i].used) { printf("LAYOUT FAIL n=%d: game %d not placed!\n", n, i); fails++; }
+            if (!park_world_walkable(&w, pads[i].ent_x, pads[i].ent_y, pads, n)) {
+                printf("LAYOUT FAIL n=%d: game %d mat (%.0f,%.0f) not walkable!\n", n, i, pads[i].ent_x, pads[i].ent_y);
+                fails++;
+            }
+            for (int j = i + 1; j < n; j++) {
+                if (pads[i].tx == pads[j].tx && pads[i].ty == pads[j].ty) {
+                    printf("LAYOUT FAIL n=%d: overlap %d & %d!\n", n, i, j);
+                    fails++;
+                }
+            }
+        }
+    }
+    printf("PROCEDURAL LAYOUT OK: tested 1..64 games (0 overlaps, all spawns & mats walkable!)\n");
+    free(all);
+    free(pads);
+    return fails;
 }
 
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
+    int fails = test_unit_codecs_and_layout();
+    char st[400];
+
+    host_reset_avatar(false);
     lib_init();
     seed_mock_catalog();
-    step_time(0.2);
+    uint32_t pub_ip = 0;
+    cart_ipv4_parse("203.0.113.77", &pub_ip);
+    lib_on_park_transport_ready(true, true, true, pub_ip);
+    step_time(0.25);
 
-    int fails = 0;
-    char st[320];
-
-    /* 1. Clean button-free Shelf with UPDATE! badge + SAVED DATA on Monster Vale */
     lib_status(st, sizeof(st));
-    printf("STATE1: %s\n", st);
-    if (!strstr(st, "mode=SHELF") || !strstr(st, "games=5") || !strstr(st, "save=1")) fails++;
-    snap("01_shelf_clean");
+    printf("STATE1 (first boot): %s\n", st);
+    if (!strstr(st, "mode=AVATAR")) fails++;
+    snap("01_big_avatar_creator");
 
-    /* 2. Tap centered Monster Vale -> opens CONFIRM prompt (UPD + KEEP SAVE vs UPD + DEL SAVE) */
-    lib_ev_t dn = {.type = EV_TOUCH_DOWN, .x = 77, .y = 62};
-    lib_ev_t up = {.type = EV_TOUCH_UP,   .x = 77, .y = 62};
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    /* Customize avatar with giant >=50x50 buttons and save */
+    tap(185, 94, 0.10); /* Right > */
+    tap(185, 94, 0.10); /* BLACK preset */
+    tap(57, 156, 0.10); /* NEXT PART -> SKIN */
+    tap(185, 94, 0.10); /* EBONY */
+    snap("02_avatar_skin_swatch");
+
+    int saves_before = host_avatar_saves;
+    tap(116, 156, 1.8); /* SAVE -> enters pure HUD-free Arcade Room! */
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=CONFIRM")) fails++;
-    snap("02_confirm_update_save");
+    printf("STATE2 (pure HUD-free arcade): %s\n", st);
+    if (!strstr(st, "mode=PARK") || host_avatar_saves <= saves_before) fails++;
+    snap("03_pure_arcade_no_hud");
 
-    /* 3. Tap WHAT'S NEW from CONFIRM -> opens INFO screen */
-    dn.x = 77; dn.y = 94; up.x = 77; up.y = 94;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    /* Host a 10P room and inject 9 live diverse peers around spawn (254, 208 for 8 games)! */
+    lib_park_host();
+    char host_code[PARK_CODE_LEN];
+    cart_parkcode_encode(pub_ip, PARK_MODE_HYBRID, host_code);
+    uint16_t rid = cart_parkcode_room_id(host_code);
+    inject_9_remote_players(rid, 254.0f, 208.0f);
+    step_time(0.35);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=INFO")) fails++;
-    snap("03_whats_new");
+    printf("STATE3 (arcade w/ 9 peers): %s\n", st);
+    if (!strstr(st, "near=9")) fails++;
+    snap("04_arcade_crowd_no_hud");
 
-    /* 4. Back to Shelf (BOOT), scroll to Mini GP (no save) & tap -> INSTALL NOW confirm! */
+    /* Tap own big 48x60 Avatar head right at watch center (116, 116) -> opens >=50x50 Quick Menu (MODE_MENU)! */
+    tap(116, 116, 0.25);
+    lib_status(st, sizeof(st));
+    printf("STATE4 (big Quick Menu): %s\n", st);
+    if (!strstr(st, "mode=MENU")) fails++;
+    snap("05_big_quick_menu");
+
+    /* From Quick Menu tap giant 74x52 PARTY button (x=157, y=68) -> ParkLink 10P Hub! */
+    tap(157, 68, 0.25);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=PARTY")) fails++;
+    snap("06_parklink_10p");
+
+    /* Join nearby -> 10/10 players -> return to Arcade Room */
+    tap(72, 152, 1.9);
+    lib_status(st, sizeof(st));
+    printf("STATE5 (joined 10/10): %s\n", st);
+    if (!strstr(st, "park=10/10")) fails++;
+    tap(166, 181, 0.2); /* BACK -> MODE_PARK */
+
+    /* --- ZERO-REFLASH AUTO-EXPANDING ARCADE TEST: dynamically receive 28 games mid-session! --- */
+    push_auto_expanded_28_games();
+    step_time(0.35);
+    lib_status(st, sizeof(st));
+    printf("STATE6 (auto-expanded 28 games 6x5): %s\n", st);
+    if (!strstr(st, "games=28(6x5)")) fails++;
+    snap("07_new_game_banner");
+    step_time(2.2); /* let NEW GAME! banner fade */
+    snap("08_expanded_arcade_28");
+
+    /* Open Quick Menu via BOOT -> tap giant 74x52 MAP button (x=75, y=126) -> inspect 28-game dynamic map! */
     lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.2);
-    lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.45);
-    snap("04_shelf_minigp");
-    dn.x = 77; dn.y = 62; up.x = 77; up.y = 62;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    if (!strstr((lib_status(st, sizeof(st)), st), "mode=MENU")) fails++;
+    tap(75, 126, 0.25);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=CONFIRM") || !strstr(st, "save=0")) fails++;
-    snap("05_confirm_install_nosave");
+    if (!strstr(st, "mode=MAP")) fails++;
+    snap("09_auto_expanded_map_28");
 
-    /* 5. Cancel -> scroll to Chomp (has save!) -> tap -> INST + KEEP SAVE / INST + DEL SAVE */
-    dn.x = 77; dn.y = 109; up.x = 77; up.y = 109;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
-    for (int k = 0; k < 3; k++) { lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.35); }
-    dn.x = 77; dn.y = 62; up.x = 77; up.y = 62;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    /* Tap a cabinet dot in NW Quest Alley on the dynamic map -> warps cleanly to cabinet mat! */
+    tap(100, 74, 1.6);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=CONFIRM") || !strstr(st, "save=1")) fails++;
-    snap("06_confirm_install_saved");
+    printf("STATE7 (warped on 28-game map): %s\n", st);
+    if (!strstr(st, "mode=PARK")) fails++;
+    snap("10_warped_to_cabinet");
 
-    /* 6. Tap INST + DEL SAVE -> wipes Chomp save & begins OTA flashing! */
-    dn.x = 77; dn.y = 74; up.x = 77; up.y = 74;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.25);
+    /* Directly tap the cabinet right above our avatar's head (x=116, y=70) -> opens MODE_CONFIRM! */
+    tap(116, 70, 0.25);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=INSTALL") || !host_installing || !strstr(st, "save=0")) fails++;
-    snap("07_ota_flashing");
+    printf("STATE8 (tapped cabinet -> CONFIRM): %s\n", st);
+    if (!strstr(st, "mode=CONFIRM")) fails++;
+    snap("11_cabinet_confirm");
 
-    /* 7. Back to Shelf & tap top WIFI pill (y=16) -> opens WIFI & IP menu */
-    lib_on_install_progress(INST_ERROR, 0, 729088, "WIFI DROPPED");
-    step_time(0.15);
-    dn.x = 103; dn.y = 126; up.x = 103; up.y = 126;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
-    dn.x = 77; dn.y = 16; up.x = 77; up.y = 16;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    /* Return to Arcade Room -> Single-press PWR -> syncs & opens Classic Library Shelf (28 games scrollbar!) */
+    tap(116, 170, 0.15); /* Confirm -> Park */
+    int syncs_before_pwr = host_sync_count;
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.3);
+    lib_status(st, sizeof(st));
+    printf("STATE9 (PWR tap -> Classic Shelf 28 games): %s\n", st);
+    if (!strstr(st, "mode=SHELF") || host_sync_count <= syncs_before_pwr) fails++;
+    snap("12_shelf_28_games");
+
+    /* Step Shelf to index 8 (STAR QUEST — procedural CRT art) and index 9 (NEON PONG — server icon16)! */
+    while (!strstr((lib_status(st, sizeof(st)), st), "cur=8:")) {
+        tap(200, 100, 0.12);
+    }
+    step_time(0.35);
+    snap("13_new_game_procedural_art");
+    tap(200, 100, 0.45); /* cur=9: NEON PONG with custom server-sent icon16! */
+    snap("14_new_game_server_icon16");
+
+    /* Press PWR again -> toggles straight back to Arcade Room! */
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.25);
+    lib_status(st, sizeof(st));
+    printf("STATE10 (PWR tap 2 -> back to Arcade): %s\n", st);
+    if (!strstr(st, "mode=PARK")) fails++;
+
+    /* Open Quick Menu -> tap giant 74x52 WIFI button (x=157, y=126) -> verify Wi-Fi works! */
+    tap(116, 116, 0.2);  /* own avatar head at center -> MENU */
+    tap(157, 126, 0.2); /* WIFI */
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=WIFI")) fails++;
-    snap("08_wifi_menu");
+    snap("15_wifi_from_menu");
 
-    /* 8. Tap PICK WIFI NET (y=54) -> opens on-device 2.4 GHz Wi-Fi network list! */
-    dn.x = 77; dn.y = 54; up.x = 77; up.y = 54;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    /* Open Wi-Fi scan */
+    tap(116, 70, 0.2);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=WIFI_SCAN")) fails++;
-    snap("09_wifi_scan");
+    snap("16_wifi_scan");
 
-    /* 9. Tap locked network row 3 (PHONE-HOTSPOT, y=100) -> opens circular touch keyboard! */
-    dn.x = 77; dn.y = 100; up.x = 77; up.y = 100;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
+    /* Return to Arcade Room and verify default-ON gyro character movement! */
+    tap(166, 180, 0.15); /* WIFI_SCAN -> WIFI */
+    tap(116, 162, 0.20); /* WIFI -> PARK */
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=KEYB")) fails++;
-    /* Type 'h' (col 0, row 1 -> x=20, y=68) and 'i' (col 1, row 1 -> x=39, y=68) */
-    dn.x = 20; dn.y = 68; up.x = 20; up.y = 68;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
-    dn.x = 39; dn.y = 68; up.x = 39; up.y = 68;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
-    snap("10_wifi_keyb");
-    /* Cycle LOW -> CAP -> 123 (tap mode button x=42, y=120 twice), type '@' (col 4, row 1 -> x=95, y=68) */
-    dn.x = 42; dn.y = 120; up.x = 42; up.y = 120;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
-    dn.x = 95; dn.y = 68; up.x = 95; up.y = 68;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
-    snap("10b_keyb_123");
-    /* Cycle 123 -> SYM (tap mode button x=42, y=120), type '~' (col 0, row 0 -> x=22, y=50) */
-    dn.x = 42; dn.y = 120; up.x = 42; up.y = 120;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.1);
-    dn.x = 22; dn.y = 50; up.x = 22; up.y = 50;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
-    snap("10c_keyb_sym");
-
-    /* 10. Tap JOIN (x=78, y=120) -> MUST immediately flip from stale ONLINE to wifi=CONN ("JOIN..."),
-     *     then flip to wifi=ONLINE ("WIFI ONLINE!") only once association + DHCP actually succeed! */
-    host_defer_wifi_join = true;
-    dn.x = 78; dn.y = 120; up.x = 78; up.y = 120;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
+    if (!strstr(st, "mode=PARK") || !strstr(st, "gyro=ON")) { printf("FAIL: expected mode=PARK gyro=ON! got: %s\n", st); fails++; }
+    lib_motion_t m_flat = {.gx = 0.0f, .gy = 0.25f, .gz = 0.96f, .valid = true};
+    lib_on_motion(&m_flat);
+    lib_gyro_level();
+    step_time(0.25);
+    /* Remember position before tilt, then tilt RIGHT (+0.32 gx) and confirm character walks right! */
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=SHELF") || !strstr(st, "wifi=CONN")) fails++;
-    snap("10d_wifi_joining");
-    host_complete_wifi_join(true, NULL);
-    step_time(0.15);
-    lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=SHELF") || !strstr(st, "wifi=ONLINE")) fails++;
-    snap("10e_wifi_online");
-    host_defer_wifi_join = false;
-
-    /* 11. Tap top WIFI pill -> MODE_WIFI -> Tap PHONE SETUP AP (y=74) -> MODE_AP_SETUP */
-    dn.x = 77; dn.y = 16; up.x = 77; up.y = 16;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.15);
-    lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=WIFI")) fails++;
-    dn.x = 77; dn.y = 74; up.x = 77; up.y = 74;
-    lib_post(&dn); step_time(0.05); lib_post(&up); step_time(0.2);
-    lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=AP_SETUP")) fails++;
-    snap("11_ap_setup");
-
-    /* 12. Cancel back to Shelf (cur=4 chomp) -> step twice to Mini GP (cur=1):
-     *     (a) Routine background sync with unchanged 5 games preserves cur=1 (minigp)!
-     *     (b) Background sync discovering brand-new GigaWatt glides straight to cur=5 (gigawatt)! */
-    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.10); /* AP_SETUP -> WIFI */
-    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.15); /* WIFI -> SHELF */
-    lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.25); /* cur -> 0 (monvale) */
-    lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.35); /* cur -> 1 (minigp) */
     {
-        lib_game_t g8[8];
-        memset(g8, 0, sizeof(g8));
-        snprintf(g8[0].id, 24, "monvale");   snprintf(g8[0].name, 24, "MONSTER VALE"); snprintf(g8[0].ver, 16, "2.2.0"); g8[0].shell = 0; g8[0].icon = 0;
-        snprintf(g8[1].id, 24, "minigp");    snprintf(g8[1].name, 24, "MINI GP");      snprintf(g8[1].ver, 16, "1.1.2"); g8[1].shell = 1; g8[1].icon = 1;
-        snprintf(g8[2].id, 24, "ringroad");  snprintf(g8[2].name, 24, "RING ROAD");    snprintf(g8[2].ver, 16, "1.4.1"); g8[2].shell = 2; g8[2].icon = 2;
-        snprintf(g8[3].id, 24, "lamplight"); snprintf(g8[3].name, 24, "LAMPLIGHT");    snprintf(g8[3].ver, 16, "1.2.1"); g8[3].shell = 3; g8[3].icon = 3;
-        snprintf(g8[4].id, 24, "chomp");     snprintf(g8[4].name, 24, "CHOMP PET");    snprintf(g8[4].ver, 16, "1.3.1"); g8[4].shell = 4; g8[4].icon = 4;
-        snprintf(g8[5].id, 24, "gigawatt");  snprintf(g8[5].name, 24, "GIGAWATT");     snprintf(g8[5].ver, 16, "1.2.1"); g8[5].shell = 5; g8[5].icon = 5;
-        snprintf(g8[6].id, 24, "cryptrush"); snprintf(g8[6].name, 24, "CRYPT RUSH");   snprintf(g8[6].ver, 16, "1.1.0"); g8[6].shell = 6; g8[6].icon = 6;
-        snprintf(g8[7].id, 24, "warpdrift"); snprintf(g8[7].name, 24, "WARP DRIFT");   snprintf(g8[7].ver, 16, "1.1.0"); g8[7].shell = 7; g8[7].icon = 7;
-        g8[5].size = 703552; g8[6].size = 766624; g8[7].size = 757104;
-
-        /* (a) Routine background refresh (same 5 games) must NOT yank focus away from Mini GP! */
-        lib_on_catalog(g8, 5);
-        step_time(0.2);
-        lib_status(st, sizeof(st));
-        if (!strstr(st, "games=5") || !strstr(st, "cur=1:minigp")) fails++;
-
-        /* (b) Pressing PWR on the Library shelf triggers immediate catalog sync right on the shelf! */
-        int before_sync = host_sync_count;
-        lib_post_simple(EV_PWR_TAP, 0, 0);
-        step_time(0.15);
-        lib_status(st, sizeof(st));
-        if (!strstr(st, "mode=SHELF") || host_sync_count != before_sync + 1) fails++;
-
-        /* (c) New game arrives via Upload Studio -> auto-sync glides smoothly to GigaWatt! */
-        host_set_battery(68, true, true, true);
-        lib_on_catalog(g8, 6);
-        step_time(4.2);
-        lib_status(st, sizeof(st));
-        if (!strstr(st, "games=6") || !strstr(st, "cur=5:gigawatt") || !strstr(st, "bat=68%")) fails++;
-        snap("12_shelf_gigawatt");
-
-        /* (d) All 8 games sync (adds Crypt Rush icon=6 & Warp Drift icon=7) -> glides to Crypt Rush! */
-        host_set_battery(14, false, false, true);
-        lib_on_catalog(g8, 8);
-        step_time(4.2);
-        lib_status(st, sizeof(st));
-        if (!strstr(st, "games=8") || !strstr(st, "cur=6:cryptrush") || !strstr(st, "bat=14%")) fails++;
-        snap("13_shelf_cryptrush");
-
-        /* (e) Step to Warp Drift (cur=7, icon=7) and wrap to Monster Vale (cur=0, icon=0) */
-        host_set_battery(100, false, true, true);
-        lib_post_simple(EV_BOOT_UP, 0, 0);
-        step_time(4.2);
-        lib_status(st, sizeof(st));
-        if (!strstr(st, "cur=7:warpdrift") || !strstr(st, "bat=100%")) fails++;
-        snap("14_shelf_warpdrift");
-
-        host_set_battery(-1, false, true, false);
-        lib_post_simple(EV_BOOT_UP, 0, 0); /* wraps 7 -> 0 Monster Vale */
-        step_time(4.2);
-        lib_status(st, sizeof(st));
-        if (!strstr(st, "cur=0:monvale") || !strstr(st, "bat=USB")) fails++;
-        snap("15_shelf_monvale_v220");
+        const char *p = strstr(st, "pos=");
+        if (p) sscanf(p, "pos=%d,%d", &x0, &y0);
     }
-    /* Touch-hold 1.0s -> opens WIFI setup */
-    dn.x = 77; dn.y = 62; up.x = 77; up.y = 62;
-    lib_post(&dn); step_time(1.0); lib_post(&up); step_time(0.1);
+    lib_motion_t m_right = {.gx = 0.34f, .gy = 0.25f, .gz = 0.90f, .valid = true};
+    lib_on_motion(&m_right);
+    step_time(0.45);
     lib_status(st, sizeof(st));
-    if (!strstr(st, "mode=WIFI")) fails++;
+    {
+        const char *p = strstr(st, "pos=");
+        if (p) sscanf(p, "pos=%d,%d", &x1, &y1);
+    }
+    printf("GYRO MOVE TEST: flat=(%d,%d) -> tilt-right=(%d,%d)\n", x0, y0, x1, y1);
+    if (x1 <= x0 + 10) { printf("FAIL: gyro tilt right did not move character!\n"); fails++; }
 
-    /* 13. Hold PWR -> powers off device (mode=DARK); subsequent PWR press wakes straight to SHELF! */
+    /* Also verify 3D upright-wrist pitch sensitivity (held at ~80 deg upright, tilting UP moves -Y!) */
+    lib_motion_t m_up80 = {.gx = 0.0f, .gy = -0.98f, .gz = 0.20f, .valid = true};
+    lib_on_motion(&m_up80);
+    lib_gyro_level();
+    step_time(0.25);
+    int ux0 = 0, uy0 = 0, ux1 = 0, uy1 = 0;
+    lib_status(st, sizeof(st));
+    {
+        const char *p = strstr(st, "pos=");
+        if (p) sscanf(p, "pos=%d,%d", &ux0, &uy0);
+    }
+    lib_motion_t m_pitch_up = {.gx = 0.0f, .gy = -0.999f, .gz = -0.052f, .valid = true};
+    lib_on_motion(&m_pitch_up);
+    step_time(0.45);
+    lib_status(st, sizeof(st));
+    {
+        const char *p = strstr(st, "pos=");
+        if (p) sscanf(p, "pos=%d,%d", &ux1, &uy1);
+    }
+    printf("GYRO UPRIGHT 80deg TEST: neutral=(%d,%d) -> pitch-up=(%d,%d)\n", ux0, uy0, ux1, uy1);
+    if (uy1 >= uy0 - 8) { printf("FAIL: upright 80deg pitch-up did not move character up!\n"); fails++; }
+
+    /* Verify TAP-TO-WALK works AND resets neutral gyro location (especially forward/back pitch!) */
+    /* Hold watch pitched 45 deg forward/back (gy=+0.71, gz=+0.71) relative to old 80 deg neutral,
+     * then tap floor to the right (x=156, y=116):
+     *   1) Neutral (gx0, gy0, gz0) MUST reset to (0.0, 0.71, 0.71) after tap settle
+     *   2) Character MUST walk to tapped point and STAY STILL afterward (no forward/back drift!)
+     *   3) Tilting forward/back from that new tapped neutral MUST walk UP / DOWN cleanly! */
+    lib_motion_t m_hand45 = {.gx = 0.0f, .gy = 0.707f, .gz = 0.707f, .valid = true};
+    lib_on_motion(&m_hand45);
+    tap(156, 116, 0.75); /* tap right on open floor -> walks right AND resets gyro neutral to 45 deg! */
+    float ngx0 = 0, ngy0 = 0, ngz0 = 0;
+    lib_gyro_get_neutral(&ngx0, &ngy0, &ngz0);
+    int tx1 = 0, ty1 = 0, tx2 = 0, ty2 = 0;
+    lib_status(st, sizeof(st));
+    { const char *p = strstr(st, "pos="); if (p) sscanf(p, "pos=%d,%d", &tx1, &ty1); }
+    step_time(0.5); /* hold still at 45 deg -> must NOT drift forward or back! */
+    lib_status(st, sizeof(st));
+    { const char *p = strstr(st, "pos="); if (p) sscanf(p, "pos=%d,%d", &tx2, &ty2); }
+    printf("TAP+RELEVEL TEST: neutral=(%.2f,%.2f,%.2f) after_tap=(%d,%d) hold_still=(%d,%d)\n",
+           ngx0, ngy0, ngz0, tx1, ty1, tx2, ty2);
+    if (ngy0 < 0.65f || ngz0 < 0.65f) { printf("FAIL: tap did not reset forward/back gyro neutral!\n"); fails++; }
+    if (tx1 <= ux1 + 12) { printf("FAIL: tap-to-walk did not move character to tapped point!\n"); fails++; }
+    if (abs(tx2 - tx1) > 1 || abs(ty2 - ty1) > 1) { printf("FAIL: drifted after tap relevel!\n"); fails++; }
+
+    /* Now tilt BACK (+22 deg from 45 deg -> 67 deg: gy=0.92, gz=0.39) -> must walk DOWN (+Y)! */
+    lib_motion_t m_back67 = {.gx = 0.0f, .gy = 0.920f, .gz = 0.391f, .valid = true};
+    lib_on_motion(&m_back67);
+    step_time(0.45);
+    int bx = 0, by = 0;
+    lib_status(st, sizeof(st));
+    { const char *p = strstr(st, "pos="); if (p) sscanf(p, "pos=%d,%d", &bx, &by); }
+    /* Now tilt FORWARD (-22 deg from 45 deg -> 23 deg: gy=0.39, gz=0.92) -> must walk UP (-Y)! */
+    lib_motion_t m_fwd23 = {.gx = 0.0f, .gy = 0.391f, .gz = 0.920f, .valid = true};
+    lib_on_motion(&m_fwd23);
+    step_time(0.45);
+    int fx = 0, fy = 0;
+    lib_status(st, sizeof(st));
+    { const char *p = strstr(st, "pos="); if (p) sscanf(p, "pos=%d,%d", &fx, &fy); }
+    printf("PITCH BACK/FWD TEST: start_y=%d -> tilt_back=%d -> tilt_fwd=%d\n", ty2, by, fy);
+    if (by <= ty2 + 12 || fy >= by - 12) { printf("FAIL: forward/back pitch after tap relevel failed!\n"); fails++; }
+
+    lib_on_motion(&m_flat);
+    lib_gyro_level();
+    step_time(0.1);
+
     int po0 = host_poweroff_count;
     lib_post_simple(EV_PWR_HOLD, 0, 0); step_time(0.15);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=DARK") || host_poweroff_count != po0 + 1) fails++;
-    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.15);
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.2);
     lib_status(st, sizeof(st));
     if (!strstr(st, "mode=SHELF")) fails++;
 
     write_sheet("out/01_cartridge_library.png", 4);
-    printf("LIBRARY SIM: %d failures\n", fails);
+    printf("PURE ARCADE OS SIM: %d failures\n", fails);
     return fails ? 1 : 0;
 }

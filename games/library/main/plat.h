@@ -1,9 +1,13 @@
-// Platform contract for Retro Cartridge Library OS (plat_esp.c + host/plat_host.c).
+// Platform contract for Retro Amusement Park Library OS (plat_esp.c + host/plat_host.c).
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include "cart_avatar.h"
+#include "cart_parkcode.h"
 #include "lib.h"
+#include "park_link.h"
 
 typedef enum {
     SFX_TICK = 0,
@@ -20,8 +24,9 @@ void plat_sfx(sfx_t s);
 void plat_set_volume_mode(int mode);
 void plat_lock(void);
 void plat_unlock(void);
+void *plat_psram_calloc(size_t n, size_t sz);
 
-/* Network & OTA actions (executed asynchronously on worker task on device, or mocked on PC) */
+/* Network & OTA actions */
 void plat_net_sync(void);
 void plat_net_install(const lib_game_t *game);
 void plat_net_play_slot(void);
@@ -38,30 +43,37 @@ bool plat_wifi_lookup(const char *ssid, char *pass_out, int pass_n);
 bool plat_has_save(const char *game_id);
 void plat_wipe_save(const char *game_id);
 
+/* Registered cross-game Avatar persistence & ParkLink 10P transport hooks */
+bool     plat_avatar_load(cart_avatar_t *out);
+void     plat_avatar_save(const cart_avatar_t *in);
+uint16_t plat_node_id(void);
+void     plat_park_notify(const park_link_t *pl);
+void     plat_park_request_relay(void);
+void     plat_party_handoff_save(const park_link_t *pl, const char *game_id);
+
 /* Cleanly turn off the device (next PWR press turns on & boots straight into Library) */
 void plat_power_off(void);
-/* Running Library OS version string (from esp_app_desc_t) */
 const char *plat_os_version(void);
 
 typedef struct {
-    bool valid;     /* true if battery telemetry is available */
-    bool present;   /* battery physically present */
-    bool usb;       /* USB VBUS power present */
-    bool charging;  /* actively charging */
-    int  percent;   /* 0..100 when present, -1 otherwise */
-    int  mv;        /* battery voltage in mV */
+    bool valid;
+    bool present;
+    bool usb;
+    bool charging;
+    int  percent;
+    int  mv;
 } plat_battery_t;
 
 bool plat_battery_read(plat_battery_t *out);
 
 typedef struct {
     bool     valid;
-    uint32_t slot_total;    /* active game slot capacity in bytes (1.5 MB or 10.0 MB) */
-    uint32_t slot_used;     /* installed game image size in bytes */
-    uint32_t slot_free;     /* free bytes inside the active game slot */
-    uint32_t factory_total; /* Library OS factory partition size */
-    uint32_t factory_used;  /* Library OS image size */
-    uint8_t  ota_slots;     /* 1 = 10 MB max-slot, 2 = standard dual-slot */
+    uint32_t slot_total;
+    uint32_t slot_used;
+    uint32_t slot_free;
+    uint32_t factory_total;
+    uint32_t factory_used;
+    uint8_t  ota_slots;
 } plat_storage_t;
 
 bool plat_storage_read(plat_storage_t *out);

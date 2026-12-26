@@ -1,24 +1,27 @@
-// Retro Cartridge Game Library OS — portable public interface (ESP32-S3 + PC simulator).
+// Retro Amusement Park Game Library OS — portable public interface (ESP32-S3 + PC simulator).
 #pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "cart_avatar.h"
+#include "cart_parkcode.h"
 
-#define LW     155
-#define LH     155
-#define LC     77
-#define VIEW_R 74
-#define LWP    160
+#define LW     232
+#define LH     232
+#define LC     116
+#define VIEW_R 113
+#define LWP    232
 #define TILE   8
 
 typedef struct {
-    uint8_t *px;
-    int      y0, y1;
+    uint16_t *px;
+    int       y0, y1;
 } band_t;
 
-#define LIB_MAX_GAMES 24
+#define LIB_MAX_GAMES 64
 #define LIB_MAX_NOTES 5
 #define LIB_MAX_SCAN  12
+#define LIB_ICON_AUTO 0xFFu
 
 typedef struct {
     char   ssid[33];
@@ -40,6 +43,7 @@ typedef enum {
     EV_NET_INSTALL,
     EV_NET_PLAY,
     EV_NET_AP_TOGGLE,
+    EV_OPEN_MODE,
 } ev_type_t;
 
 typedef struct {
@@ -72,10 +76,11 @@ typedef struct {
     uint32_t size;
     char     sha256[65];
     char     bin_path[64];
-    uint8_t  shell; /* 0..7 cartridge plastic color scheme */
-    uint8_t  icon;  /* 0..5 pixel-art cartridge sticker icon */
+    uint8_t  shell; /* 0..7 cartridge / arcade cabinet color scheme */
+    uint8_t  icon;  /* 0..20 built-in icon, or LIB_ICON_AUTO (0xFF) for procedural arcade art */
     uint8_t  note_n;
     char     notes[LIB_MAX_NOTES][26];
+    char     icon16[257]; /* Optional server-sent 16x16 ASCII pixel art (256 chars) — zero OS reflash! */
 } lib_game_t;
 
 typedef struct {
@@ -99,10 +104,21 @@ typedef struct {
     char          inst_msg[32];
 } lib_net_status_t;
 
-/* Core lifecycle (called by screen.c on device and sim.c on PC) */
+typedef struct {
+    float gx, gy, gz; /* Normalized screen-axis tilt (gx: +right, gy: +down, gz: +face-up) */
+    float wx, wy, wz; /* Bias-corrected gyroscope angular velocity (deg/s, sensor axes) */
+    bool  valid;
+} lib_motion_t;
+
+/* Core lifecycle (called by screen.c on device and sim.c/play.c on PC) */
 void lib_init(void);
 void lib_post(const lib_ev_t *e);
 void lib_post_simple(ev_type_t type, int a, int b);
+void lib_on_motion(const lib_motion_t *m);
+void lib_gyro_level(void);
+void lib_gyro_get_neutral(float *gx0, float *gy0, float *gz0);
+void lib_gyro_set_enabled(bool en);
+bool lib_gyro_is_enabled(void);
 void lib_tick(float t, float dt);
 void lib_frame_begin(void);
 void lib_draw(const band_t *B);
@@ -116,5 +132,20 @@ void lib_on_slot(const lib_slot_t *slot);
 void lib_on_net_status(const lib_net_status_t *st);
 void lib_on_install_progress(lib_inst_st_t st, uint32_t done, uint32_t total, const char *msg);
 void lib_on_wifi_scan(const lib_wifi_ap_t *aps, int count);
-/* True when the UI is idle on the Shelf/Wi-Fi screen and safe for silent automatic background sync */
+
+/* ParkLink 10-Player Multi-Transport callbacks (called from park_net_esp.c / host sim) */
+void lib_on_park_ble_beacon(const uint8_t *data, int len, int8_t rssi);
+void lib_on_park_udp_packet(const uint8_t *data, int len, uint32_t src_ip, uint16_t src_port, bool is_lan);
+void lib_on_park_relay_peer(uint16_t node_id, uint16_t room_id, bool is_host,
+                            uint32_t dna, const char *name, float x, float y,
+                            uint8_t dir, uint8_t emote, uint8_t ride,
+                            uint8_t sride, uint8_t sseq, uint32_t peer_ip);
+void lib_on_park_transport_ready(bool ble_ok, bool lan_ok, bool relay_ok, uint32_t pub_ipv4);
+
+/* Console/host helpers for ParkLink testing */
+void lib_park_host(void);
+bool lib_park_join_code(const char *code);
+void lib_park_join_nearby(void);
+
+/* True when the UI is idle on Park/Shelf/Wi-Fi/Party and safe for silent automatic background sync */
 bool lib_can_auto_sync(void);
