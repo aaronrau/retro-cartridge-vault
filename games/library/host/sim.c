@@ -7,6 +7,7 @@
 //   - Procedural Zero-Reflash Auto-Expanding Arcade Algorithm (8 -> 28 -> 64 games, procedural CRT art & server icon16!)
 //   - Single-press PWR toggle (Arcade <-> sync + Classic Library Shelf) & Hold PWR power-off!
 #include "lib.h"
+#include "lib_int.h"
 #include "gfx.h"
 #include "park_link.h"
 #include "park_world.h"
@@ -362,15 +363,51 @@ int main(int argc, char **argv)
     if (!strstr(st, "mode=AVATAR")) fails++;
     snap("01_big_avatar_creator");
 
-    /* Customize avatar with giant >=50x50 buttons and save */
-    tap(185, 94, 0.10); /* Right > */
-    tap(185, 94, 0.10); /* BLACK preset */
-    tap(57, 156, 0.10); /* NEXT PART -> SKIN */
-    tap(185, 94, 0.10); /* EBONY */
-    snap("02_avatar_skin_swatch");
+    /* Test 360-deg avatar spin (all 4 directions: DOWN->RIGHT->UP->LEFT->DOWN) */
+    uint8_t seen_dirs = 0;
+    for (int d = 0; d < 4; d++) {
+        seen_dirs |= (uint8_t)(1u << (L.av_preview_dir & 3u));
+        tap(116, 52, 0.05);
+    }
+    if (seen_dirs != 0x0Fu || L.av_preview_dir != AV_DIR_DOWN) {
+        printf("AVATAR SPIN FAIL: seen_dirs=0x%X final=%u\n", seen_dirs, L.av_preview_dir);
+        fails++;
+    }
+
+    /* Customize avatar with clear >=50x50 Value Bar + Visual 2-Page Parts Picker */
+    tap(191, 108, 0.10); /* Right > -> SO. ASIAN */
+    tap(191, 108, 0.10); /* Right > -> BLACK preset */
+    tap(61, 163, 0.10);  /* PARTS -> Visual Parts Picker Page 1 (SKIN, HAIR, H.COL, HAT, OUTFIT) */
+    snap("02_avatar_parts_p1");
+    tap(81, 173, 0.10);  /* MORE > -> Visual Parts Picker Page 2 (BODY, GENDER, AGE, PRESET, NAME) */
+    snap("02b_avatar_parts_p2");
+    tap(183, 119, 0.10); /* NAME tile -> opens MODE_NAME_KEYB directly! */
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=NAME_KEYB")) {
+        printf("AVATAR NAME KEYB FAIL: %s\n", st);
+        fails++;
+    }
+    tap(166, 178, 0.10); /* BACK -> returns cleanly to MODE_AVATAR preview */
+    tap(116, 108, 0.10); /* Tap center Trait Card -> opens Parts Picker Page 1 */
+    tap(77, 65, 0.10);   /* Tap SKIN tile -> selects SKIN TONE directly! */
+    tap(191, 108, 0.10); /* Right > -> EBONY swatch */
+    snap("02c_avatar_skin_swatch");
+
+    /* Verify RND randomizes look WITHOUT erasing player's name */
+    uint32_t dna_before_rnd = cart_avatar_pack(&L.av_edit);
+    tap(171, 163, 0.10); /* RND */
+    if (strcmp(L.av_edit.name, "PLAYER1") != 0 || cart_avatar_pack(&L.av_edit) == dna_before_rnd) {
+        printf("AVATAR RND FAIL: name='%s' dna=%08X\n", L.av_edit.name, cart_avatar_pack(&L.av_edit));
+        fails++;
+    }
+    /* Restore BLACK + EBONY for crisp preview consistency */
+    cart_avatar_apply_demo(&L.av_edit, AV_DEMO_BLACK);
+    L.av_edit.skin = AV_SKIN_EBONY;
+    L.av_edit.outfit = AV_OUTFIT_RED;
+    L.av_edit.accessory = AV_ACC_PARK_EARS;
 
     int saves_before = host_avatar_saves;
-    tap(116, 156, 1.8); /* SAVE -> enters pure HUD-free Arcade Room! */
+    tap(116, 163, 1.8); /* SAVE -> enters pure HUD-free Arcade Room! */
     lib_status(st, sizeof(st));
     printf("STATE2 (pure HUD-free arcade): %s\n", st);
     if (!strstr(st, "mode=PARK") || host_avatar_saves <= saves_before) fails++;

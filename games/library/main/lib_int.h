@@ -76,7 +76,8 @@ typedef struct {
     /* --- Registered Cross-Game Pixel Avatar --- */
     cart_avatar_t    avatar;
     cart_avatar_t    av_edit;     /* Working copy inside MODE_AVATAR */
-    uint8_t          av_cat;      /* Active direct-touch tab (AV_TAB_LOOK/HAIR/BODY/GEAR) */
+    uint8_t          av_cat;      /* Active trait (AV_TR_DEMO..AV_TR_ACC) */
+    uint8_t          av_sub;      /* 0=Avatar+Value Stepper, 1=Parts Page 1 (Look), 2=Parts Page 2 (Body/Name) */
     uint8_t          av_preview_dir;
     bool             avatar_registered;
     bool             av_dirty;

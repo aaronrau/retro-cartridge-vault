@@ -130,7 +130,9 @@ static void mark_avatar_dirty(void)
 static void open_avatar_studio(void)
 {
     L.av_edit = L.avatar;
-    L.av_cat = AV_TR_DEMO;
+    /* New players start on PRESET to pick a quick base; returning players start on HAIR so arrows never nuke skin/hair */
+    L.av_cat = L.avatar_registered ? AV_TR_HAIR : AV_TR_DEMO;
+    L.av_sub = 0;
     L.av_preview_dir = AV_DIR_DOWN;
     L.av_dirty = false;
     L.av_autosave_t = 0.0f;
@@ -139,6 +141,31 @@ static void open_avatar_studio(void)
     L.mode_t = 0;
     L.has_walk_dst = false;
     L.joy_active = false;
+    sfx(SFX_OK);
+}
+
+static uint8_t avatar_cat_parts_page(uint8_t cat)
+{
+    switch ((av_trait_t)(cat % AV_TR_COUNT)) {
+    case AV_TR_BODY:
+    case AV_TR_GEN:
+    case AV_TR_AGE:
+    case AV_TR_NAME:
+        return 2;
+    default:
+        /* Open Page 1 (SKIN, HAIR, H.COL, HAT, OUTFIT) by default, including from PRESET */
+        return 1;
+    }
+}
+
+static void open_avatar_name_keyb(void)
+{
+    snprintf(L.kb_pass, sizeof(L.kb_pass), "%s", L.av_edit.name);
+    L.kb_len = (int)strlen(L.kb_pass);
+    L.kb_page = 1;
+    L.av_sub = 0;
+    L.mode = MODE_NAME_KEYB;
+    L.mode_t = 0;
     sfx(SFX_OK);
 }
 
@@ -350,18 +377,24 @@ static void step_avatar_trait(int delta)
     cart_avatar_t *a = &L.av_edit;
     switch ((av_trait_t)(L.av_cat % AV_TR_COUNT)) {
     case AV_TR_DEMO: {
-        uint8_t nxt = (uint8_t)((a->demo + AV_DEMO_COUNT + delta) % AV_DEMO_COUNT);
+        /* Cycle through the 7 real presets (skip dead CUSTOM entry so every tap visibly updates!) */
+        const int n_presets = AV_DEMO_COUNT - 1;
+        int cur = (a->demo < n_presets) ? (int)a->demo : (delta > 0 ? n_presets - 1 : 0);
+        uint8_t nxt = (uint8_t)((cur + n_presets + delta) % n_presets);
         cart_avatar_apply_demo(a, nxt);
         break;
     }
     case AV_TR_SKIN:
         a->skin = (uint8_t)((a->skin + AV_SKIN_COUNT + delta) % AV_SKIN_COUNT);
+        a->demo = AV_DEMO_CUSTOM;
         break;
     case AV_TR_HAIR:
         a->hair_style = (uint8_t)((a->hair_style + AV_HAIR_COUNT + delta) % AV_HAIR_COUNT);
+        a->demo = AV_DEMO_CUSTOM;
         break;
     case AV_TR_HCOL:
         a->hair_color = (uint8_t)((a->hair_color + AV_HCOL_COUNT + delta) % AV_HCOL_COUNT);
+        a->demo = AV_DEMO_CUSTOM;
         break;
     case AV_TR_BODY:
         a->body = (uint8_t)((a->body + AV_BODY_COUNT + delta) % AV_BODY_COUNT);
@@ -379,12 +412,7 @@ static void step_avatar_trait(int delta)
         a->accessory = (uint8_t)((a->accessory + AV_ACC_COUNT + delta) % AV_ACC_COUNT);
         break;
     case AV_TR_NAME:
-        snprintf(L.kb_pass, sizeof(L.kb_pass), "%s", L.av_edit.name);
-        L.kb_len = (int)strlen(L.kb_pass);
-        L.kb_page = 1;
-        L.mode = MODE_NAME_KEYB;
-        L.mode_t = 0;
-        sfx(SFX_OK);
+        open_avatar_name_keyb();
         return;
     default:
         break;
@@ -552,42 +580,91 @@ static void handle_tap(float x, float y)
         return;
     }
 
-    /* --- 3. Easy-Pick Big-Control (>=50x50) Avatar Creator (MODE_AVATAR) --- */
+    /* --- 3. Clear Big-Control (>=50x50) Avatar Studio (MODE_AVATAR) --- */
     if (L.mode == MODE_AVATAR) {
-        /* Upper/Mid Row (y < 127): Left giant 50x60 < | Center 84x80 Avatar spin | Right giant 50x60 > */
-        if (y < 127) {
-            if (x < 74) {
-                step_avatar_trait(-1);
-            } else if (x > 158) {
-                step_avatar_trait(1);
-            } else if (y >= 92) {
-                /* Tapping the center trait pill also cycles to next trait (or opens Name keyboard on NAME) */
-                if ((av_trait_t)(L.av_cat % AV_TR_COUNT) == AV_TR_NAME) {
-                    step_avatar_trait(1);
+        /* Sub-View 1 & 2: Visual Parts Picker (EVERY button >= 62x50, direct 1-tap category select!) */
+        if (L.av_sub == 1 || L.av_sub == 2) {
+            bool p1 = (L.av_sub == 1);
+            if (y >= 36 && y < 92) {
+                if (x < 116) L.av_cat = p1 ? AV_TR_SKIN : AV_TR_BODY;
+                else         L.av_cat = p1 ? AV_TR_HAIR : AV_TR_GEN;
+                L.av_sub = 0;
+                sfx(SFX_OK);
+            } else if (y >= 92 && y < 146) {
+                if (x < 83) {
+                    L.av_cat = p1 ? AV_TR_HCOL : AV_TR_AGE;
+                    L.av_sub = 0;
+                    sfx(SFX_OK);
+                } else if (x < 150) {
+                    L.av_cat = p1 ? AV_TR_ACC : AV_TR_DEMO;
+                    L.av_sub = 0;
+                    sfx(SFX_OK);
+                } else if (p1) {
+                    L.av_cat = AV_TR_OUTFIT;
+                    L.av_sub = 0;
+                    sfx(SFX_OK);
                 } else {
-                    L.av_cat = (uint8_t)((L.av_cat + 1) % AV_TR_COUNT);
-                    sfx(SFX_TICK);
+                    /* NAME tile opens the touch keyboard directly! */
+                    open_avatar_name_keyb();
                 }
-            } else {
-                static const uint8_t ROT[4] = {AV_DIR_RIGHT, AV_DIR_UP, AV_DIR_DOWN, AV_DIR_LEFT};
+            } else if (y >= 146) {
+                if (x < 116) {
+                    L.av_sub = p1 ? 2 : 1;
+                    sfx(SFX_TICK);
+                } else {
+                    L.av_sub = 0;
+                    sfx(SFX_BACK);
+                }
+            }
+            return;
+        }
+
+        /* Sub-View 0: Live Big Avatar + Horizontally Aligned Value Stepper + PARTS / SAVE / RND */
+        if (y < 83) {
+            /* Tap Avatar stage (92x62 center) -> smooth full 360-deg clockwise spin: DOWN->RIGHT->UP->LEFT->DOWN */
+            if (x >= 68 && x <= 164) {
+                static const uint8_t ROT[4] = {
+                    [AV_DIR_DOWN]  = AV_DIR_RIGHT,
+                    [AV_DIR_RIGHT] = AV_DIR_UP,
+                    [AV_DIR_UP]    = AV_DIR_LEFT,
+                    [AV_DIR_LEFT]  = AV_DIR_DOWN,
+                };
                 L.av_preview_dir = ROT[L.av_preview_dir & 3u];
                 sfx(SFX_TICK);
             }
             return;
         }
-        /* Bottom Row (y >= 127): 52x52 NEXT PART | 54x52 SAVE | 52x52 RND */
-        if (x < 86) {
-            L.av_cat = (uint8_t)((L.av_cat + 1) % AV_TR_COUNT);
-            sfx(SFX_TICK);
-        } else if (x <= 146) {
+        /* Row 1 (y=83..135): [ < 52x50 ]  [ CATEGORY / VALUE 90x50 ]  [ > 52x50 ] */
+        if (y < 136) {
+            if (x < 70) {
+                step_avatar_trait(-1);
+            } else if (x > 162) {
+                step_avatar_trait(1);
+            } else {
+                /* Tapping the center trait box opens the Parts Picker to switch category! */
+                L.av_sub = avatar_cat_parts_page(L.av_cat);
+                sfx(SFX_OK);
+            }
+            return;
+        }
+        /* Row 2 (y=136..190): [ PARTS 52x50 ]  [ SAVE 52x50 ]  [ RND 52x50 ] */
+        if (x < 89) {
+            L.av_sub = avatar_cat_parts_page(L.av_cat);
+            sfx(SFX_OK);
+        } else if (x <= 143) {
             persist_avatar_edit(true);
+            L.av_sub = 0;
             L.mode = MODE_PARK;
             L.mode_t = 0;
             sfx(SFX_WIN);
         } else {
+            /* Randomize appearance while preserving the player's current name! */
+            char keep_name[CART_AVATAR_NAME_MAX];
+            snprintf(keep_name, sizeof(keep_name), "%s", L.av_edit.name);
             uint32_t seed = (uint32_t)(L.t * 1000.0f) ^ ((uint32_t)L.park.local.node_id << 16) ^
                             cart_avatar_pack(&L.av_edit) ^ 0x55AA1337u;
             cart_avatar_randomize(&L.av_edit, seed + 17u);
+            snprintf(L.av_edit.name, sizeof(L.av_edit.name), "%s", keep_name);
             mark_avatar_dirty();
             sfx(SFX_OK);
         }
@@ -1523,8 +1600,14 @@ static void drain_events(void)
                 L.mode_t = 0;
                 sfx(SFX_BACK);
             } else if (L.mode == MODE_AVATAR) {
-                L.av_cat = (uint8_t)((L.av_cat + 1) % AV_TR_COUNT);
-                sfx(SFX_TICK);
+                if (L.av_sub != 0) {
+                    L.av_sub = 0;
+                    sfx(SFX_BACK);
+                } else {
+                    /* Cycle through the 9 appearance parts (NAME is opened directly from Parts Picker) */
+                    L.av_cat = (uint8_t)((L.av_cat + 1) % AV_TR_NAME);
+                    sfx(SFX_TICK);
+                }
             } else if (L.mode == MODE_WIFI_SCAN && L.scan_n > 4) {
                 int pages = (L.scan_n + 3) / 4;
                 L.scan_page = (L.scan_page + 1) % pages;
@@ -1589,6 +1672,7 @@ static void drain_events(void)
                 sfx(SFX_BACK);
             } else if (L.mode == MODE_AVATAR) {
                 persist_avatar_edit(false);
+                L.av_sub = 0;
                 L.mode = MODE_SHELF;
                 L.mode_t = 0;
                 L.scroll = (float)L.cur;

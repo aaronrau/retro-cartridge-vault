@@ -441,86 +441,169 @@ void draw_menu(const band_t *B)
     draw_text_outline565(B, "BACK", LC - bw / 2, 179, C(P_WHITE), C(P_INK), 1);
 }
 
-/* --- 2. Easy-Pick Big-Control Avatar Creator (MODE_AVATAR) ---
- * EVERY interactive touch control is >= 50x50 logical px (>= 100x100 physical AMOLED px!):
- *   - Left  <  arrow:   50 x 60  (x=22..72,   y=64..124)
- *   - Right >  arrow:   50 x 60  (x=160..210, y=64..124)
- *   - Center Avatar:    84 x 80  (x=74..158,  y=14..94)  (tap to rotate)
- *   - Bottom-Left NEXT: 52 x 52  (x=31..83,   y=130..182) (cycles 10 traits)
- *   - Bottom-Mid  SAVE: 54 x 52  (x=89..143,  y=130..182) (saves & enters Arcade)
- *   - Bottom-Right RND: 52 x 52  (x=149..201, y=130..182) (1-tap randomize) */
+/* Helper: draw a crisp >=62x50 visual category tile inside the Avatar Parts Picker */
+static void draw_part_tile(const band_t *B, int x, int y, int w, int h,
+                           const char *title, const char *val,
+                           uint16_t fill, uint16_t hi, bool selected)
+{
+    uint16_t edge = selected ? C(P_GOLD) : lerp565(fill, C(P_WHITE), 96);
+    draw_pill565(B, x, y, w, h, fill, edge, hi, true);
+    if (selected) {
+        /* Double-bright inner gold highlight strip so active category pops immediately */
+        hspan565(B, y + h - 3, x + 4, x + w - 4, C(P_GOLD));
+    }
+    int tw = text_width(title, 1);
+    draw_text_outline565(B, title, x + (w - tw) / 2, y + 11,
+                         selected ? C(P_GOLD) : C(P_WHITE), C(P_INK), 1);
+    char vshort[10];
+    snprintf(vshort, sizeof(vshort), "%.8s", val ? val : "");
+    int vw = tiny_text_width(vshort);
+    /* Dark translucent tag pill for crisp value legibility even over bright skin/hair swatches */
+    int bx = x + (w - vw) / 2;
+    fill_rect_alpha565(B, bx - 3, y + 29, vw + 6, 11, rgb565(12, 14, 30), 192);
+    draw_tiny_text565(B, vshort, bx, y + 32, selected ? C(P_GOLD) : C(P_CREAM));
+}
+
+/* --- 2. Clear Big-Control (>=50x50) Avatar Studio (MODE_AVATAR) ---
+ * Sub-view 0 (Main Studio — EVERY interactive control is >= 52x50 logical / >= 104x100 physical!):
+ *   - Center Avatar:    92 x 62  (x=70..162, y=19..81)  (tap to spin all 4 directions!)
+ *   - Row 1 Value Bar (horizontally aligned right under Avatar, y=83..133, h=50!):
+ *       Left  <  arrow: 52 x 50  (x=15..67,   y=83..133) (previous option)
+ *       Center  Card:   90 x 50  (x=71..161,  y=83..133) (shows PART + VALUE + N/M; tap -> Parts Picker)
+ *       Right >  arrow: 52 x 50  (x=165..217, y=83..133) (next option)
+ *   - Row 2 Action Row (y=138..188, h=50!):
+ *       PARTS:          52 x 50  (x=35..87,   y=138..188) (opens Visual 2-Page Parts Picker)
+ *       SAVE:           52 x 50  (x=90..142,  y=138..188) (saves to NVS & enters Arcade)
+ *       RND:            52 x 50  (x=145..197, y=138..188) (randomizes look, keeps custom Name!)
+ * Sub-view 1 & 2 (Visual 2-Page Parts Picker — EVERY tile is >= 62x50 & inside r <= 107!):
+ *   - Page 1 (LOOK):  SKIN, HAIR | H.COL, HAT, OUTFIT | MORE >, BACK
+ *   - Page 2 (INFO):  BODY, GENDER | AGE, PRESET, NAME (opens keyboard!) | < LOOK, BACK */
 void draw_avatar(const band_t *B)
 {
+    /* --- Sub-View 1 & 2: Visual 2-Page Parts Picker --- */
+    if (L.av_sub == 1 || L.av_sub == 2) {
+        bool p1 = (L.av_sub == 1);
+        draw_hd2d_backdrop(B);
+        draw_label_outline565(B, p1 ? "EDIT PART 1/2" : "EDIT PART 2/2", 16, C(P_GOLD), C(P_INK), 1);
+
+        av_trait_t cur = (av_trait_t)(L.av_cat % AV_TR_COUNT);
+        if (p1) {
+            /* Row A (y=40..90): SKIN (72x50) | HAIR (72x50) */
+            draw_part_tile(B, 41, 40, 72, 50, "SKIN", cart_av_skin_label(L.av_edit.skin),
+                           cart_av_skin_tone_rgb565(L.av_edit.skin, 1),
+                           cart_av_skin_tone_rgb565(L.av_edit.skin, 0), cur == AV_TR_SKIN);
+            draw_part_tile(B, 119, 40, 72, 50, "HAIR", cart_av_hair_label(L.av_edit.hair_style),
+                           rgb565(56, 42, 118), rgb565(146, 128, 224), cur == AV_TR_HAIR);
+            /* Row B (y=94..144): H.COL (62x50) | HAT (62x50) | OUTFIT (62x50) */
+            draw_part_tile(B, 18, 94, 62, 50, "H.COL", cart_av_hcol_label(L.av_edit.hair_color),
+                           cart_av_hair_tone_rgb565(L.av_edit.hair_color, 1),
+                           cart_av_hair_tone_rgb565(L.av_edit.hair_color, 0), cur == AV_TR_HCOL);
+            draw_part_tile(B, 85, 94, 62, 50, "HAT", cart_av_acc_label(L.av_edit.accessory),
+                           rgb565(28, 88, 102), rgb565(104, 206, 224), cur == AV_TR_ACC);
+            draw_part_tile(B, 152, 94, 62, 50, "OUTFIT", cart_av_outfit_label(L.av_edit.outfit),
+                           cart_av_outfit_tone_rgb565(L.av_edit.outfit, 1),
+                           cart_av_outfit_tone_rgb565(L.av_edit.outfit, 0), cur == AV_TR_OUTFIT);
+        } else {
+            /* Row A (y=40..90): BODY (72x50) | GENDER (72x50) */
+            draw_part_tile(B, 41, 40, 72, 50, "BODY", cart_av_body_label(L.av_edit.body),
+                           rgb565(42, 68, 126), rgb565(118, 158, 232), cur == AV_TR_BODY);
+            draw_part_tile(B, 119, 40, 72, 50, "GENDER", cart_av_gender_label(L.av_edit.gender),
+                           rgb565(108, 42, 122), rgb565(212, 124, 228), cur == AV_TR_GEN);
+            /* Row B (y=94..144): AGE (62x50) | PRESET (62x50) | NAME (62x50) */
+            draw_part_tile(B, 18, 94, 62, 50, "AGE", cart_av_age_label(L.av_edit.age),
+                           rgb565(34, 96, 86), rgb565(112, 210, 192), cur == AV_TR_AGE);
+            draw_part_tile(B, 85, 94, 62, 50, "PRESET", cart_av_demo_label(L.av_edit.demo),
+                           rgb565(126, 74, 34), rgb565(228, 168, 102), cur == AV_TR_DEMO);
+            draw_part_tile(B, 152, 94, 62, 50, "NAME", L.av_edit.name,
+                           rgb565(24, 114, 68), rgb565(118, 232, 158), false);
+        }
+
+        /* Row C (y=148..198): MORE / LOOK (63x50) | BACK (63x50) */
+        draw_pill565(B, 50, 148, 63, 50, rgb565(32, 56, 118), C(P_CYAN), rgb565(132, 194, 255), true);
+        const char *mlbl = p1 ? "MORE >" : "< LOOK";
+        int mw = text_width(mlbl, 1);
+        draw_text_outline565(B, mlbl, 81 - mw / 2, 169, C(P_GOLD), C(P_INK), 1);
+
+        draw_pill565(B, 119, 148, 63, 50, rgb565(42, 48, 86), C(P_PANEL_EDGE), rgb565(126, 138, 198), true);
+        int bw = text_width("BACK", 1);
+        draw_text_outline565(B, "BACK", 150 - bw / 2, 169, C(P_WHITE), C(P_INK), 1);
+        return;
+    }
+
+    /* --- Sub-View 0: Main Avatar Studio --- */
     /* Midnight-Indigo to Hot-Magenta Synthwave Photo Booth Backdrop */
-    fill_grad_v565(B, 0,   0,   LW, 86,  rgb565(14, 14, 44),  rgb565(58, 22, 92));
-    fill_grad_v565(B, 0,   86,  LW, 46,  rgb565(58, 22, 92),  rgb565(128, 34, 96));
-    fill_grad_v565(B, 0,   132, LW, 100, rgb565(30, 18, 60),  rgb565(14, 12, 34));
+    fill_grad_v565(B, 0,   0,   LW, 80,  rgb565(14, 14, 44),  rgb565(58, 22, 92));
+    fill_grad_v565(B, 0,   80,  LW, 52,  rgb565(58, 22, 92),  rgb565(114, 30, 92));
+    fill_grad_v565(B, 0,   132, LW, 100, rgb565(28, 18, 56),  rgb565(14, 12, 34));
 
     /* Subtle synthwave horizon grid behind pedestal */
     uint16_t grid_c = rgb565(88, 38, 128);
-    hspan565(B, 84,  28, 204, grid_c);
-    hspan565(B, 96,  22, 210, grid_c);
-    hspan565(B, 110, 18, 214, rgb565(118, 46, 146));
+    hspan565(B, 72, 32, 200, grid_c);
+    hspan565(B, 82, 24, 208, rgb565(118, 46, 146));
     for (int g = -3; g <= 3; g++) {
-        draw_line565(B, LC + g * 18, 78, LC + g * 34, 122, grid_c);
+        draw_line565(B, LC + g * 16, 66, LC + g * 30, 86, grid_c);
     }
 
-    /* Soft bokeh lights + bright Photo Booth spotlight */
+    /* Soft bokeh lights + Photo Booth spotlight on Avatar */
     int drift = (int)(sinf(L.t * 0.9f) * 5.0f);
-    add_glow565(B, 56 + drift,  56, 26, 118, 36, 98);
-    add_glow565(B, 176 - drift, 56, 26, 28,  98, 126);
-    add_glow565(B, LC,          62, 48, 86,  74, 52);
+    add_glow565(B, 56 + drift,  52, 24, 110, 34, 94);
+    add_glow565(B, 176 - drift, 52, 24, 28,  94, 122);
+    add_glow565(B, LC,          54, 44, 82,  70, 50);
 
-    /* Non-interactive top name & flash-save LED readout (y=13..22) */
+    /* Non-interactive top name & flash-save LED readout (y=10..17) */
     char nshort[12];
     snprintf(nshort, sizeof(nshort), "%.9s", L.av_edit.name);
     int nw = tiny_text_width(nshort);
     int nrx = LC - (nw + 10) / 2;
-    draw_tiny_text565(B, nshort, nrx, 15, C(P_WHITE));
-    fill_circle565(B, nrx + nw + 6, 17, 3, L.av_dirty ? C(P_GOLD) : C(P_GREEN));
-    pset565(B, nrx + nw + 5, 16, C(P_WHITE));
+    draw_tiny_text565(B, nshort, nrx, 11, C(P_WHITE));
+    fill_circle565(B, nrx + nw + 6, 13, 3, L.av_dirty ? C(P_GOLD) : C(P_GREEN));
+    pset565(B, nrx + nw + 5, 12, C(P_WHITE));
 
-    /* Neon-Rimmed Chrome & Velvet Turn-Table Pedestal under Avatar */
-    fill_oval565(B, LC, 88, 34, 8, rgb565(18, 14, 42));
-    fill_oval565(B, LC, 85, 32, 7, C(P_CYAN));
-    fill_oval565(B, LC, 84, 29, 6, rgb565(82, 24, 98));
-    fill_oval565(B, LC, 83, 24, 5, rgb565(146, 38, 122));
-    shade_oval565(B, LC, 83, 17, 4, 124);
+    /* Neon-Rimmed Turn-Table Pedestal directly under Avatar (y=75..81) */
+    fill_oval565(B, LC, 80, 33, 6, rgb565(18, 14, 42));
+    fill_oval565(B, LC, 78, 31, 5, C(P_CYAN));
+    fill_oval565(B, LC, 77, 28, 4, rgb565(82, 24, 98));
+    fill_oval565(B, LC, 76, 23, 4, rgb565(146, 38, 122));
+    shade_oval565(B, LC, 76, 17, 3, 124);
 
-    /* HUGE 2x (48x60 px) 3-Tone Outlined HD-2D JRPG Avatar centered at (LC-24, 24)! */
+    /* HUGE 2x (48x60 px) 3-Tone Outlined HD-2D JRPG Avatar centered at (LC-24, 19)! */
     uint8_t anim_slot = (uint8_t)(((int)(L.t * 3.0f)) % 10);
     uint8_t wph = (anim_slot == 9) ? 3 : ((anim_slot == 3) ? 1 : ((anim_slot == 4) ? 2 : 0));
-    draw_avatar_sprite(B, &L.av_edit, LC - CART_AVATAR_W, 24, L.av_preview_dir, wph, 2);
+    draw_avatar_sprite(B, &L.av_edit, LC - CART_AVATAR_W, 19, L.av_preview_dir, wph, 2);
 
-    /* --- GIANT 50x60 LEFT < BUTTON (x=22..72, y=64..124) --- */
-    draw_pill565(B, 22, 64, 50, 60, rgb565(32, 42, 92), C(P_CYAN), rgb565(142, 198, 255), true);
-    for (int k = 0; k < 10; k++) {
-        fill_rect565(B, 37 + k * 2, 93 - k, 2, 2 + k * 2,
-                     (k < 3) ? C(P_WHITE) : (k < 7 ? C(P_GOLD) : C(P_CYAN)));
+    /* --- ROW 1 (y=83..133, h=50): HORIZONTALLY ALIGNED VALUE SELECTOR BAR! --- */
+    /* Left 52x50 < button (x=15..67) | Center 90x50 Trait+Value Card (x=71..161) | Right 52x50 > button (x=165..217) */
+    draw_pill565(B, 15, 83, 52, 50, rgb565(32, 44, 96), C(P_CYAN), rgb565(142, 198, 255), true);
+    for (int k = 0; k < 9; k++) {
+        fill_rect565(B, 32 + k * 2, 107 - k, 2, 2 + k * 2,
+                     (k < 3) ? C(P_WHITE) : (k < 6 ? C(P_GOLD) : C(P_CYAN)));
     }
 
-    /* --- GIANT 50x60 RIGHT > BUTTON (x=160..210, y=64..124) --- */
-    draw_pill565(B, 160, 64, 50, 60, rgb565(32, 42, 92), C(P_CYAN), rgb565(142, 198, 255), true);
-    for (int k = 0; k < 10; k++) {
-        fill_rect565(B, 193 - k * 2, 93 - k, 2, 2 + k * 2,
-                     (k < 3) ? C(P_WHITE) : (k < 7 ? C(P_GOLD) : C(P_CYAN)));
+    draw_pill565(B, 165, 83, 52, 50, rgb565(32, 44, 96), C(P_CYAN), rgb565(142, 198, 255), true);
+    for (int k = 0; k < 9; k++) {
+        fill_rect565(B, 198 - k * 2, 107 - k, 2, 2 + k * 2,
+                     (k < 3) ? C(P_WHITE) : (k < 6 ? C(P_GOLD) : C(P_CYAN)));
     }
 
-    /* --- Center Active Trait Title & Live Color/Value Badge (x=76..156, y=94..124) --- */
-    av_trait_t tr = (av_trait_t)(L.av_cat % AV_TR_COUNT);
+    /* Resolve active trait metadata, color swatch & option counter (idx/tot) */
+    av_trait_t tr = (av_trait_t)(L.av_cat % AV_TR_NAME);
     const char *cat_lbl = "";
     const char *val_lbl = "";
+    int cur_i = 1, tot_n = 1;
     bool has_swatch = false;
-    uint16_t sw_md = rgb565(24, 24, 56), sw_hi = rgb565(88, 96, 152);
+    uint16_t sw_md = rgb565(32, 34, 72), sw_hi = rgb565(98, 108, 168);
 
     switch (tr) {
     case AV_TR_DEMO:
         cat_lbl = "PRESET";
         val_lbl = cart_av_demo_label(L.av_edit.demo);
+        tot_n = AV_DEMO_COUNT - 1;
+        cur_i = (L.av_edit.demo < tot_n) ? (int)L.av_edit.demo + 1 : 0;
         break;
     case AV_TR_SKIN:
         cat_lbl = "SKIN TONE";
         val_lbl = cart_av_skin_label(L.av_edit.skin);
+        cur_i = (int)L.av_edit.skin + 1; tot_n = AV_SKIN_COUNT;
         has_swatch = true;
         sw_hi = cart_av_skin_tone_rgb565(L.av_edit.skin, 0);
         sw_md = cart_av_skin_tone_rgb565(L.av_edit.skin, 1);
@@ -528,10 +611,12 @@ void draw_avatar(const band_t *B)
     case AV_TR_HAIR:
         cat_lbl = "HAIR STYLE";
         val_lbl = cart_av_hair_label(L.av_edit.hair_style);
+        cur_i = (int)L.av_edit.hair_style + 1; tot_n = AV_HAIR_COUNT;
         break;
     case AV_TR_HCOL:
         cat_lbl = "HAIR COLOR";
         val_lbl = cart_av_hcol_label(L.av_edit.hair_color);
+        cur_i = (int)L.av_edit.hair_color + 1; tot_n = AV_HCOL_COUNT;
         has_swatch = true;
         sw_hi = cart_av_hair_tone_rgb565(L.av_edit.hair_color, 0);
         sw_md = cart_av_hair_tone_rgb565(L.av_edit.hair_color, 1);
@@ -539,77 +624,89 @@ void draw_avatar(const band_t *B)
     case AV_TR_BODY:
         cat_lbl = "BODY";
         val_lbl = cart_av_body_label(L.av_edit.body);
+        cur_i = (int)L.av_edit.body + 1; tot_n = AV_BODY_COUNT;
         break;
     case AV_TR_GEN:
         cat_lbl = "GENDER";
         val_lbl = cart_av_gender_label(L.av_edit.gender);
+        cur_i = (int)L.av_edit.gender + 1; tot_n = AV_GEN_COUNT;
         break;
     case AV_TR_AGE:
         cat_lbl = "AGE";
         val_lbl = cart_av_age_label(L.av_edit.age);
+        cur_i = (int)L.av_edit.age + 1; tot_n = AV_AGE_COUNT;
         break;
     case AV_TR_OUTFIT:
         cat_lbl = "OUTFIT";
         val_lbl = cart_av_outfit_label(L.av_edit.outfit);
+        cur_i = (int)L.av_edit.outfit + 1; tot_n = AV_OUTFIT_COUNT;
         has_swatch = true;
         sw_hi = cart_av_outfit_tone_rgb565(L.av_edit.outfit, 0);
         sw_md = cart_av_outfit_tone_rgb565(L.av_edit.outfit, 1);
         break;
     case AV_TR_ACC:
-        cat_lbl = "ACCESSORY";
-        val_lbl = cart_av_acc_label(L.av_edit.accessory);
-        break;
-    case AV_TR_NAME:
     default:
-        cat_lbl = "NAME";
-        val_lbl = "TAP <> EDIT";
+        cat_lbl = "HAT / ACC";
+        val_lbl = cart_av_acc_label(L.av_edit.accessory);
+        cur_i = (int)L.av_edit.accessory + 1; tot_n = AV_ACC_COUNT;
         break;
     }
 
+    /* Center 90x50 Trait & Live Value Card (x=71..161, y=83..133) — directly flanked by < and > */
+    draw_pill565(B, 71, 83, 90, 50, rgb565(20, 20, 50), C(P_GOLD), rgb565(96, 102, 166), true);
     int cw = tiny_text_width(cat_lbl);
-    draw_tiny_text565(B, cat_lbl, LC - cw / 2, 95, C(P_CYAN));
-    /* Value pill with live 3-tone color preview whenever editing Skin / Hair Color / Outfit! */
-    draw_pill565(B, 76, 104, 80, 20, sw_md, has_swatch ? C(P_WHITE) : C(P_GOLD), sw_hi, false);
-    draw_label_outline565(B, val_lbl, 110, C(P_WHITE), C(P_INK), 1);
+    draw_tiny_text565(B, cat_lbl, LC - cw / 2, 89, C(P_CYAN));
+    /* Inner value pill with vivid 3-tone swatch for Skin / Hair Color / Outfit */
+    draw_pill565(B, 76, 98, 80, 20, sw_md, has_swatch ? C(P_WHITE) : rgb565(128, 146, 204), sw_hi, false);
+    draw_label_outline565(B, val_lbl, 104, C(P_WHITE), C(P_INK), 1);
+    char cnt_s[14];
+    if (cur_i > 0) snprintf(cnt_s, sizeof(cnt_s), "%d/%d", cur_i, tot_n);
+    else           snprintf(cnt_s, sizeof(cnt_s), "CUSTOM");
+    int cntw = tiny_text_width(cnt_s);
+    draw_tiny_text565(B, cnt_s, LC - cntw / 2, 122, C(P_GOLD));
 
-    /* --- BOTTOM ROW: THREE GIANT >= 50x50 TOUCH BUTTONS (y=130..182, h=52 px!) --- */
+    /* --- ROW 2 (y=138..188, h=50): PARTS (52x50) | SAVE (52x50) | RND (52x50) --- */
 
-    /* 1. Bottom-Left: 52x52 NEXT PART Button (x=31..83, y=130..182) */
-    draw_pill565(B, 31, 130, 52, 52, rgb565(56, 44, 114), C(P_GOLD), rgb565(146, 126, 224), true);
-    /* Crisp upward/forward part-switch double chevron icon + label */
-    draw_text_outline565(B, "NEXT", 45, 145, C(P_GOLD), C(P_INK), 1);
-    char step_s[10];
-    snprintf(step_s, sizeof(step_s), "%d/%d", (int)tr + 1, (int)AV_TR_COUNT);
-    int sw = text_width(step_s, 1);
-    draw_text_outline565(B, step_s, 57 - sw / 2, 160, C(P_WHITE), C(P_INK), 1);
+    /* 1. Bottom-Left: 52x50 PARTS Picker Button (x=35..87, y=138..188) */
+    draw_pill565(B, 35, 138, 52, 50, rgb565(56, 44, 114), C(P_GOLD), rgb565(146, 126, 224), true);
+    /* Crisp 2x2 colorful visual grid icon representing pickable avatar parts */
+    fill_rect565(B, 52, 145, 7, 6, C(P_CYAN));
+    fill_rect565(B, 62, 145, 7, 6, C(P_GOLD));
+    fill_rect565(B, 52, 154, 7, 6, C(P_PINK));
+    fill_rect565(B, 62, 154, 7, 6, C(P_GREEN));
+    int pw = text_width("PARTS", 1);
+    draw_text_outline565(B, "PARTS", 61 - pw / 2, 169, C(P_WHITE), C(P_INK), 1);
 
-    /* 2. Bottom-Center: 54x52 Gleaming Emerald SAVE Button (x=89..143, y=130..182) */
-    draw_pill565(B, 89, 130, 54, 52, rgb565(24, 146, 74), C(P_GREEN), rgb565(124, 248, 164), true);
+    /* 2. Bottom-Center: 52x50 Gleaming Emerald SAVE Button (x=90..142, y=138..188) */
+    draw_pill565(B, 90, 138, 52, 50, rgb565(24, 146, 74), C(P_GREEN), rgb565(124, 248, 164), true);
     /* Crisp pixel checkmark above SAVE */
-    fill_rect565(B, 109, 146, 3, 3, C(P_WHITE));
-    fill_rect565(B, 112, 149, 3, 3, C(P_WHITE));
-    fill_rect565(B, 115, 146, 3, 3, C(P_WHITE));
-    fill_rect565(B, 118, 143, 3, 3, C(P_WHITE));
-    fill_rect565(B, 121, 140, 3, 3, C(P_WHITE));
-    draw_text_outline565(B, "SAVE", 104, 161, C(P_WHITE), C(P_INK), 1);
+    fill_rect565(B, 108, 153, 3, 3, C(P_WHITE));
+    fill_rect565(B, 111, 156, 3, 3, C(P_WHITE));
+    fill_rect565(B, 114, 153, 3, 3, C(P_WHITE));
+    fill_rect565(B, 117, 150, 3, 3, C(P_WHITE));
+    fill_rect565(B, 120, 147, 3, 3, C(P_WHITE));
+    int svw = text_width("SAVE", 1);
+    draw_text_outline565(B, "SAVE", LC - svw / 2, 169, C(P_WHITE), C(P_INK), 1);
 
-    /* 3. Bottom-Right: 52x52 RND Dice Randomize Button (x=149..201, y=130..182) */
-    draw_pill565(B, 149, 130, 52, 52, rgb565(126, 36, 114), C(P_PINK), rgb565(234, 128, 214), true);
+    /* 3. Bottom-Right: 52x50 RND Dice Randomize Button (x=145..197, y=138..188) */
+    draw_pill565(B, 145, 138, 52, 50, rgb565(126, 36, 114), C(P_PINK), rgb565(234, 128, 214), true);
     /* Crisp retro pixel die icon above RND */
-    draw_pill565(B, 167, 139, 16, 16, rgb565(248, 244, 255), C(P_INK), C(P_WHITE), false);
-    fill_rect565(B, 170, 142, 2, 2, C(P_INK));
-    fill_rect565(B, 178, 142, 2, 2, C(P_INK));
-    fill_rect565(B, 174, 146, 2, 2, C(P_PINK_DK));
-    fill_rect565(B, 170, 150, 2, 2, C(P_INK));
-    fill_rect565(B, 178, 150, 2, 2, C(P_INK));
-    draw_text_outline565(B, "RND", 166, 161, C(P_WHITE), C(P_INK), 1);
+    draw_pill565(B, 163, 146, 16, 16, rgb565(248, 244, 255), C(P_INK), C(P_WHITE), false);
+    fill_rect565(B, 166, 149, 2, 2, C(P_INK));
+    fill_rect565(B, 174, 149, 2, 2, C(P_INK));
+    fill_rect565(B, 170, 153, 2, 2, C(P_PINK_DK));
+    fill_rect565(B, 166, 157, 2, 2, C(P_INK));
+    fill_rect565(B, 174, 157, 2, 2, C(P_INK));
+    int rw = text_width("RND", 1);
+    draw_text_outline565(B, "RND", 171 - rw / 2, 169, C(P_WHITE), C(P_INK), 1);
 
-    /* 10 Non-Interactive Visual Trait Progress Dots along bottom safe arc (y=191..195) */
-    int dw = AV_TR_COUNT * 10 - 4;
+    /* 9 Non-Interactive Visual Part Progress Dots along bottom safe arc (y=194..198) */
+    int n_dots = AV_TR_NAME;
+    int dw = n_dots * 10 - 4;
     int dx0 = LC - dw / 2;
-    for (int i = 0; i < AV_TR_COUNT; i++) {
+    for (int i = 0; i < n_dots; i++) {
         bool on = ((int)tr == i);
-        fill_rect565(B, dx0 + i * 10, on ? 190 : 191, on ? 7 : 5, on ? 5 : 3,
+        fill_rect565(B, dx0 + i * 10, on ? 193 : 194, on ? 7 : 5, on ? 5 : 3,
                      on ? C(P_GOLD) : rgb565(74, 78, 118));
     }
 }
