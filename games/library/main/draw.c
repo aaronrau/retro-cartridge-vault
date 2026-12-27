@@ -1085,6 +1085,70 @@ static void draw_wifi_scan(const band_t *B)
     draw_btn565(B, 144, 168, 44, 24, C(P_PANEL),   C(P_PANEL_EDGE), "BACK", C(P_WHITE));
 }
 
+/* True 5x7 lowercase pixel font (a..z) so Wi-Fi keyboard keys, tabs & password preview clearly
+ * distinguish lowercase ('a'..'z') from uppercase ('A'..'Z') at a single glance! */
+static const uint8_t s_lower5x7[26][7] = {
+    {0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F}, /* a */
+    {0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x1E}, /* b */
+    {0x00, 0x00, 0x0E, 0x10, 0x10, 0x11, 0x0E}, /* c */
+    {0x01, 0x01, 0x0D, 0x13, 0x11, 0x11, 0x0F}, /* d */
+    {0x00, 0x00, 0x0E, 0x11, 0x1F, 0x10, 0x0E}, /* e */
+    {0x06, 0x09, 0x08, 0x1C, 0x08, 0x08, 0x08}, /* f */
+    {0x00, 0x00, 0x0F, 0x11, 0x0F, 0x01, 0x0E}, /* g */
+    {0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x11}, /* h */
+    {0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E}, /* i */
+    {0x02, 0x00, 0x06, 0x02, 0x02, 0x12, 0x0C}, /* j */
+    {0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12}, /* k */
+    {0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E}, /* l */
+    {0x00, 0x00, 0x1A, 0x15, 0x15, 0x15, 0x15}, /* m */
+    {0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11}, /* n */
+    {0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E}, /* o */
+    {0x00, 0x00, 0x1E, 0x11, 0x1E, 0x10, 0x10}, /* p */
+    {0x00, 0x00, 0x0F, 0x11, 0x0F, 0x01, 0x01}, /* q */
+    {0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10}, /* r */
+    {0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E}, /* s */
+    {0x08, 0x08, 0x1C, 0x08, 0x08, 0x09, 0x06}, /* t */
+    {0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D}, /* u */
+    {0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04}, /* v */
+    {0x00, 0x00, 0x11, 0x11, 0x15, 0x15, 0x0A}, /* w */
+    {0x00, 0x00, 0x11, 0x0A, 0x04, 0x0A, 0x11}, /* x */
+    {0x00, 0x00, 0x11, 0x11, 0x0F, 0x01, 0x0E}, /* y */
+    {0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F}, /* z */
+};
+
+static void draw_lower_glyph565(const band_t *B, char ch, int x, int y, uint16_t col)
+{
+    if (ch < 'a' || ch > 'z') return;
+    const uint8_t *g = s_lower5x7[ch - 'a'];
+    for (int r = 0; r < 7; r++) {
+        int py = y + r;
+        if (py < B->y0 || py >= B->y1) continue;
+        uint8_t bits = g[r];
+        for (int c = 0; c < 5; c++) {
+            if (bits & (0x10u >> c)) pset565(B, x + c, py, col);
+        }
+    }
+}
+
+static void draw_kb_char565(const band_t *B, char ch, int x, int y, uint16_t col, uint16_t rim)
+{
+    if (ch >= 'a' && ch <= 'z') {
+        draw_lower_glyph565(B, ch, x - 1, y,     rim);
+        draw_lower_glyph565(B, ch, x + 1, y,     rim);
+        draw_lower_glyph565(B, ch, x,     y - 1, rim);
+        draw_lower_glyph565(B, ch, x,     y + 1, rim);
+        draw_lower_glyph565(B, ch, x,     y,     col);
+    } else {
+        char cs[2] = {ch, '\0'};
+        draw_text_outline565(B, cs, x, y, col, rim, 1);
+    }
+}
+
+static void draw_kb_str565(const band_t *B, const char *s, int x, int y, uint16_t col, uint16_t rim)
+{
+    for (; *s; s++, x += 6) draw_kb_char565(B, *s, x, y, col, rim);
+}
+
 /* --- 4c. On-Device Circular Touch Keyboard for Wi-Fi Password & Avatar Name (MODE_KEYB / MODE_NAME_KEYB) --- */
 static void draw_keyb(const band_t *B)
 {
@@ -1104,29 +1168,28 @@ static void draw_keyb(const band_t *B)
     uint16_t kcol = C(KCOL[page]);
     uint16_t ked  = C(KED[page]);
 
-    /* Glass password/name input box (x=46..186, y=26..48) */
+    /* Glass password/name input box (x=46..186, y=26..48) with TRUE lower vs UPPER glyphs! */
     draw_glass565(B, 46, 26, 140, 22, rgb565(12, 16, 36), C(BEDGE[page]), 226);
     const char *vis = L.kb_pass;
     int vlen = L.kb_len;
     if (vlen > 20) { vis = L.kb_pass + (vlen - 20); vlen = 20; }
     for (int i = 0; i < vlen; i++) {
-        char cs[2] = {vis[i], '\0'};
         uint16_t cc = (vis[i] >= 'a' && vis[i] <= 'z') ? C(P_CYAN)
                     : (vis[i] >= 'A' && vis[i] <= 'Z') ? C(P_GOLD)
                     : (vis[i] >= '0' && vis[i] <= '9') ? C(P_WHITE) : C(P_GREEN);
         if (vis[i] == ' ') {
             fill_rect565(B, 52 + i * 6 + 1, 40, 3, 1, C(P_DGREY));
         } else {
-            draw_text_outline565(B, cs, 52 + i * 6, 33, cc, C(P_INK), 1);
+            draw_kb_char565(B, vis[i], 52 + i * 6, 33, cc, C(P_INK));
         }
     }
     if (D.blink) draw_text_outline565(B, "_", 52 + vlen * 6, 33, C(P_WHITE), C(P_INK), 1);
 
-    /* Direct 1-tap Mode Tabs right above keys (y=51..69): [LOW] [CAP] [123] [SYM] — always visible! */
-    static const char *const MLBL[LIB_KB_PAGES] = {"LOW", "CAP", "123", "SYM"};
+    /* Direct 1-tap Mode Tabs right above keys (y=51..69): [abc] [ABC] [123] [SYM] — always visible! */
+    static const char *const MLBL[LIB_KB_PAGES] = {"abc", "ABC", "123", "SYM"};
     static const uint16_t TBG[LIB_KB_PAGES] = {
-        /* LOW */ (uint16_t)(((18u & 0xF8u) << 8) | ((92u & 0xFCu) << 3) | (124u >> 3)),
-        /* CAP */ (uint16_t)(((138u & 0xF8u) << 8) | ((88u & 0xFCu) << 3) | (16u >> 3)),
+        /* abc */ (uint16_t)(((18u & 0xF8u) << 8) | ((92u & 0xFCu) << 3) | (124u >> 3)),
+        /* ABC */ (uint16_t)(((138u & 0xF8u) << 8) | ((88u & 0xFCu) << 3) | (16u >> 3)),
         /* 123 */ (uint16_t)(((46u & 0xF8u) << 8) | ((72u & 0xFCu) << 3) | (156u >> 3)),
         /* SYM */ (uint16_t)(((22u & 0xF8u) << 8) | ((114u & 0xFCu) << 3) | (68u >> 3)),
     };
@@ -1139,7 +1202,7 @@ static void draw_keyb(const band_t *B)
         uint16_t tc = active ? C(P_WHITE) : C(KCOL[t]);
         draw_pill565(B, tx, 51, tw, 18, bg, ed, lerp565(bg, C(P_WHITE), active ? 95 : 40), active);
         int lw = text_width(MLBL[t], 1);
-        draw_text_outline565(B, MLBL[t], tx + (tw - lw) / 2, 57, tc, C(P_INK), 1);
+        draw_kb_str565(B, MLBL[t], tx + (tw - lw) / 2, 57, tc, C(P_INK));
     }
 
     /* 4 rows x 7 cols of crisp thumb-friendly 24x21 keys (x=26..206, y=73..163) */
@@ -1163,8 +1226,7 @@ static void draw_keyb(const band_t *B)
                 fill_rect565(B, kx + 6,  ky + 10,  2, 3, C(P_WHITE));
                 fill_rect565(B, kx + 16, ky + 10,  2, 3, C(P_WHITE));
             } else {
-                char ks[2] = {ch, '\0'};
-                draw_text_outline565(B, ks, kx + 10, ky + 7, kcol, C(P_INK), 1);
+                draw_kb_char565(B, ch, kx + 10, ky + 7, kcol, C(P_INK));
             }
         }
     }
