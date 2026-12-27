@@ -31,6 +31,7 @@ void *plat_psram_calloc(size_t n, size_t sz);
 /* Network & OTA actions */
 void plat_net_sync(void);
 void plat_net_install(const lib_game_t *game);
+void plat_net_install_os(const lib_os_update_t *upd);
 void plat_net_play_slot(void);
 void plat_net_ap_start(void);
 void plat_net_ap_stop(void);

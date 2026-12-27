@@ -831,6 +831,59 @@ int main(int argc, char **argv)
     write_sheet("out/dogs_and_cats.png", 4);
     printf("DOGS & CATS AVATAR OK: verified all %d breeds (6 dogs + 6 cats) DNA roundtrip & raster!\n", AV_PET_COUNT);
 
+    /* Verify Arcade OS Wi-Fi Self-Update flow (v2.1.0 -> v2.2.0):
+     * 1) Catalog advertises newer lib_ver -> badge appears in Shelf + Wi-Fi screen
+     * 2) Tapping top-right OS V2.2.0! pill opens MODE_OS_UPDATE confirm screen
+     * 3) Tapping UPDATE OS NOW triggers plat_net_install_os() and renders OS emblem + progress bar */
+    {
+        extern int host_os_updates;
+        extern void host_set_os_version(const char *ver);
+        s_nsnaps = 0;
+        host_set_os_version("2.1.0");
+        lib_post_simple(EV_OPEN_MODE, MODE_SHELF, 0);
+        step_time(0.2);
+
+        lib_os_update_t upd = {
+            .available = true,
+            .ver = "2.2.0",
+            .size = 1326080,
+            .sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            .bin_path = "/api/games/library.bin",
+        };
+        lib_on_os_update(&upd);
+        step_time(3.2); /* let transient banner settle so shelf OS pill is clearly visible */
+        lib_status(st, sizeof(st));
+        if (!lib_has_os_update() || !strstr(st, "osupd=v2.2.0")) {
+            printf("FAIL: expected osupd=v2.2.0, got: %s\n", st);
+            fails++;
+        }
+        snap("01_shelf_os_badge");
+
+        /* Check Wi-Fi screen shows [OS V2.2.0!] button */
+        tap(166, 180, 0.2);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "mode=WIFI")) { printf("FAIL: expected mode=WIFI, got: %s\n", st); fails++; }
+        snap("02_wifi_os_btn");
+
+        /* Tap [OS V2.2.0!] in Wi-Fi screen -> MODE_OS_UPDATE */
+        tap(86, 160, 0.2);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "mode=OS_UPDATE")) { printf("FAIL: expected mode=OS_UPDATE, got: %s\n", st); fails++; }
+        snap("03_os_upd_confirm");
+
+        /* Tap [UPDATE OS NOW] -> MODE_INSTALL with Arcade OS emblem */
+        int u0 = host_os_updates;
+        tap(116, 102, 0.25);
+        lib_status(st, sizeof(st));
+        if (!strstr(st, "mode=INSTALL") || host_os_updates != u0 + 1) {
+            printf("FAIL: OS update install did not start! host_os_updates=%d st=%s\n", host_os_updates, st);
+            fails++;
+        }
+        snap("04_os_upd_progress");
+        write_sheet("out/os_update_ui.png", 4);
+        printf("ARCADE OS WIFI SELF-UPDATE UI OK: v2.1.0 -> v2.2.0 (shelf badge + wifi btn + confirm + progress)\n");
+    }
+
     /* Generate dedicated 4-direction + walk anime turnaround sheet (KENJI, MEI, SHIBA, TABBY)
      * zoomed 3x (144x180 per cell) so every single Front, Back, Left, Left-Walk & Right pixel can be inspected! */
     {

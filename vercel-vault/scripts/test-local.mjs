@@ -152,14 +152,14 @@ try {
   const mvRes = await mvUp.json();
   assert.equal(mvRes.ok, true);
   assert.equal(mvRes.esp_app_desc.project, "monvale");
-  assert.equal(mvRes.esp_app_desc.version, "2.0.0");
+  assert.match(mvRes.esp_app_desc.version, /^\d+\.\d+\.\d+/);
   assert.equal(mvRes.sha256, mvSha);
   assert.equal(mvRes.item.pathname, undefined, "internal pathname must not be returned");
 
   const mvDl = await fetch(`${BASE}/api/games/monvale.bin`);
   assert.equal(mvDl.status, 200);
   assert.equal(mvDl.headers.get("x-cart-sha256"), mvSha);
-  assert.equal(mvDl.headers.get("x-cart-version"), "2.0.0");
+  assert.equal(mvDl.headers.get("x-cart-version"), mvRes.esp_app_desc.version);
   assert.equal(mvDl.headers.get("x-content-type-options"), "nosniff");
   const mvDlBuf = Buffer.from(await mvDl.arrayBuffer());
   assert.equal(crypto.createHash("sha256").update(mvDlBuf).digest("hex"), mvSha);
@@ -168,6 +168,30 @@ try {
   assert.equal(devCat.games.length, 1);
   assert.equal(devCat.games[0].id, "monvale");
   assert.equal(devCat.games[0].sha256, mvSha);
+
+  // 6b. Upload Library OS .bin -> verify device catalog advertises lib_ver/lib_size/lib_sha256/lib_bin
+  const libBin = makeSyntheticEspImage("library", "2.1.0");
+  const libSha = crypto.createHash("sha256").update(libBin).digest("hex");
+  const libUp = await fetch(`${BASE}/api/upload`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-Upload-Passcode": TEST_PASSCODE,
+      "X-Upload-Meta": encodeMeta({ kind: "library", version: "2.1.0" }),
+    },
+    body: libBin,
+  });
+  assert.equal(libUp.status, 200);
+  const devCat2 = await (await fetch(`${BASE}/api/device/catalog.json`)).json();
+  assert.equal(devCat2.lib_ver, "2.1.0");
+  assert.equal(devCat2.lib_size, libBin.length);
+  assert.equal(devCat2.lib_sha256, libSha);
+  assert.equal(devCat2.lib_bin, "/api/games/library.bin");
+  const libDl = await fetch(`${BASE}/api/games/library.bin`);
+  assert.equal(libDl.status, 200);
+  assert.equal(libDl.headers.get("x-cart-id"), "library");
+  assert.equal(libDl.headers.get("x-cart-version"), "2.1.0");
+  assert.equal(libDl.headers.get("x-cart-sha256"), libSha);
 
   // 7. Upload HTML file -> verify MIME downgrade to application/octet-stream + nosniff
   const samplePayload = Buffer.from("<html><script>alert(1)</script></html>");

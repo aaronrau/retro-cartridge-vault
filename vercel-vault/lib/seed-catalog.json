@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "2.0.0",
+  "library_version": "2.1.0",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -1301,6 +1301,6 @@
       ]
     }
   ],
-  "library_size": 1324288,
-  "library_sha256": "64b4bcf8b170f9ae9738d5f0f15412d57293f22ff9a1d5780fa0986d748a141d"
+  "library_size": 1331632,
+  "library_sha256": "73bcafbd0ea9e1cfbd4838674e596eb41e15bec9ad712531828563a560c04498"
 }

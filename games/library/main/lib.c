@@ -67,6 +67,12 @@ bool lib_has_update(const lib_game_t *g)
     return lib_is_installed(g) && lib_cmp_ver(g->ver, L.slot.ver) > 0;
 }
 
+bool lib_has_os_update(void)
+{
+    return L.os_upd.available && L.os_upd.ver[0] &&
+           lib_cmp_ver(L.os_upd.ver, plat_os_version()) > 0;
+}
+
 bool lib_has_save(int idx)
 {
     if (idx < 0 || idx >= L.ngames || idx >= LIB_MAX_GAMES) return false;
@@ -368,6 +374,7 @@ static void trigger_primary_action(void)
     }
 
     plat_party_handoff_save(&L.park, g->id);
+    L.installing_os = false;
     L.mode = MODE_INSTALL;
     L.mode_t = 0;
     L.net.inst_st = INST_DOWNLOAD;
@@ -376,6 +383,38 @@ static void trigger_primary_action(void)
     snprintf(L.net.inst_msg, sizeof(L.net.inst_msg), "STARTING...");
     sfx(SFX_INSERT);
     plat_net_install(g);
+}
+
+static void trigger_os_update(bool force)
+{
+    if (L.net.wifi != WIFI_CONNECTED) {
+        lib_banner("NEED WIFI", "OPEN WIFI DESK", 1.8f);
+        sfx(SFX_ERR);
+        return;
+    }
+    if (!force && !lib_has_os_update()) {
+        lib_banner("UP TO DATE", plat_os_version(), 1.6f);
+        sfx(SFX_OK);
+        return;
+    }
+    if (L.sto.valid && L.os_upd.size > 0 && L.sto.factory_total > 0 &&
+        L.os_upd.size > L.sto.factory_total) {
+        lib_banner("OS TOO LARGE", "NEEDS USB FLASH", 2.2f);
+        sfx(SFX_ERR);
+        return;
+    }
+    if (!L.os_upd.bin_path[0]) {
+        snprintf(L.os_upd.bin_path, sizeof(L.os_upd.bin_path), "/api/games/library.bin");
+    }
+    L.installing_os = true;
+    L.mode = MODE_INSTALL;
+    L.mode_t = 0;
+    L.net.inst_st = INST_DOWNLOAD;
+    L.net.inst_done = 0;
+    L.net.inst_total = L.os_upd.size;
+    snprintf(L.net.inst_msg, sizeof(L.net.inst_msg), "STARTING OS...");
+    sfx(SFX_INSERT);
+    plat_net_install_os(&L.os_upd);
 }
 
 static void start_wifi_join(const char *ssid, const char *pass, const char *title)
@@ -651,6 +690,11 @@ static void handle_tap(float x, float y)
                 L.mode = MODE_PARK;
                 L.mode_t = 0;
                 sfx(SFX_BACK);
+            } else if (lib_has_os_update()) {
+                L.prev_mode = MODE_SHELF;
+                L.mode = MODE_OS_UPDATE;
+                L.mode_t = 0;
+                sfx(SFX_OK);
             } else {
                 L.prev_mode = MODE_SHELF;
                 L.mode = MODE_WIFI;
@@ -1069,14 +1113,28 @@ static void handle_tap(float x, float y)
     /* --- 8. Live Wi-Fi OTA Download & Flash (MODE_INSTALL) --- */
     if (L.mode == MODE_INSTALL) {
         if (L.net.inst_st == INST_ERROR && y >= 168) {
-            if (x < 116 && L.ngames > 0) {
-                trigger_primary_action();
+            if (x < 116) {
+                if (L.installing_os) trigger_os_update(true);
+                else if (L.ngames > 0) trigger_primary_action();
             } else {
+                L.installing_os = false;
                 L.mode = MODE_PARK;
                 L.mode_t = 0;
                 L.net.inst_st = INST_IDLE;
                 sfx(SFX_BACK);
             }
+        }
+        return;
+    }
+
+    /* --- 8b. Arcade / Library OS Wi-Fi Self-Update Confirmation (MODE_OS_UPDATE) --- */
+    if (L.mode == MODE_OS_UPDATE) {
+        if (y >= 84 && y < 126) {
+            trigger_os_update(false);
+        } else if (y >= 126) {
+            L.mode = (L.prev_mode == MODE_SHELF || L.prev_mode == MODE_WIFI) ? L.prev_mode : MODE_PARK;
+            L.mode_t = 0;
+            sfx(SFX_BACK);
         }
         return;
     }
@@ -1111,9 +1169,16 @@ static void handle_tap(float x, float y)
                 plat_net_use_default_server();
             }
         } else if (y >= 146 && y <= 188) {
-            L.mode = (L.prev_mode == MODE_SHELF || L.prev_mode == MODE_PARTY) ? L.prev_mode : MODE_PARK;
-            L.mode_t = 0;
-            sfx(SFX_BACK);
+            if (lib_has_os_update() && x < 138) {
+                L.prev_mode = MODE_WIFI;
+                L.mode = MODE_OS_UPDATE;
+                L.mode_t = 0;
+                sfx(SFX_OK);
+            } else {
+                L.mode = (L.prev_mode == MODE_SHELF || L.prev_mode == MODE_PARTY) ? L.prev_mode : MODE_PARK;
+                L.mode_t = 0;
+                sfx(SFX_BACK);
+            }
         }
         return;
     }
@@ -1430,6 +1495,41 @@ bool lib_can_auto_sync(void)
 {
     return L.mode == MODE_PARK || L.mode == MODE_SHELF || L.mode == MODE_WIFI ||
            L.mode == MODE_PARTY || L.mode == MODE_MENU;
+}
+
+void lib_on_os_update(const lib_os_update_t *upd)
+{
+    int play_sfx = -1;
+    plat_lock();
+    if (upd && upd->available && upd->ver[0]) {
+        L.os_upd = *upd;
+        if (lib_has_os_update() && strcmp(L.os_upd_announced, L.os_upd.ver) != 0) {
+            snprintf(L.os_upd_announced, sizeof(L.os_upd_announced), "%.15s", L.os_upd.ver);
+            if (L.mode == MODE_PARK || L.mode == MODE_SHELF || L.mode == MODE_WIFI) {
+                char sub[24];
+                snprintf(sub, sizeof(sub), "V%.10s -> PWR", L.os_upd.ver);
+                lib_banner("ARCADE OS UPDATE!", sub, 3.0f);
+                play_sfx = SFX_WIN;
+            }
+        }
+    }
+    plat_unlock();
+    if (play_sfx >= 0) sfx((sfx_t)play_sfx);
+}
+
+void lib_enter_os_flash_ui(const char *ver)
+{
+    plat_lock();
+    L.installing_os = true;
+    L.mode = MODE_INSTALL;
+    L.mode_t = 0;
+    L.os_upd.available = true;
+    snprintf(L.os_upd.ver, sizeof(L.os_upd.ver), "%.15s", (ver && ver[0]) ? ver : plat_os_version());
+    L.net.inst_st = INST_DOWNLOAD;
+    L.net.inst_done = 0;
+    L.net.inst_total = 100;
+    snprintf(L.net.inst_msg, sizeof(L.net.inst_msg), "UPDATING FACTORY");
+    plat_unlock();
 }
 
 void lib_on_slot(const lib_slot_t *slot)
@@ -1851,6 +1951,9 @@ static void drain_events(void)
                 trigger_primary_action();
             }
             break;
+        case EV_NET_OS_UPDATE:
+            trigger_os_update(true);
+            break;
         case EV_NET_PLAY:
             plat_party_handoff_save(&L.park, L.slot.valid ? L.slot.id : "");
             plat_net_play_slot();
@@ -2099,7 +2202,8 @@ void lib_status(char *buf, int n)
 {
     static const char *const MN[] = {
         "PARK", "SHELF", "AVATAR", "NAME_KEYB", "PARTY", "CODE_KEYB", "MAP",
-        "CONFIRM", "INFO", "INSTALL", "WIFI", "WIFI_SCAN", "KEYB", "AP_SETUP", "MENU", "VOICE_MENU", "DARK"
+        "CONFIRM", "INFO", "INSTALL", "WIFI", "WIFI_SCAN", "KEYB", "AP_SETUP",
+        "MENU", "VOICE_MENU", "OS_UPDATE", "DARK"
     };
     static const char *const WN[] = {"OFF", "CONN", "ONLINE", "AP", "ERR"};
     const char *cur_id = (L.games && L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].id : "none";
@@ -2115,8 +2219,8 @@ void lib_status(char *buf, int n)
     }
     snprintf(buf, (size_t)n,
              "mode=%s wifi=%s ip=%s games=%d(%dx%d) cur=%d:%s@%s save=%d slot=%s@%s av=%s(reg=%d,dna=%08lX) "
-             "park=%d/%d(near=%d,tier=%s,code=%s) pos=%d,%d gyro=%s bat=%s",
-             (int)L.mode < 17 ? MN[L.mode] : "?",
+             "park=%d/%d(near=%d,tier=%s,code=%s) pos=%d,%d gyro=%s bat=%s%s%s",
+             (int)L.mode < 18 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
              L.ngames, L.world.cols, L.world.rows, L.cur, cur_id, cur_ver,
@@ -2129,5 +2233,7 @@ void lib_status(char *buf, int n)
              L.park.local.room_code,
              (int)L.px, (int)L.py,
              L.gyro_on ? "ON" : "OFF",
-             bstr);
+             bstr,
+             lib_has_os_update() ? " osupd=v" : "",
+             lib_has_os_update() ? L.os_upd.ver : "");
 }

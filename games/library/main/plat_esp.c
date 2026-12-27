@@ -59,6 +59,7 @@ void *plat_psram_calloc(size_t n, size_t sz)
 
 void plat_net_sync(void) { net_esp_request_sync(); }
 void plat_net_install(const lib_game_t *game) { net_esp_request_install(game); }
+void plat_net_install_os(const lib_os_update_t *upd) { net_esp_request_os_update(upd); }
 void plat_net_play_slot(void) { cartlib_launch_installed(); }
 void plat_net_ap_start(void) { net_esp_ap_start(); }
 void plat_net_ap_stop(void) { net_esp_ap_stop(); }

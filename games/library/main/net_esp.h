@@ -8,6 +8,7 @@
 esp_err_t net_esp_start(void);
 void      net_esp_request_sync(void);
 void      net_esp_request_install(const lib_game_t *game);
+void      net_esp_request_os_update(const lib_os_update_t *upd);
 void      net_esp_ap_start(void);
 void      net_esp_ap_stop(void);
 void      net_esp_set_wifi(const char *ssid, const char *pass);

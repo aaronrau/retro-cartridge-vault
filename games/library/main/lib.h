@@ -44,6 +44,7 @@ typedef enum {
     EV_NET_PLAY,
     EV_NET_AP_TOGGLE,
     EV_OPEN_MODE,
+    EV_NET_OS_UPDATE,
 } ev_type_t;
 
 typedef struct {
@@ -91,6 +92,14 @@ typedef struct {
 } lib_slot_t;
 
 typedef struct {
+    bool     available;
+    char     ver[16];
+    uint32_t size;
+    char     sha256[65];
+    char     bin_path[64];
+} lib_os_update_t;
+
+typedef struct {
     lib_wifi_st_t wifi;
     bool          syncing;
     bool          synced;
@@ -128,6 +137,7 @@ void lib_status(char *buf, int n);
 
 /* Network callbacks (thread-safe: called from net_esp.c / plat_host.c) */
 void lib_on_catalog(const lib_game_t *games, int count);
+void lib_on_os_update(const lib_os_update_t *upd);
 void lib_on_slot(const lib_slot_t *slot);
 void lib_on_net_status(const lib_net_status_t *st);
 void lib_on_install_progress(lib_inst_st_t st, uint32_t done, uint32_t total, const char *msg);
@@ -150,3 +160,5 @@ void lib_park_join_nearby(void);
 
 /* True when the UI is idle on Park/Shelf/Wi-Fi/Party and safe for silent automatic background sync */
 bool lib_can_auto_sync(void);
+/* Switch UI straight into the Arcade OS Stage-2 factory self-flash progress screen */
+void lib_enter_os_flash_ui(const char *ver);

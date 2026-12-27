@@ -155,6 +155,9 @@ static void run(char *line)
         net_esp_set_server(a);
     } else if (sscanf(line, "install %f", &f[0]) == 1) {
         lib_post_simple(EV_NET_INSTALL, (int)f[0], 0);
+    } else if (!strcmp(line, "osupdate")) {
+        ESP_LOGI(TAG, "triggering 2-stage Wi-Fi Arcade OS self-update from server...");
+        lib_post_simple(EV_NET_OS_UPDATE, 0, 0);
     } else if (sscanf(line, "tap %f %f", &f[0], &f[1]) == 2) {
         touch(EV_TOUCH_DOWN, f[0], f[1]);
         vTaskDelay(pdMS_TO_TICKS(70));

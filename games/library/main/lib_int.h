@@ -26,6 +26,7 @@ typedef enum {
     MODE_AP_SETUP,    /* Built-in RETROCART-SETUP Captive Portal */
     MODE_MENU,        /* Simple >=50x50 Quick Menu opened by tapping own Avatar or BOOT */
     MODE_VOICE_MENU,  /* Receiving Avatar Head Voice Replay / Delete Menu (>=50x50 buttons) */
+    MODE_OS_UPDATE,   /* Arcade / Library OS Wi-Fi Self-Update Confirmation */
     MODE_DARK,        /* Sleep / Powered Off */
 } lib_mode_t;
 
@@ -118,6 +119,9 @@ typedef struct {
 
     lib_slot_t       slot;
     lib_net_status_t net;
+    lib_os_update_t  os_upd;
+    char             os_upd_announced[16];
+    bool             installing_os;
 
     lib_wifi_ap_t    scan_aps[LIB_MAX_SCAN];
     int              scan_n;
@@ -155,6 +159,7 @@ extern const char LIB_KB_KEYS[LIB_KB_PAGES][28];
 int  lib_cmp_ver(const char *a, const char *b);
 bool lib_is_installed(const lib_game_t *g);
 bool lib_has_update(const lib_game_t *g);
+bool lib_has_os_update(void);
 bool lib_has_save(int idx);
 void lib_banner(const char *a, const char *b, float secs);
 

@@ -19,7 +19,15 @@ int  host_ptt_sends = 0;
 bool host_ptt_recording = false;
 int  host_voice_replays = 0;
 int  host_voice_deletes = 0;
+int  host_os_updates = 0;
 lib_game_t host_inst_game;
+lib_os_update_t host_inst_os;
+static char s_mock_os_ver[16] = "2.1.0";
+
+void host_set_os_version(const char *ver)
+{
+    snprintf(s_mock_os_ver, sizeof(s_mock_os_ver), "%.15s", ver ? ver : "2.1.0");
+}
 
 static cart_avatar_t s_mock_avatar;
 static bool          s_mock_avatar_set = false;
@@ -56,6 +64,17 @@ void plat_net_install(const lib_game_t *game)
     host_inst_game = *game;
     plat_log("OTA install started: %s v%s", game->id, game->ver);
     lib_on_install_progress(INST_DOWNLOAD, game->size * 68 / 100, game->size, "FLASHING CART...");
+}
+
+void plat_net_install_os(const lib_os_update_t *upd)
+{
+    host_installing = true;
+    host_os_updates++;
+    if (upd) host_inst_os = *upd;
+    uint32_t sz = (upd && upd->size) ? upd->size : 1325000u;
+    plat_log("Arcade OS Wi-Fi OTA update started: v%s (%u B, #%d)",
+             (upd && upd->ver[0]) ? upd->ver : "latest", (unsigned)sz, host_os_updates);
+    lib_on_install_progress(INST_DOWNLOAD, sz * 64 / 100, sz, "DOWNLOADING OS...");
 }
 
 void plat_net_play_slot(void)
@@ -205,7 +224,7 @@ void plat_power_off(void)
     host_poweroff_count++;
     plat_log("device powered off (#%d; next PWR press boots Park Library)", host_poweroff_count);
 }
-const char *plat_os_version(void) { return "2.0.0"; }
+const char *plat_os_version(void) { return s_mock_os_ver; }
 
 static plat_battery_t s_mock_bat = {
     .valid = true, .present = true, .usb = false, .charging = false, .percent = 82, .mv = 4020,

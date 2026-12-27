@@ -95,6 +95,16 @@ def load_catalog() -> dict:
     return json.loads(CATALOG_PATH.read_text())
 
 
+def resolve_library_bin() -> Path | None:
+    p_build = ROOT / "games" / "library" / "build" / "library.bin"
+    if p_build.is_file():
+        return p_build
+    p_dist = DIST_DIR / "library" / "latest.bin"
+    if p_dist.is_file():
+        return p_dist
+    return None
+
+
 def resolve_game_bin(cat: dict, game_id: str, ver: str = None) -> Path | None:
     if ver:
         p = DIST_DIR / game_id / ver / f"{game_id}.bin"
@@ -252,8 +262,13 @@ class RetroHandler(BaseHTTPRequestHandler):
                 elif isinstance(art, str) and len(art) == 256:
                     item["icon16"] = art
                 out_games.append(item)
+            lib_bp = resolve_library_bin()
+            lib_sz, lib_sha = live_file_info(lib_bp) if lib_bp else (0, "")
             return self.send_json({
                 "lib_ver": cat.get("library_version", "1.0.0"),
+                "lib_size": lib_sz,
+                "lib_sha256": lib_sha,
+                "lib_bin": "/api/games/library.bin" if lib_bp else "",
                 "server_ts": int(time.time()),
                 "games": out_games,
             })
@@ -317,6 +332,24 @@ class RetroHandler(BaseHTTPRequestHandler):
                 ver = parts[1][:-4]
             else:
                 return self.send_json({"error": "invalid game path"}, 400)
+            if gid == "library" and ver is None:
+                lbp = resolve_library_bin()
+                if not lbp:
+                    return self.send_json({"error": "library binary not built"}, 404)
+                raw_bin = lbp.read_bytes()
+                live_sha = hashlib.sha256(raw_bin).hexdigest()
+                lver = cat.get("library_version", "1.0.0")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(raw_bin)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Disposition", f'attachment; filename="library-{lver}.bin"')
+                self.send_header("X-Cart-Id", "library")
+                self.send_header("X-Cart-Version", lver)
+                self.send_header("X-Cart-Sha256", live_sha)
+                self.end_headers()
+                self.wfile.write(raw_bin)
+                return
             valid_ids = {x["id"] for x in cat.get("games", [])}
             if gid not in valid_ids or (ver is not None and (not ver or ".." in ver or "/" in ver or "\\" in ver)):
                 return self.send_json({"error": "unknown game id or version"}, 404)

@@ -30,6 +30,9 @@ export default async function handler(req, res) {
 
   return sendJson(res, 200, {
     lib_ver: cat.library_version || "1.0.0",
+    lib_size: Number(cat.library_size || 0),
+    lib_sha256: String(cat.library_sha256 || ""),
+    lib_bin: cat.library_blob_url ? "/api/games/library.bin" : "",
     server_ts: Math.floor(Date.now() / 1000),
     games: outGames,
   });

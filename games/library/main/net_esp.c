@@ -28,6 +28,7 @@
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 #include "mbedtls/sha256.h"
+#include "nvs.h"
 
 static const char *TAG = "net_esp";
 
@@ -43,6 +44,7 @@ typedef enum {
     CMD_USER_JOIN,
     CMD_SYNC,
     CMD_INSTALL,
+    CMD_INSTALL_OS,
     CMD_AP_START,
     CMD_AP_STOP,
     CMD_FIND_LAN,
@@ -454,10 +456,30 @@ static bool fetch_catalog_from(const char *base_url)
         count++;
     }
 
+    /* Parse Arcade / Library OS update metadata advertised by Vercel Vault or local LAN server */
+    lib_os_update_t os_upd = {0};
+    cJSON *jlv = cJSON_GetObjectItem(root, "lib_ver");
+    if (cJSON_IsString(jlv) && jlv->valuestring[0]) {
+        os_upd.available = true;
+        snprintf(os_upd.ver, sizeof(os_upd.ver), "%.15s", jlv->valuestring);
+        cJSON *jlsz = cJSON_GetObjectItem(root, "lib_size");
+        if (cJSON_IsNumber(jlsz) && jlsz->valuedouble > 0) os_upd.size = (uint32_t)jlsz->valuedouble;
+        cJSON *jlsha = cJSON_GetObjectItem(root, "lib_sha256");
+        if (cJSON_IsString(jlsha)) snprintf(os_upd.sha256, sizeof(os_upd.sha256), "%.64s", jlsha->valuestring);
+        cJSON *jlbin = cJSON_GetObjectItem(root, "lib_bin");
+        if (cJSON_IsString(jlbin) && jlbin->valuestring[0]) {
+            snprintf(os_upd.bin_path, sizeof(os_upd.bin_path), "%.63s", jlbin->valuestring);
+        } else {
+            snprintf(os_upd.bin_path, sizeof(os_upd.bin_path), "/api/games/library.bin");
+        }
+    }
+
     cJSON_Delete(root);
+    lib_on_os_update(&os_upd);
     lib_on_catalog(list, count);
     free(list);
-    ESP_LOGI(TAG, "synced %d retro cartridges from %s", count, base_url);
+    ESP_LOGI(TAG, "synced %d retro cartridges from %s (server os=v%s)",
+             count, base_url, os_upd.available ? os_upd.ver : "?");
     return count > 0;
 }
 
@@ -727,6 +749,193 @@ static void do_install(const net_install_t *g)
 
     ESP_LOGI(TAG, "OTA verified! Booting %s v%s from %s...", g->id, g->ver, part->label);
     lib_on_install_progress(INST_DONE, done, done, "BOOTING GAME!");
+    vTaskDelay(pdMS_TO_TICKS(700));
+    esp_restart();
+}
+
+/* --- Stage-1 Brick-Proof Arcade / Library OS Self-Updater ---
+ * Downloads verified library.bin into an inactive OTA slot, checks project_name == "library",
+ * records expected SHA-256 in NVS, sets boot to that OTA slot, and reboots into Stage 2. */
+static void do_install_os(const net_install_t *g)
+{
+    if (!g || s_st.wifi != WIFI_CONNECTED || !s_cfg.server_url[0]) {
+        lib_on_install_progress(INST_ERROR, 0, 0, "NO WIFI");
+        return;
+    }
+
+    const esp_partition_t *fac = esp_partition_find_first(
+        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+    if (!fac) {
+        lib_on_install_progress(INST_ERROR, 0, 0, "NO FACTORY PART");
+        return;
+    }
+
+    uint8_t target_slot = 0;
+    const esp_partition_t *part = cartlib_next_install_partition(&target_slot);
+    if (!part) {
+        lib_on_install_progress(INST_ERROR, 0, 0, "NO OTA SLOT");
+        return;
+    }
+
+    const char *bp = g->bin_path[0] ? g->bin_path : "/api/games/library.bin";
+    char url[180];
+    if (!strncmp(bp, "http://", 7) || !strncmp(bp, "https://", 8))
+        snprintf(url, sizeof(url), "%s", bp);
+    else
+        snprintf(url, sizeof(url), "%s%s", s_cfg.server_url, bp);
+
+    ESP_LOGI(TAG, "Stage 1 OS OTA: staging library v%s -> %s (fac=%lu KB) from %s",
+             g->ver[0] ? g->ver : "latest", part->label, (unsigned long)(fac->size / 1024u), url);
+    lib_on_install_progress(INST_DOWNLOAD, 0, g->size, "CONNECTING...");
+
+    ota_hdr_t hdr = {0};
+    esp_http_client_config_t hc = {
+        .url = url,
+        .timeout_ms = 20000,
+        .buffer_size = 4096,
+        .buffer_size_tx = 1024,
+        .max_redirection_count = 5,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = on_ota_header,
+        .user_data = &hdr,
+    };
+    esp_http_client_handle_t cl = esp_http_client_init(&hc);
+    if (!cl) {
+        lib_on_install_progress(INST_ERROR, 0, g->size, "HTTP INIT ERR");
+        return;
+    }
+
+    if (esp_http_client_open(cl, 0) != ESP_OK) {
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, g->size, "OPEN FAILED");
+        return;
+    }
+
+    int64_t content_len = esp_http_client_fetch_headers(cl);
+    int code = esp_http_client_get_status_code(cl);
+    if (code != 200) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, g->size, "HTTP NOT 200");
+        return;
+    }
+
+    uint32_t total = (content_len > 0) ? (uint32_t)content_len : g->size;
+    if (total > fac->size || total > part->size) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, total, "OS TOO LARGE");
+        return;
+    }
+
+    esp_ota_handle_t ota_h = 0;
+    if (esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &ota_h) != ESP_OK) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, total, "FLASH ERASE ERR");
+        return;
+    }
+
+    uint8_t *buf = heap_caps_malloc(4096, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!buf) buf = malloc(4096);
+    if (!buf) {
+        esp_ota_abort(ota_h);
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        lib_on_install_progress(INST_ERROR, 0, total, "NO MEMORY");
+        return;
+    }
+
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    mbedtls_sha256_starts(&sha, 0);
+
+    uint32_t done = 0;
+    bool ok = true;
+    int64_t last_ui = 0;
+
+    for (;;) {
+        int r = esp_http_client_read(cl, (char *)buf, 4096);
+        if (r < 0) { ok = false; break; }
+        if (r == 0) {
+            if (esp_http_client_is_complete_data_received(cl) || (total > 0 && done >= total)) break;
+            ok = false;
+            break;
+        }
+        if (done == 0 && buf[0] != 0xE9) { ok = false; break; }
+        if (done + (uint32_t)r > fac->size || done + (uint32_t)r > part->size) { ok = false; break; }
+        mbedtls_sha256_update(&sha, buf, (size_t)r);
+        if (esp_ota_write(ota_h, buf, (size_t)r) != ESP_OK) { ok = false; break; }
+        done += (uint32_t)r;
+        int64_t now = esp_timer_get_time();
+        if (now - last_ui > 120000 || done == total) {
+            last_ui = now;
+            lib_on_install_progress(INST_DOWNLOAD, done, total ? total : done, "DOWNLOADING OS...");
+        }
+    }
+
+    free(buf);
+    esp_http_client_close(cl);
+    esp_http_client_cleanup(cl);
+
+    if (!ok || done < 32768 || (total > 0 && done != total)) {
+        mbedtls_sha256_free(&sha);
+        esp_ota_abort(ota_h);
+        lib_on_install_progress(INST_ERROR, done, total, "INCOMPLETE DL");
+        return;
+    }
+
+    lib_on_install_progress(INST_VERIFY, done, done, "VERIFYING SHA...");
+    uint8_t digest[32];
+    mbedtls_sha256_finish(&sha, digest);
+    mbedtls_sha256_free(&sha);
+
+    char hex[65];
+    for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", digest[i]);
+
+    const char *exp_sha = (strlen(hdr.sha256) == 64) ? hdr.sha256 : g->sha256;
+    if (!exp_sha[0] || strcasecmp(hex, exp_sha) != 0) {
+        ESP_LOGE(TAG, "OS SHA256 mismatch! got=%s exp=%s", hex, exp_sha);
+        esp_ota_abort(ota_h);
+        lib_on_install_progress(INST_ERROR, done, done, "BAD CHECKSUM");
+        return;
+    }
+
+    if (esp_ota_end(ota_h) != ESP_OK) {
+        lib_on_install_progress(INST_ERROR, done, done, "INVALID IMAGE");
+        return;
+    }
+
+    /* Safety guard: confirm the staged binary truly IS the "library" project before booting Stage 2! */
+    esp_app_desc_t desc = {0};
+    if (esp_ota_get_partition_description(part, &desc) != ESP_OK || strcmp(desc.project_name, "library") != 0) {
+        ESP_LOGE(TAG, "Refusing OS update: staged project_name='%s' != 'library'", desc.project_name);
+        lib_on_install_progress(INST_ERROR, done, done, "NOT LIBRARY OS");
+        return;
+    }
+
+    nvs_handle_t nh;
+    if (nvs_open("cartlib", NVS_READWRITE, &nh) == ESP_OK) {
+        nvs_set_u32(nh, "os_upd_size", done);
+        nvs_set_str(nh, "os_upd_sha", hex);
+        nvs_commit(nh);
+        nvs_close(nh);
+    }
+
+    if (esp_ota_get_app_partition_count() == 1) {
+        const esp_partition_t *otad = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
+        if (otad) esp_partition_erase_range(otad, 0, otad->size);
+    }
+
+    if (esp_ota_set_boot_partition(part) != ESP_OK) {
+        lib_on_install_progress(INST_ERROR, done, done, "BOOT SET ERR");
+        return;
+    }
+
+    ESP_LOGI(TAG, "Stage 1 OS verified (v%s, %lu B, sha=%.16s...) -> rebooting into %s for Stage 2!",
+             desc.version, (unsigned long)done, hex, part->label);
+    lib_on_install_progress(INST_DONE, done, done, "REBOOTING STAGE 2");
     vTaskDelay(pdMS_TO_TICKS(700));
     esp_restart();
 }
@@ -1237,6 +1446,11 @@ static void net_task(void *arg)
             do_install(&cmd.inst);
             park_net_esp_set_ota_busy(false);
             break;
+        case CMD_INSTALL_OS:
+            park_net_esp_set_ota_busy(true);
+            do_install_os(&cmd.inst);
+            park_net_esp_set_ota_busy(false);
+            break;
         case CMD_AP_START:         start_ap_portal(); break;
         case CMD_AP_STOP:          s_bad_pass_sticky = false; start_sta_and_sync(false); break;
         case CMD_SCAN:
@@ -1317,6 +1531,23 @@ void net_esp_request_install(const lib_game_t *game)
     c.inst.size = game->size;
     snprintf(c.inst.sha256, sizeof(c.inst.sha256), "%.64s", game->sha256);
     snprintf(c.inst.bin_path, sizeof(c.inst.bin_path), "%.63s", game->bin_path);
+    xQueueSend(s_cmd_q, &c, 0);
+}
+
+void net_esp_request_os_update(const lib_os_update_t *upd)
+{
+    if (!s_cmd_q) return;
+    net_cmd_t c = {.type = CMD_INSTALL_OS};
+    snprintf(c.inst.id, sizeof(c.inst.id), "library");
+    if (upd) {
+        snprintf(c.inst.ver, sizeof(c.inst.ver), "%.15s", upd->ver);
+        c.inst.size = upd->size;
+        snprintf(c.inst.sha256, sizeof(c.inst.sha256), "%.64s", upd->sha256);
+        snprintf(c.inst.bin_path, sizeof(c.inst.bin_path), "%.63s",
+                 upd->bin_path[0] ? upd->bin_path : "/api/games/library.bin");
+    } else {
+        snprintf(c.inst.bin_path, sizeof(c.inst.bin_path), "/api/games/library.bin");
+    }
     xQueueSend(s_cmd_q, &c, 0);
 }
 

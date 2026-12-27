@@ -536,14 +536,24 @@ static void draw_shelf(const band_t *B)
     draw_pill565(B, 58, 20, 34, 16, C(P_PURPLE_DK), C(P_PINK), lerp565(C(P_PURPLE_DK), C(P_WHITE), 90), true);
     draw_tiny_text565(B, "ROOM", 58 + (34 - ptw) / 2, 26, C(P_WHITE));
 
-    int hw = tiny_text_width(hdr);
-    int wpw = hw + 18;
-    if (wpw < 54) wpw = 54;
-    if (wpw > 78) wpw = 78;
-    draw_glass565(B, 96, 20, wpw, 16, rgb565(24, 30, 64),
-                  (L.net.wifi == WIFI_CONNECTED) ? C(P_CYAN) : C(P_GOLD), 218);
-    fill_circle565(B, 103, 28, 3, wcol);
-    draw_tiny_text565(B, hdr, 109, 26, (L.net.wifi == WIFI_CONNECTED) ? C(P_CREAM) : C(P_GOLD));
+    if (lib_has_os_update()) {
+        char ustr[20];
+        snprintf(ustr, sizeof(ustr), "OS V%.8s!", L.os_upd.ver);
+        uint16_t ubg = D.blink ? C(P_ORANGE_DK) : C(P_GREEN_DK);
+        uint16_t ued = D.blink ? C(P_GOLD) : C(P_GREEN);
+        draw_pill565(B, 96, 20, 78, 16, ubg, ued, lerp565(ubg, C(P_WHITE), 88), true);
+        int utw = tiny_text_width(ustr);
+        draw_tiny_text565(B, ustr, 135 - utw / 2, 26, C(P_WHITE));
+    } else {
+        int hw = tiny_text_width(hdr);
+        int wpw = hw + 18;
+        if (wpw < 54) wpw = 54;
+        if (wpw > 78) wpw = 78;
+        draw_glass565(B, 96, 20, wpw, 16, rgb565(24, 30, 64),
+                      (L.net.wifi == WIFI_CONNECTED) ? C(P_CYAN) : C(P_GOLD), 218);
+        fill_circle565(B, 103, 28, 3, wcol);
+        draw_tiny_text565(B, hdr, 109, 26, (L.net.wifi == WIFI_CONNECTED) ? C(P_CREAM) : C(P_GOLD));
+    }
 
     if (L.ngames > 0) {
         /* Scrollable retro cartridge carousel with AVATAR & WIFI controls neatly below */
@@ -863,18 +873,49 @@ static void draw_info(const band_t *B)
     draw_btn565(B, 128, 170, 60, 24, C(P_PANEL), C(P_PANEL_EDGE), "BACK", C(P_WHITE));
 }
 
-/* --- 3. Live Wi-Fi OTA Cartridge Download & Flash (MODE_INSTALL) --- */
+/* --- 3. Live Wi-Fi OTA Cartridge / Arcade OS Download & Flash (MODE_INSTALL) --- */
+static void draw_os_emblem(const band_t *B, int cx, int y0)
+{
+    const int ew = 92, eh = 82;
+    int x0 = cx - ew / 2;
+    if (y0 >= B->y1 + 4 || y0 + eh + 10 <= B->y0) return;
+
+    shade_rect565(B, x0 + 5, y0 + 5, ew, eh, 128);
+    draw_pill565(B, x0, y0, ew, eh, rgb565(34, 24, 78), C(P_GOLD), rgb565(132, 108, 224), true);
+    /* Gleaming gold crown stripe + mini neon arcade cabinet badge */
+    fill_grad_v565(B, x0 + 4, y0 + 4, ew - 8, 14, C(P_GOLD), C(P_ORANGE_DK));
+    draw_label_outline565(B, "ARCADE OS", y0 + 7, C(P_WHITE), C(P_INK), 1);
+
+    /* Crisp glowing CRT screen icon inside chip */
+    draw_glass565(B, x0 + 16, y0 + 23, ew - 32, 34, rgb565(10, 26, 48), C(P_CYAN), 232);
+    /* Mini arcade marquee & neon star */
+    fill_rect565(B, cx - 14, y0 + 28, 28, 5, C(P_GOLD));
+    fill_rect565(B, cx - 10, y0 + 36, 20, 12, C(P_BLUE_DK));
+    fill_rect565(B, cx - 4,  y0 + 39, 8,  6, C(P_CYAN));
+    fill_rect565(B, cx - 2,  y0 + 41, 4,  2, C(P_WHITE));
+    fill_rect565(B, cx - 12, y0 + 50, 24, 3, C(P_PINK));
+
+    char vtag[20];
+    snprintf(vtag, sizeof(vtag), "V%.12s", L.os_upd.ver[0] ? L.os_upd.ver : plat_os_version());
+    draw_label_outline565(B, vtag, y0 + 64, C(P_GOLD), C(P_INK), 1);
+}
+
 static void draw_install(const band_t *B)
 {
     draw_hd2d_backdrop(B);
-    const lib_game_t *g = (L.ngames > 0) ? &L.games[L.cur] : NULL;
+    const lib_game_t *g = (!L.installing_os && L.ngames > 0) ? &L.games[L.cur] : NULL;
 
-    draw_label_outline565(B, L.net.inst_st == INST_ERROR ? "FAILED" : "INSTALLING", 18,
+    const char *title = (L.net.inst_st == INST_ERROR) ? "FAILED"
+                      : (L.installing_os ? "UPDATING OS" : "INSTALLING");
+    draw_label_outline565(B, title, 18,
                           L.net.inst_st == INST_ERROR ? C(P_RED) : C(P_GOLD), C(P_INK), 1);
 
-    if (g) {
-        int bob = (L.net.inst_st == INST_DOWNLOAD || L.net.inst_st == INST_VERIFY)
-                ? (int)(sinf(L.t * 6.0f) * 3.5f) : 0;
+    int bob = (L.net.inst_st == INST_DOWNLOAD || L.net.inst_st == INST_VERIFY)
+            ? (int)(sinf(L.t * 6.0f) * 3.5f) : 0;
+    if (L.installing_os) {
+        add_glow565(B, LC, 82 + bob, 50, 88, 66, 24);
+        draw_os_emblem(B, LC, 38 + bob);
+    } else if (g) {
         add_glow565(B, LC, 82 + bob, 48, 36, 68, 92);
         draw_cartridge(B, g, LC, 36 + bob, true);
     }
@@ -890,7 +931,8 @@ static void draw_install(const band_t *B)
     int fw = (166 * pct) / 100;
     if (fw > 0) {
         uint16_t fc = (L.net.inst_st == INST_ERROR) ? C(P_RED)
-                    : (L.net.inst_st == INST_DONE)  ? C(P_GREEN) : C(P_CYAN);
+                    : (L.net.inst_st == INST_DONE)  ? C(P_GREEN)
+                    : (L.installing_os ? C(P_GOLD) : C(P_CYAN));
         fill_grad_v565(B, 33, 141, fw, 12, lerp565(fc, C(P_WHITE), 60), fc);
     }
 
@@ -901,12 +943,42 @@ static void draw_install(const band_t *B)
         draw_btn565(B, 44,  175, 68, 23, C(P_BLUE_DK), C(P_CYAN), "RETRY", C(P_WHITE));
         draw_btn565(B, 120, 175, 68, 23, C(P_PANEL), C(P_PANEL_EDGE), "BACK", C(P_WHITE));
     } else {
-        snprintf(prog, sizeof(prog), "%d%% %u/%uKB", pct,
-                 (unsigned)(L.net.inst_done / 1024),
-                 (unsigned)((L.net.inst_total + 1023) / 1024));
+        if (L.net.inst_total > 1024) {
+            snprintf(prog, sizeof(prog), "%d%% %u/%uKB", pct,
+                     (unsigned)(L.net.inst_done / 1024),
+                     (unsigned)((L.net.inst_total + 1023) / 1024));
+        } else {
+            snprintf(prog, sizeof(prog), "%d%%", pct);
+        }
         draw_label_outline565(B, prog, 163, C(P_WHITE), C(P_INK), 1);
         draw_label_outline565(B, L.net.inst_msg[0] ? L.net.inst_msg : "FLASHING...", 178, C(P_GOLD), C(P_INK), 1);
     }
+}
+
+/* --- 3b. Arcade / Library OS Wi-Fi Update Confirmation (MODE_OS_UPDATE) --- */
+static void draw_os_update(const band_t *B)
+{
+    draw_hd2d_backdrop(B);
+    add_glow565(B, LC, 54, 62, 74, 52, 18);
+
+    draw_label_outline565(B, "ARCADE OS UPDATE", 24, C(P_GOLD), C(P_INK), 1);
+
+    char vline[32];
+    snprintf(vline, sizeof(vline), "V%.8s -> V%.8s", plat_os_version(), L.os_upd.ver);
+    draw_label_outline565(B, vline, 42, C(P_GREEN), C(P_INK), 1);
+
+    char info[32];
+    if (L.os_upd.size > 0) {
+        snprintf(info, sizeof(info), "%uKB  SAVES KEPT", (unsigned)((L.os_upd.size + 1023u) / 1024u));
+    } else {
+        snprintf(info, sizeof(info), "SAVES & WIFI KEPT");
+    }
+    draw_label_outline565(B, info, 57, C(P_CYAN), C(P_INK), 1);
+    draw_label_outline565(B, "AUTO REBOOTS TWICE", 70, C(P_GREY), C(P_INK), 1);
+
+    draw_btn565(B, 32, 86,  168, 34, C(P_GREEN_DK), C(P_GOLD),       "UPDATE OS NOW", C(P_WHITE));
+    draw_btn565(B, 56, 132, 120, 30, C(P_PANEL),    C(P_PANEL_EDGE), "LATER",         C(P_WHITE));
+    draw_os_footer(B, 186);
 }
 
 /* --- 4. Wi-Fi & Server Screen (MODE_WIFI) --- */
@@ -943,7 +1015,14 @@ static void draw_wifi(const band_t *B)
     draw_btn565(B, 119,118,  81, 25, is_def ? C(P_PANEL) : C(P_GREEN_DK),
                 is_def ? C(P_CYAN) : C(P_GREEN),
                 is_def ? "LAN IP" : "VERCEL", C(P_WHITE));
-    draw_btn565(B, 58, 150, 116, 25, C(P_PANEL),     C(P_PANEL_EDGE), "BACK",           C(P_WHITE));
+    if (lib_has_os_update()) {
+        char ubtn[20];
+        snprintf(ubtn, sizeof(ubtn), "OS V%.8s!", L.os_upd.ver);
+        draw_btn565(B, 36,  148, 100, 25, D.blink ? C(P_ORANGE_DK) : C(P_GREEN_DK), C(P_GOLD), ubtn, C(P_WHITE));
+        draw_btn565(B, 140, 148,  56, 25, C(P_PANEL), C(P_PANEL_EDGE), "BACK", C(P_WHITE));
+    } else {
+        draw_btn565(B, 58, 150, 116, 25, C(P_PANEL),     C(P_PANEL_EDGE), "BACK",           C(P_WHITE));
+    }
 
     if (L.sto.valid) {
         uint32_t f_mb10 = (uint32_t)(((uint64_t)L.sto.slot_free * 10ULL + 524288ULL) / 1048576ULL);
@@ -1111,6 +1190,7 @@ void draw_band(const band_t *B)
     case MODE_AP_SETUP:  draw_ap_setup(B); break;
     case MODE_MENU:       draw_menu(B); break;
     case MODE_VOICE_MENU: draw_voice_menu(B); break;
+    case MODE_OS_UPDATE:  draw_os_update(B); break;
     default:             fill_rect565(B, 0, 0, LW, LH, C(P_BLACK)); break;
     }
 
@@ -1120,7 +1200,7 @@ void draw_band(const band_t *B)
         uint16_t bed = C(P_GOLD);
         if (!strncmp(L.banner_a, "WIFI ONLINE", 11) || !strncmp(L.banner_a, "WIFI READY", 10) ||
             !strcmp(L.banner_a, "SYNCED!") || !strcmp(L.banner_a, "AVATAR SAVED!") ||
-            !strcmp(L.banner_a, "NEW GAME!")) {
+            !strcmp(L.banner_a, "NEW GAME!") || !strcmp(L.banner_a, "ARCADE OS UPDATE!")) {
             bed = C(P_GREEN);
         } else if (!strncmp(L.banner_a, "WIFI FAILED", 11) || !strncmp(L.banner_a, "BAD CODE", 8)) {
             bed = C(P_RED);
