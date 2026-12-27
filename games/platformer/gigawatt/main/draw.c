@@ -1037,7 +1037,7 @@ static void draw_menu(const band_t *B)
         draw_btn(B, 22, BIG_Y0 + 0 * BIG_DY, LW - 44, 16, P_PANEL_HI, P_PANEL_EDGE, s0, P_WHITE);
         draw_btn(B, 22, BIG_Y0 + 1 * BIG_DY, LW - 44, 16, P_PANEL_HI, P_PANEL_EDGE, s1, P_WHITE);
         draw_btn(B, 22, BIG_Y0 + 2 * BIG_DY, LW - 44, 16, P_PANEL_HI, P_GOLD, s2, P_GOLD);
-        draw_btn(B, 22, BIG_Y0 + 3 * BIG_DY, LW - 44, 16, P_PURPLE_DK, P_PURPLE, "VAULT OS", P_WHITE);
+        draw_btn(B, 22, BIG_Y0 + 3 * BIG_DY, LW - 44, 16, P_PURPLE_DK, P_PURPLE, "LOBBY", P_WHITE);
         draw_btn(B, 52, 124, 51, 15, P_PANEL, P_PANEL_EDGE, "BACK", P_CREAM);
     } else if (W.menu == MENU_HELP) {
         const help_page_t *hp = &HELP[W.help_page % HELP_PAGES];

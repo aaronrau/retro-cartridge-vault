@@ -785,7 +785,7 @@ static void draw_menu(const band_t *B_band)
     draw_btn(B_band, LC - BIG_BW / 2, BIG_Y0 + 2 * BIG_DY, BIG_BW, BIG_BH, W.mp.linked ? P_TEAL : P_PANEL,
              W.mp.linked ? P_GOLD : P_PANEL_EDGE, bt_l, W.mp.linked ? P_INK : P_AQUA_HI);
     draw_btn(B_band, LC - BIG_BW / 2, BIG_Y0 + 3 * BIG_DY, BIG_BW, BIG_BH, P_PANEL,   P_PANEL_EDGE, snd, P_CREAM);
-    draw_btn(B_band, LC - BIG_BW / 2, BIG_Y0 + 4 * BIG_DY, 51, BIG_BH, P_FIRE_DK, P_GOLD, "LIBRARY", P_GOLD);
+    draw_btn(B_band, LC - BIG_BW / 2, BIG_Y0 + 4 * BIG_DY, 51, BIG_BH, P_FIRE_DK, P_GOLD, "LOBBY", P_GOLD);
     draw_btn(B_band, LC + 2,          BIG_Y0 + 4 * BIG_DY, 51, BIG_BH, P_LEAF_DK, P_GOLD, "BACK",    P_WHITE);
 }
 

@@ -496,7 +496,7 @@ static void draw_menu_ui(const band_t *B)
         h2d_label_out(B, rows[i], y + 8, cols[i], C_HUD_INK, 1);
     }
     h2d_stbar_panel(B, LC - 66, 160, 63, 23, C_HUD_GOLD);
-    h2d_text_out(B, "LIBRARY", LC - 66 + 31 - h2d_text_w("LIBRARY", 1) / 2, 168, C_HUD_GOLD, C_HUD_INK, 1);
+    h2d_text_out(B, "LOBBY", LC - 66 + 31 - h2d_text_w("LOBBY", 1) / 2, 168, C_HUD_GOLD, C_HUD_INK, 1);
     h2d_stbar_panel(B, LC + 3, 160, 63, 23, C_HUD_EDGE);
     h2d_text_out(B, "TITLE", LC + 3 + 31 - h2d_text_w("TITLE", 1) / 2, 168, C_HUD_WHITE, C_HUD_INK, 1);
 

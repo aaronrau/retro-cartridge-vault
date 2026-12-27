@@ -15,6 +15,7 @@ extern "C" {
 #define PARK_UDP_PKT_LEN    48
 #define PARK_PEER_TTL_S     12.0f
 #define PARK_RIDE_NONE      0x1Fu
+#define PARK_COORD_ORIGIN   1024.0f /* Spawn-relative coord zero so watches with different room sizes align! */
 
 typedef enum {
     PL_LINK_NONE = 0,
@@ -28,7 +29,8 @@ typedef enum {
     PL_EMOTE_NONE = 0,
     PL_EMOTE_WAVE = 1,
     PL_EMOTE_HEART = 2,
-    PL_EMOTE_STAR = 3,
+    PL_EMOTE_TALK = 3,  /* Live Push-to-Talk speech bubble! */
+    PL_EMOTE_STAR = 3,  /* Legacy alias */
 } park_emote_t;
 
 typedef enum {
@@ -80,6 +82,7 @@ typedef struct {
     bool          moving;
     uint8_t       emote;
     float         emote_t;
+    float         voice_t;    /* Active incoming voice message auto-play speech bubble timer */
     uint8_t       ride_idx;
     uint8_t       summon_ride;
     uint8_t       summon_seq;
@@ -98,6 +101,7 @@ typedef struct {
     bool         lan_ready;
     bool         relay_ready;
     bool         joining_code;
+    bool         user_left;                   /* Suppress auto-join after explicit LEAVE until user rejoins */
     uint32_t     target_ipv4;                 /* Decoded from joined Park Code */
     uint16_t     target_port;
     bool         target_relay_only;

@@ -47,12 +47,25 @@ esp_err_t board_display_draw(int x0, int y0, int x1, int y1, const void *pixels)
 /** AMOLED brightness 0-255 (command 0x51). */
 void board_display_brightness(uint8_t level);
 
+/** Hardware Push-to-Talk speech-bubble overlay composited onto outgoing display strips (mode: 0=off, 1=talk, 2=sent, 3=rx). */
+void board_voice_set_overlay(int mode, const char *name, uint8_t level);
+/** Monotonic generation counter incremented on overlay change/animation (used by dirty-tile renderers). */
+uint32_t board_voice_overlay_gen(void);
+
 /** I2S full duplex at AUDIO_SAMPLE_RATE, stereo 16-bit; ES8311 speaker and ES7210 mics opened. */
 esp_err_t board_audio_init(void);
 esp_codec_dev_handle_t board_speaker(void);
 esp_codec_dev_handle_t board_mic(void);
 void board_set_volume(int percent);
 int board_get_volume(void);
+
+/** Temporarily grant exclusive speaker output to a voice-playback task (ducks/paces concurrent game mixers). */
+void board_audio_set_voice_owner(void *task_handle);
+typedef void (*board_mic_tap_cb_t)(const int16_t *stereo, int frames);
+/** Register passive stereo mic tap so in-game PTT shares the mic seamlessly with Chomp / Vent Buddy. */
+void board_audio_set_mic_tap(board_mic_tap_cb_t cb, void *own_task);
+/** True if another task (e.g. Chomp MultiNet or Vent Buddy DSP) actively read board_mic() recently. */
+bool board_audio_ext_mic_active(void);
 
 bool board_boot_pressed(void);
 /** The shared I2C bus (thread-safe in the IDF master driver). */

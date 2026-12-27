@@ -525,28 +525,28 @@ static void draw_shelf(const band_t *B)
                   : (L.net.wifi == WIFI_CONNECTING) ? (D.blink ? C(P_GOLD) : C(P_DGREY))
                   : (L.net.wifi == WIFI_AP_MODE) ? C(P_CYAN) : C(P_RED);
 
-    /* Compact top pills strictly inside top circular chord (y=19..35, x=67..165): [PARK] | [o WIFI 1/19] */
+    /* Compact top pills strictly inside top circular chord (y=19..35, x=58..174): [ROOM] | [o LIB 1/19] */
     char hdr[32];
     if (L.net.wifi == WIFI_CONNECTING) snprintf(hdr, sizeof(hdr), "JOIN...");
-    else if (L.ngames > 0) snprintf(hdr, sizeof(hdr), "WIFI %d/%d", L.cur + 1, L.ngames);
+    else if (L.ngames > 0) snprintf(hdr, sizeof(hdr), "LIB %d/%d", L.cur + 1, L.ngames);
     else if (L.net.syncing) snprintf(hdr, sizeof(hdr), "SYNC");
-    else snprintf(hdr, sizeof(hdr), "WIFI");
+    else snprintf(hdr, sizeof(hdr), "LIBRARY");
 
     int ptw = tiny_text_width("ROOM");
-    draw_pill565(B, 65, 20, 32, 16, C(P_PURPLE_DK), C(P_PINK), lerp565(C(P_PURPLE_DK), C(P_WHITE), 90), true);
-    draw_tiny_text565(B, "ROOM", 65 + (32 - ptw) / 2, 26, C(P_WHITE));
+    draw_pill565(B, 58, 20, 34, 16, C(P_PURPLE_DK), C(P_PINK), lerp565(C(P_PURPLE_DK), C(P_WHITE), 90), true);
+    draw_tiny_text565(B, "ROOM", 58 + (34 - ptw) / 2, 26, C(P_WHITE));
 
     int hw = tiny_text_width(hdr);
-    int wpw = hw + 16;
-    if (wpw < 46) wpw = 46;
-    if (wpw > 66) wpw = 66;
-    draw_glass565(B, 101, 20, wpw, 16, rgb565(24, 30, 64),
-                  (L.net.wifi == WIFI_CONNECTED) ? C(P_PANEL_EDGE) : C(P_GOLD), 218);
-    fill_circle565(B, 108, 28, 3, wcol);
-    draw_tiny_text565(B, hdr, 114, 26, (L.net.wifi == WIFI_CONNECTED) ? C(P_CREAM) : C(P_GOLD));
+    int wpw = hw + 18;
+    if (wpw < 54) wpw = 54;
+    if (wpw > 78) wpw = 78;
+    draw_glass565(B, 96, 20, wpw, 16, rgb565(24, 30, 64),
+                  (L.net.wifi == WIFI_CONNECTED) ? C(P_CYAN) : C(P_GOLD), 218);
+    fill_circle565(B, 103, 28, 3, wcol);
+    draw_tiny_text565(B, hdr, 109, 26, (L.net.wifi == WIFI_CONNECTED) ? C(P_CREAM) : C(P_GOLD));
 
     if (L.ngames > 0) {
-        /* Pure, uncluttered scrollable retro cartridge carousel — original design (zero bottom buttons!) */
+        /* Scrollable retro cartridge carousel with AVATAR & WIFI controls neatly below */
         const int pitch = 108;
         for (int i = 0; i < L.ngames; i++) {
             int cx = LC + (int)floorf(((float)i - L.scroll) * (float)pitch + 0.5f);
@@ -559,28 +559,37 @@ static void draw_shelf(const band_t *B)
 
             if (i_inst) {
                 uint16_t hcol = i_upd ? (D.blink ? C(P_GOLD) : C(P_RED)) : C(P_GREEN);
-                draw_glass565(B, cx - 51, 51 + yoff, 102, 96, rgb565(20, 32, 56), hcol, 130);
-                add_glow565(B, cx, 96 + yoff, 48,
+                draw_glass565(B, cx - 51, 47 + yoff, 102, 94, rgb565(20, 32, 56), hcol, 130);
+                add_glow565(B, cx, 92 + yoff, 48,
                             i_upd ? 88 : 26, i_upd ? 64 : 84, i_upd ? 22 : 44);
             }
 
-            draw_cartridge(B, &L.games[i], cx, 55 + yoff, dist < 44);
+            draw_cartridge(B, &L.games[i], cx, 50 + yoff, dist < 44);
 
             if (i_upd) {
-                draw_btn565(B, cx - 34, 38 + yoff, 68, 15, D.blink ? C(P_RED) : C(P_GOLD_DK),
+                draw_btn565(B, cx - 34, 34 + yoff, 68, 14, D.blink ? C(P_RED) : C(P_GOLD_DK),
                             C(P_GOLD), "UPDATE!", C(P_WHITE));
             } else if (i_inst) {
-                draw_btn565(B, cx - 39, 38 + yoff, 78, 15, C(P_GREEN_DK), C(P_GREEN), "INSTALLED", C(P_WHITE));
+                draw_btn565(B, cx - 39, 34 + yoff, 78, 14, C(P_GREEN_DK), C(P_GREEN), "INSTALLED", C(P_WHITE));
+            }
+        }
+
+        /* Crisp swipe / edge-tap chevrons when multiple cartridges are in the Library */
+        if (L.ngames > 1) {
+            if (L.cur > 0) {
+                draw_text_outline565(B, "<", 14, 92, C(P_GOLD), C(P_INK), 2);
+            }
+            if (L.cur + 1 < L.ngames) {
+                draw_text_outline565(B, ">", 206, 92, C(P_GOLD), C(P_INK), 2);
             }
         }
 
         const lib_game_t *g = &L.games[L.cur];
         bool inst  = lib_is_installed(g);
         bool upd   = lib_has_update(g);
-        bool saved = lib_has_save(L.cur);
 
         /* Clean Game Title */
-        draw_label_outline565(B, g->name, 155, upd ? C(P_GOLD) : (inst ? C(P_GREEN) : C(P_WHITE)), C(P_INK), 1);
+        draw_label_outline565(B, g->name, 147, upd ? C(P_GOLD) : (inst ? C(P_GREEN) : C(P_WHITE)), C(P_INK), 1);
 
         /* Classic pagination scroll dots (<=20 games) or sleek proportional scrollbar (21..64 games!) */
         if (L.ngames > 1 && L.ngames <= 20) {
@@ -592,59 +601,85 @@ static void draw_shelf(const band_t *B)
                 uint16_t dc = (i == L.cur) ? C(P_GOLD)
                             : (lib_is_installed(&L.games[i]) ? C(P_GREEN) : C(P_DGREY));
                 int w = (i == L.cur) ? (dotw + 2) : dotw;
-                fill_rect565(B, dx0 + i * step, 171, w, 4, dc);
+                fill_rect565(B, dx0 + i * step, 159, w, 4, dc);
             }
         } else if (L.ngames > 20) {
             int trk_w = 116;
             int trk_x = LC - trk_w / 2;
-            fill_rect565(B, trk_x, 172, trk_w, 2, C(P_DGREY));
+            fill_rect565(B, trk_x, 160, trk_w, 2, C(P_DGREY));
             for (int i = 0; i < L.ngames; i++) {
                 if (lib_is_installed(&L.games[i])) {
                     int gx = trk_x + (i * (trk_w - 4)) / (L.ngames - 1);
-                    fill_rect565(B, gx, 171, 4, 4, C(P_GREEN));
+                    fill_rect565(B, gx, 159, 4, 4, C(P_GREEN));
                 }
             }
             int thumb_w = 14;
             int tx = trk_x + (L.cur * (trk_w - thumb_w)) / (L.ngames - 1);
-            fill_rect565(B, tx, 170, thumb_w, 5, C(P_GOLD));
-            fill_rect565(B, tx + 1, 171, thumb_w - 2, 1, C(P_WHITE));
-        }
-
-        /* Classic live storage / save indicator line (original design: FREE X.X / 10.0MB) */
-        if (saved && L.sto.valid) {
-            uint32_t f_mb10 = (uint32_t)(((uint64_t)L.sto.slot_free * 10ULL + 524288ULL) / 1048576ULL);
-            uint32_t t_mb10 = (uint32_t)(((uint64_t)L.sto.slot_total * 10ULL + 524288ULL) / 1048576ULL);
-            char stxt[32];
-            snprintf(stxt, sizeof(stxt), "SAVE * %u.%u/%u.%uM FREE",
-                     (unsigned)(f_mb10 / 10), (unsigned)(f_mb10 % 10),
-                     (unsigned)(t_mb10 / 10), (unsigned)(t_mb10 % 10));
-            int sw = tiny_text_width(stxt);
-            draw_tiny_text565(B, stxt, LC - sw / 2, 184, C(P_CYAN));
-        } else if (saved) {
-            draw_label_outline565(B, "SAVED DATA", 182, C(P_CYAN), C(P_INK), 1);
-        } else if (L.sto.valid) {
-            uint32_t f_mb10 = (uint32_t)(((uint64_t)L.sto.slot_free * 10ULL + 524288ULL) / 1048576ULL);
-            uint32_t t_mb10 = (uint32_t)(((uint64_t)L.sto.slot_total * 10ULL + 524288ULL) / 1048576ULL);
-            char stxt[32];
-            snprintf(stxt, sizeof(stxt), "FREE %u.%u / %u.%uMB",
-                     (unsigned)(f_mb10 / 10), (unsigned)(f_mb10 % 10),
-                     (unsigned)(t_mb10 / 10), (unsigned)(t_mb10 % 10));
-            int sw = tiny_text_width(stxt);
-            uint16_t sc = (L.sto.slot_total >= 4u * 1048576u) ? C(P_GREEN) : C(P_GREY);
-            draw_tiny_text565(B, stxt, LC - sw / 2, 184, sc);
+            fill_rect565(B, tx, 158, thumb_w, 5, C(P_GOLD));
+            fill_rect565(B, tx + 1, 159, thumb_w - 2, 1, C(P_WHITE));
+        } else if (L.ngames == 1 && L.net.wifi != WIFI_CONNECTED) {
+            int hw2 = tiny_text_width("TAP WIFI FOR MORE GAMES");
+            draw_tiny_text565(B, "TAP WIFI FOR MORE GAMES", LC - hw2 / 2, 158, C(P_CYAN));
         }
     } else {
-        draw_label_outline565(B, "RETRO LIBRARY", 72, C(P_GOLD), C(P_INK), 1);
+        draw_label_outline565(B, "RETRO LIBRARY", 70, C(P_GOLD), C(P_INK), 1);
         if (L.net.wifi == WIFI_CONNECTING || L.net.syncing) {
-            draw_label_outline565(B, "CONNECTING...", 98, C(P_GOLD), C(P_INK), 1);
-            draw_label_outline565(B, L.net.ssid[0] ? L.net.ssid : "AUTO", 116, C(P_GREY), C(P_INK), 1);
+            draw_label_outline565(B, "CONNECTING...", 96, C(P_GOLD), C(P_INK), 1);
+            draw_label_outline565(B, L.net.ssid[0] ? L.net.ssid : "AUTO", 114, C(P_GREY), C(P_INK), 1);
         } else {
-            draw_label_outline565(B, "TAP WIFI ABOVE", 98, C(P_WHITE), C(P_INK), 1);
-            draw_label_outline565(B, "TO LOAD GAMES", 116, C(P_CYAN), C(P_INK), 1);
+            draw_label_outline565(B, "TAP WIFI BELOW", 96, C(P_WHITE), C(P_INK), 1);
+            draw_label_outline565(B, "TO LOAD GAMES", 114, C(P_CYAN), C(P_INK), 1);
         }
     }
 
-    draw_os_footer(B, 200);
+    /* Bottom Action Row right below the Library Shelf (strictly inside r <= 108!):
+     *   Left   (x=44..88,  y=167..196, 44x29): AVATAR Editor
+     *   Center (x=91..141, y=167..196, 50x29): Master VOLUME Control (MUTE/LOW/MED/HI/MAX)
+     *   Right  (x=144..188,y=167..196, 44x29): WIFI Settings */
+    draw_pill565(B, 44, 167, 44, 29, rgb565(56, 36, 112), C(P_CYAN), rgb565(156, 134, 224), true);
+    fill_rect565(B, 62, 171, 8, 8, C(P_INK));
+    fill_rect565(B, 63, 172, 6, 3, cart_av_hair_tone_rgb565(L.avatar.hair_color, 1));
+    fill_rect565(B, 63, 175, 6, 3, cart_av_skin_tone_rgb565(L.avatar.skin, 1));
+    int avw = tiny_text_width("AVATAR");
+    draw_tiny_text565(B, "AVATAR", 66 - avw / 2, 184, C(P_WHITE));
+
+    /* Master Volume Button (tap cycles MAX -> HI -> MED -> LOW -> MUTE -> MAX!) */
+    int vlv = (L.sound <= 4) ? (int)L.sound : 4;
+    static const char *const VLBL[5] = {"MUTE", "LOW", "MED", "HI", "MAX"};
+    uint16_t vbg = (vlv == 0) ? rgb565(76, 26, 38)
+                 : (vlv == 4) ? rgb565(26, 98, 72)
+                              : rgb565(26, 62, 112);
+    uint16_t ved = (vlv == 0) ? C(P_RED) : (vlv == 4 ? C(P_GOLD) : C(P_CYAN));
+    draw_pill565(B, 91, 167, 50, 29, vbg, ved, lerp565(vbg, C(P_WHITE), 88), true);
+    /* Crisp pixel speaker icon + 4 live volume bars */
+    fill_rect565(B, 100, 174, 3, 4, C(P_WHITE));
+    fill_rect565(B, 103, 172, 3, 8, C(P_WHITE));
+    if (vlv == 0) {
+        /* Red mute X */
+        for (int k = 0; k < 5; k++) {
+            pset565(B, 111 + k, 173 + k, C(P_RED));
+            pset565(B, 115 - k, 173 + k, C(P_RED));
+        }
+    } else {
+        for (int b = 0; b < 4; b++) {
+            int bh = 3 + b * 2;
+            uint16_t bc = (b < vlv) ? (b == 3 ? C(P_GOLD) : C(P_GREEN)) : rgb565(42, 54, 78);
+            fill_rect565(B, 110 + b * 5, 180 - bh, 3, bh, bc);
+        }
+    }
+    int vtw = tiny_text_width(VLBL[vlv]);
+    draw_tiny_text565(B, VLBL[vlv], 116 - vtw / 2, 185, (vlv == 4) ? C(P_GOLD) : C(P_WHITE));
+
+    bool w_ok = (L.net.wifi == WIFI_CONNECTED);
+    uint16_t wbg = w_ok ? rgb565(24, 96, 62) : rgb565(58, 34, 62);
+    uint16_t wed = w_ok ? C(P_GREEN) : (L.net.wifi == WIFI_CONNECTING ? C(P_GOLD) : C(P_RED));
+    draw_pill565(B, 144, 167, 44, 29, wbg, wed, lerp565(wbg, C(P_WHITE), 78), true);
+    fill_circle565(B, 166, 175, 4, wed);
+    pset565(B, 165, 174, C(P_WHITE));
+    int wfw = tiny_text_width("WIFI");
+    draw_tiny_text565(B, "WIFI", 166 - wfw / 2, 184, C(P_WHITE));
+
+    draw_os_footer(B, 203);
 }
 
 void draw_os_footer(const band_t *B, int fy)
@@ -1074,7 +1109,8 @@ void draw_band(const band_t *B)
     case MODE_WIFI_SCAN: draw_wifi_scan(B); break;
     case MODE_KEYB:      draw_keyb(B); break;
     case MODE_AP_SETUP:  draw_ap_setup(B); break;
-    case MODE_MENU:      draw_menu(B); break;
+    case MODE_MENU:       draw_menu(B); break;
+    case MODE_VOICE_MENU: draw_voice_menu(B); break;
     default:             fill_rect565(B, 0, 0, LW, LH, C(P_BLACK)); break;
     }
 
@@ -1095,5 +1131,5 @@ void draw_band(const band_t *B)
     }
 
     /* Atmospheric circular edge vignette + razor-sharp AMOLED bezel mask */
-    hd2d_vignette_and_bezel(B, L.mode == MODE_PARK || L.mode == MODE_AVATAR || L.mode == MODE_MENU);
+    hd2d_vignette_and_bezel(B, L.mode == MODE_PARK || L.mode == MODE_AVATAR || L.mode == MODE_MENU || L.mode == MODE_VOICE_MENU);
 }

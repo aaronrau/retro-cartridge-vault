@@ -791,7 +791,7 @@ static void draw_settings(const band_t *B)
     draw_text(B, "PLAY", 44 + (69 - text_width("PLAY", 2)) / 2, 181, P_WHITE, 2);
 
     draw_round_box(B, 119, 176, 69, 23, P_BTN_LIB, P_BTN_LIB_DK);
-    draw_text(B, "LIBRARY", 119 + (69 - text_width("LIBRARY", 1)) / 2, 184, P_WHITE, 1);
+    draw_text(B, "LOBBY", 119 + (69 - text_width("LOBBY", 1)) / 2, 184, P_WHITE, 1);
 
     /* Helpful hardware button reminder strictly inside bottom safe chord */
     const char *hint = "BOOT:DIM  PWR:OK";

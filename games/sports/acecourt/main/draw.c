@@ -1819,7 +1819,7 @@ static void draw_title(const band_t *B)
     draw_btn(B, 84,  344, 144, 40, K.card_md, K.slate, K.card_bd, CN[A.court % COURT_COUNT], K.ball_hi);
     draw_btn(B, 236, 344, 144, 40, K.card_md, K.slate, ps->band_md, ps->name, K.white);
 
-    draw_text_shadow_c(B, LC, 400, "PWR: LIBRARY", K.silver, K.ink, 2);
+    draw_text_shadow_c(B, LC, 400, "PWR: LOBBY", K.silver, K.ink, 2);
 }
 
 /* --- 2P Wireless BLE Lobby (ST_LOBBY) --- */
@@ -1895,7 +1895,7 @@ static void draw_pause(const band_t *B)
     draw_btn(B, 238, 260, 134, 40, K.card_md, K.slate,   K.card_bd, "ZERO", K.cyan);
     draw_btn(B, 96,  312, 132, 40, K.btnb_dk, K.btnb_hi, K.cyan,    "RETRY", K.white);
     draw_btn(B, 236, 312, 132, 40, K.btna_dk, K.orange,  K.gold,    "TITLE", K.white);
-    draw_btn(B, 124, 366, 216, 40, K.red_dk,  K.red,     K.gold,    "LIBRARY OS", K.white);
+    draw_btn(B, 124, 366, 216, 40, K.red_dk,  K.red,     K.gold,    "LOBBY", K.white);
 }
 
 /* --- Game Over / Grand Slam Trophy Ceremony (ST_GAMEOVER) --- */

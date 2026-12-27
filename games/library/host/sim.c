@@ -11,8 +11,10 @@
 #include "gfx.h"
 #include "park_link.h"
 #include "park_world.h"
+#include "cart_voice_codec.h"
 #include "png.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +26,10 @@ extern int  host_sync_count;
 extern int  host_poweroff_count;
 extern int  host_avatar_saves;
 extern int  host_handoff_saves;
+extern int  host_ptt_sends;
+extern bool host_ptt_recording;
+extern int  host_voice_replays;
+extern int  host_voice_deletes;
 extern bool host_defer_wifi_join;
 extern void host_reset_avatar(bool registered);
 extern void host_set_battery(int pct, bool charging, bool usb, bool present);
@@ -338,6 +344,115 @@ static int test_unit_codecs_and_layout(void)
             }
         }
     }
+    /* Test zero-click automatic 2-watch BLE auto-join across different room sizes! */
+    cart_avatar_t av1, av2;
+    cart_avatar_default(&av1); snprintf(av1.name, sizeof(av1.name), "WATCH1");
+    cart_avatar_default(&av2); snprintf(av2.name, sizeof(av2.name), "WATCH2");
+    park_link_t w1, w2;
+    park_link_init(&w1, 0xBB90u, &av1);
+    park_link_init(&w2, 0xB7A8u, &av2);
+    park_link_set_local_ip(&w1, 0xC0A8443Du, 0, true);  /* Watch 1 online LAN */
+    park_link_set_local_ip(&w2, 0, 0, false);           /* Watch 2 offline BLE-only */
+    uint8_t b1[PARK_BLE_BEACON_LEN], b2[PARK_BLE_BEACON_LEN];
+    for (int round = 0; round < 3; round++) {
+        park_ble_encode(&w1, b1);
+        park_ble_encode(&w2, b2);
+        park_ble_ingest(&w1, b2, PARK_BLE_BEACON_LEN, -55, (float)(round + 1));
+        park_ble_ingest(&w2, b1, PARK_BLE_BEACON_LEN, -55, (float)(round + 1));
+    }
+    if (!w1.local.in_party || !w2.local.in_party ||
+        w1.local.room_id == 0 || w1.local.room_id != w2.local.room_id ||
+        w1.party_count != 2 || w2.party_count != 2) {
+        printf("AUTO-JOIN BLE FAIL: w1=(in=%d rid=%04X n=%d) w2=(in=%d rid=%04X n=%d)\n",
+               w1.local.in_party, w1.local.room_id, w1.party_count,
+               w2.local.in_party, w2.local.room_id, w2.party_count);
+        fails++;
+    } else {
+        printf("AUTO-JOIN BLE OK: WATCH1(LAN)+WATCH2(OFFLINE) auto-linked room=%04X (%s) party=2/10!\n",
+               w1.local.room_id, w1.local.room_code);
+    }
+
+    /* Test full 5.0-second (40,000 samples -> 20,000 B -> 93 chunks) 8 kHz IMA ADPCM + "PV01" reassembly & dedup! */
+    int16_t *pcm = malloc(VOICE_MAX_SAMPLES * sizeof(int16_t));
+    uint8_t *enc = malloc(VOICE_MAX_ADPCM);
+    uint8_t *rxbuf = malloc(VOICE_MAX_ADPCM);
+    int n_samp = 0;
+    while (n_samp < VOICE_MAX_SAMPLES) {
+        int take = (VOICE_MAX_SAMPLES - n_samp > 6000) ? 6000 : (VOICE_MAX_SAMPLES - n_samp);
+        n_samp += voice_synth_test_clip(pcm + n_samp, take);
+    }
+    voice_normalize_pcm(pcm, n_samp);
+    size_t enc_n = voice_adpcm_encode(pcm, n_samp, enc, VOICE_MAX_ADPCM);
+    voice_rx_t vrx;
+    voice_rx_init(&vrx, rxbuf);
+    int n_chunks = (int)((enc_n + VOICE_CHUNK_DATA - 1) / VOICE_CHUNK_DATA);
+    bool got_clip = false;
+    for (int ci = 0; ci < n_chunks; ci++) {
+        uint8_t pkt[VOICE_PKT_MAX];
+        int plen = voice_pack_chunk(pkt, 7, 0x5001u, "MAYA", enc, enc_n, ci);
+        if (voice_rx_feed(&vrx, pkt, plen, 1000000LL + ci * 10000LL)) got_clip = true;
+    }
+    if (!got_clip || vrx.total_bytes != enc_n || memcmp(rxbuf, enc, enc_n) != 0) {
+        printf("VOICE CODEC/REASM FAIL: got=%d bytes=%u/%u\n", (int)got_clip, (unsigned)vrx.total_bytes, (unsigned)enc_n);
+        fails++;
+    } else {
+        /* Duplicate packet must be ignored (BLE + LAN dedup) */
+        uint8_t dup[VOICE_PKT_MAX];
+        int dlen = voice_pack_chunk(dup, 7, 0x5001u, "MAYA", enc, enc_n, 0);
+        if (voice_rx_feed(&vrx, dup, dlen, 2000000LL)) {
+            printf("VOICE DEDUP FAIL!\n");
+            fails++;
+        } else {
+            printf("VOICE ADPCM+PV01 5s OK: %d samples -> %u B (%d chunks), exact bit-for-bit reassembly & dedup!\n",
+                   n_samp, (unsigned)enc_n, n_chunks);
+        }
+    }
+    free(pcm); free(enc); free(rxbuf);
+
+    /* Test Anti-Alias Decimator + STFT Wiener Denoiser + Reconstruction Filter SNR improvement! */
+    {
+        const int N16 = 32000; /* 2.0 s @ 16 kHz: 0.6s noisy silence + 0.8s noisy speech + 0.6s noisy silence */
+        int16_t *st16 = calloc((size_t)N16 * 2, sizeof(int16_t));
+        int16_t *d8   = calloc((size_t)(N16 / 2), sizeof(int16_t));
+        uint32_t rng = 0x13579BDFu;
+        for (int i = 0; i < N16; i++) {
+            rng = rng * 1664525u + 1013904223u;
+            float hiss = ((float)((int32_t)(rng >> 16) - 32768) / 32768.0f) * 700.0f;
+            float alias_tone = sinf(2.0f * 3.14159265f * 6000.0f * (float)i / 16000.0f) * 1800.0f;
+            float speech = (i >= 9600 && i < 22400)
+                ? (sinf(2.0f * 3.14159265f * 650.0f * (float)i / 16000.0f) * 1600.0f +
+                   sinf(2.0f * 3.14159265f * 1350.0f * (float)i / 16000.0f) * 900.0f)
+                : 0.0f;
+            /* Inject a loud transient plosive/click spike to prove AGC doesn't crush normal speech volume! */
+            float pop = (i >= 10000 && i < 10160) ? 20000.0f * sinf(2.0f * 3.14159265f * 900.0f * (float)i / 16000.0f) : 0.0f;
+            int32_t v = (int32_t)(speech + pop + hiss + alias_tone);
+            if (v > 32767) v = 32767;
+            if (v < -32768) v = -32768;
+            st16[i * 2] = (int16_t)v;
+        }
+        voice_decim_t dm;
+        voice_decim_init(&dm);
+        int n8 = voice_decim_stereo_16k_to_8k(&dm, st16, N16, d8, N16 / 2);
+        double sil_in = 0.0, sp_in = 0.0;
+        for (int i = 800; i < 4000; i++) sil_in += (double)d8[i] * d8[i];
+        for (int i = 5600; i < 10800; i++) sp_in += (double)d8[i] * d8[i];
+        float snr_in = 10.0f * log10f((float)((sp_in / 5200.0) / (sil_in / 3200.0 + 1.0)));
+
+        voice_normalize_pcm(d8, n8);
+        double sil_out = 0.0, sp_out = 0.0;
+        for (int i = 800; i < 4000; i++) sil_out += (double)d8[i] * d8[i];
+        for (int i = 5600; i < 10800; i++) sp_out += (double)d8[i] * d8[i];
+        float snr_out = 10.0f * log10f((float)((sp_out / 5200.0) / (sil_out / 3200.0 + 1.0)));
+        float speech_rms = sqrtf((float)(sp_out / 5200.0));
+        printf("VOICE STFT DENOISER OK: SNR %.1f dB -> %.1f dB (+%.1f dB gain!), loud_speech_rms=%.0f\n",
+               snr_in, snr_out, snr_out - snr_in, speech_rms);
+        if (snr_out - snr_in < 12.0f || speech_rms < 7500.0f) {
+            printf("VOICE DENOISER FAIL: insufficient SNR gain (%.1f dB) or RMS (%.0f)!\n", snr_out - snr_in, speech_rms);
+            fails++;
+        }
+        free(st16); free(d8);
+    }
+
     printf("PROCEDURAL LAYOUT OK: tested 1..64 games (0 overlaps, all spawns & mats walkable!)\n");
     free(all);
     free(pads);
@@ -413,17 +528,57 @@ int main(int argc, char **argv)
     if (!strstr(st, "mode=PARK") || host_avatar_saves <= saves_before) fails++;
     snap("03_pure_arcade_no_hud");
 
-    /* Host a 10P room and inject 9 live diverse peers around spawn (254, 208 for 8 games)! */
+    /* Host a 10P room and inject 9 live diverse peers around spawn (spawn-relative PARK_COORD_ORIGIN!) */
     lib_park_host();
     char host_code[PARK_CODE_LEN];
     cart_parkcode_encode(pub_ip, PARK_MODE_HYBRID, host_code);
     uint16_t rid = cart_parkcode_room_id(host_code);
-    inject_9_remote_players(rid, 254.0f, 208.0f);
+    inject_9_remote_players(rid, PARK_COORD_ORIGIN, PARK_COORD_ORIGIN);
     step_time(0.35);
     lib_status(st, sizeof(st));
     printf("STATE3 (arcade w/ 9 peers): %s\n", st);
     if (!strstr(st, "near=9")) fails++;
+    /* Test non-power BOOT button Push-to-Talk + incoming peer voice speech bubble popup! */
+    lib_post_simple(EV_BOOT_DOWN, 0, 0);
+    step_time(0.45);
+    if (!host_ptt_recording || !L.ptt_active) { printf("PTT START FAIL!\n"); fails++; }
+    lib_on_voice_msg(0x5001u, "MAYA", 1.5f); /* Peer MAYA sends voice -> auto-play speech bubble! */
+    step_time(0.05);
     snap("04_arcade_crowd_no_hud");
+    int ptt_before = host_ptt_sends;
+    lib_post_simple(EV_BOOT_UP, 0, 0);
+    step_time(0.15);
+    if (host_ptt_recording || host_ptt_sends != ptt_before + 1) { printf("PTT SEND FAIL!\n"); fails++; }
+    printf("PTT WALKIE-TALKIE OK: BOOT hold recorded & sent (#%d) + MAYA speech bubble popped!\n", host_ptt_sends);
+
+    /* Verify Receiving Avatar Head "▶ REPLAY" Button -> REPLAY / DELETE Menu! */
+    step_time(1.0); /* let local "SENT!" fade so "▶ REPLAY" button shines on receiving avatar's head */
+    if (!L.voice_has_saved) { printf("FAIL: expected voice_has_saved after MAYA voice!\n"); fails++; }
+    /* Tap "▶ REPLAY" button floating right above receiving avatar's head (116, 72) -> opens MODE_VOICE_MENU! */
+    tap(116, 72, 0.2);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=VOICE_MENU")) { printf("VOICE MENU OPEN FAIL: %s\n", st); fails++; }
+    /* Tap REPLAY (75, 105) -> replays MAYA's clip & returns to Arcade Room with Replay button preserved! */
+    int rep0 = host_voice_replays;
+    tap(75, 105, 0.2);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=PARK") || host_voice_replays != rep0 + 1 || !L.voice_has_saved || L.voice_rx_t <= 0.0f) {
+        printf("VOICE REPLAY FAIL: %s rep=%d saved=%d rx_t=%.2f\n", st, host_voice_replays, (int)L.voice_has_saved, L.voice_rx_t);
+        fails++;
+    }
+    /* Tap Replay Button again (116, 72) -> tap DELETE (157, 105) -> deletes message & clears Replay button! */
+    int del0 = host_voice_deletes;
+    tap(116, 72, 0.15);
+    if (L.mode != MODE_VOICE_MENU) { printf("VOICE MENU REOPEN FAIL!\n"); fails++; }
+    tap(157, 105, 0.25);
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=PARK") || host_voice_deletes != del0 + 1 || L.voice_has_saved) {
+        printf("VOICE DELETE FAIL: %s del=%d saved=%d\n", st, host_voice_deletes, (int)L.voice_has_saved);
+        fails++;
+    }
+    step_time(1.1); /* let VOICE DELETED banner fade before taking Quick Menu snap */
+    printf("VOICE REPLAY/DELETE MENU OK: head button -> VOICE_MENU -> replay (#%d) -> delete (#%d)!\n",
+           host_voice_replays, host_voice_deletes);
 
     /* Tap own big 48x60 Avatar head right at watch center (116, 116) -> opens >=50x50 Quick Menu (MODE_MENU)! */
     tap(116, 116, 0.25);
@@ -455,8 +610,8 @@ int main(int argc, char **argv)
     step_time(2.2); /* let NEW GAME! banner fade */
     snap("08_expanded_arcade_28");
 
-    /* Open Quick Menu via BOOT -> tap giant 74x52 MAP button (x=75, y=126) -> inspect 28-game dynamic map! */
-    lib_post_simple(EV_BOOT_UP, 0, 0); step_time(0.2);
+    /* Open Quick Menu via tapping own avatar head (116, 116) -> tap MAP (75, 126) -> inspect 28-game dynamic map! */
+    tap(116, 116, 0.2);
     if (!strstr((lib_status(st, sizeof(st)), st), "mode=MENU")) fails++;
     tap(75, 126, 0.25);
     lib_status(st, sizeof(st));
@@ -495,8 +650,40 @@ int main(int argc, char **argv)
     tap(200, 100, 0.45); /* cur=9: NEON PONG with custom server-sent icon16! */
     snap("14_new_game_server_icon16");
 
-    /* Press PWR again -> toggles straight back to Arcade Room! */
-    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.25);
+    /* Test Shelf SWIPE gesture (even a short 26px swipe without fast release velocity must advance!) */
+    {
+        int before_cur = L.cur;
+        lib_ev_t ev = {.type = EV_TOUCH_DOWN, .x = 140, .y = 95};
+        lib_post(&ev); step_time(0.04);
+        ev.type = EV_TOUCH_MOVE; ev.x = 124; lib_post(&ev); step_time(0.04);
+        ev.type = EV_TOUCH_MOVE; ev.x = 112; lib_post(&ev); step_time(0.04);
+        ev.type = EV_TOUCH_MOVE; ev.x = 112; lib_post(&ev); step_time(0.04); /* finger slowed to 0 vel on lift! */
+        ev.type = EV_TOUCH_UP;   ev.x = 112; lib_post(&ev); step_time(0.25);
+        if (L.cur != before_cur + 1) {
+            printf("SHELF SWIPE FAIL: expected cur=%d got cur=%d\n", before_cur + 1, L.cur);
+            fails++;
+        }
+        /* Test Master Volume button right in PWR Library (116, 182): MAX(4)->HI(3)->MED(2)->LOW(1)->MUTE(0)->MAX(4)! */
+        if (L.sound != 4) { printf("EXPECTED DEFAULT VOL MAX(4), got %u\n", L.sound); fails++; }
+        tap(116, 182, 0.10); if (L.sound != 3) fails++;
+        tap(116, 182, 0.10); if (L.sound != 2) fails++;
+        tap(116, 182, 0.10); if (L.sound != 1) fails++;
+        tap(116, 182, 0.10); if (L.sound != 0) fails++;
+        tap(116, 182, 0.10); if (L.sound != 4) fails++;
+        printf("PWR LIBRARY SWIPE + MASTER VOLUME OK: swiped %d->%d & cycled VOL 4->3->2->1->0->4!\n", before_cur, L.cur);
+    }
+
+    /* Test Shelf bottom AVATAR (72, 182) & WIFI (162, 182) buttons directly from PWR Library view! */
+    tap(72, 182, 0.15); /* Bottom-left AVATAR -> opens Avatar Studio */
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=AVATAR")) { printf("SHELF AVATAR BTN FAIL: %s\n", st); fails++; }
+    tap(116, 163, 0.15); /* SAVE -> back to PARK */
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.25); /* PWR -> back to SHELF */
+    tap(162, 182, 0.15); /* Bottom-right WIFI -> opens Wi-Fi Settings */
+    lib_status(st, sizeof(st));
+    if (!strstr(st, "mode=WIFI")) { printf("SHELF WIFI BTN FAIL: %s\n", st); fails++; }
+    tap(116, 174, 0.15); /* BACK -> returns to SHELF */
+    lib_post_simple(EV_PWR_TAP, 0, 0); step_time(0.25); /* PWR tap 2 -> back to Arcade! */
     lib_status(st, sizeof(st));
     printf("STATE10 (PWR tap 2 -> back to Arcade): %s\n", st);
     if (!strstr(st, "mode=PARK")) fails++;
@@ -616,6 +803,94 @@ int main(int argc, char **argv)
     if (!strstr(st, "mode=SHELF")) fails++;
 
     write_sheet("out/01_cartridge_library.png", 4);
+
+    /* Verify all 12 Dog & Cat avatar breeds: DNA pack/unpack round-trip + full 12-breed Avatar Studio contact sheet! */
+    s_nsnaps = 0;
+    lib_post_simple(EV_OPEN_MODE, MODE_AVATAR, 0);
+    step_time(0.2);
+    L.av_cat = AV_TR_DEMO;
+    L.av_sub = 0;
+    L.av_preview_dir = AV_DIR_DOWN;
+    for (int b = 0; b < AV_PET_COUNT; b++) {
+        cart_avatar_t pet = L.av_edit;
+        cart_avatar_apply_pet(&pet, (uint8_t)b);
+        uint32_t dna = cart_avatar_pack(&pet);
+        cart_avatar_t dec;
+        memset(&dec, 0, sizeof(dec));
+        cart_avatar_unpack(dna, &dec);
+        if (!cart_avatar_is_pet(&dec) || dec.hair_style != (uint8_t)b ||
+            dec.hair_color != pet.hair_color || dec.outfit != pet.outfit) {
+            printf("FAIL: pet breed %d DNA roundtrip mismatch!\n", b);
+            fails++;
+        }
+        snprintf(pet.name, sizeof(pet.name), "%s", cart_av_pet_label((uint8_t)b));
+        L.av_edit = pet;
+        step_time(0.05);
+        snap(cart_av_pet_label((uint8_t)b));
+    }
+    write_sheet("out/dogs_and_cats.png", 4);
+    printf("DOGS & CATS AVATAR OK: verified all %d breeds (6 dogs + 6 cats) DNA roundtrip & raster!\n", AV_PET_COUNT);
+
+    /* Generate dedicated 4-direction + walk anime turnaround sheet (KENJI, MEI, SHIBA, TABBY)
+     * zoomed 3x (144x180 per cell) so every single Front, Back, Left, Left-Walk & Right pixel can be inspected! */
+    {
+        cart_avatar_t chars[4];
+        for (int i = 0; i < 4; i++) cart_avatar_default(&chars[i]);
+        /* 0: KENJI (East Asian Male, spiky black hair, blue bomber jacket) */
+        chars[0].demo = AV_DEMO_EAST_ASIAN; chars[0].gender = AV_GEN_MASC; chars[0].skin = AV_SKIN_PEACH;
+        chars[0].hair_style = AV_HAIR_SPIKY; chars[0].hair_color = AV_HCOL_BLACK; chars[0].body = AV_BODY_AVERAGE;
+        chars[0].age = AV_AGE_ADULT; chars[0].outfit = AV_OUTFIT_BLUE; chars[0].accessory = AV_ACC_NONE;
+        /* 1: MEI (East Asian Female, long black hair, pink bow, pink pleated tunic) */
+        chars[1].demo = AV_DEMO_EAST_ASIAN; chars[1].gender = AV_GEN_FEM; chars[1].skin = AV_SKIN_PEACH;
+        chars[1].hair_style = AV_HAIR_LONG; chars[1].hair_color = AV_HCOL_BLACK; chars[1].body = AV_BODY_SLIM;
+        chars[1].age = AV_AGE_ADULT; chars[1].outfit = AV_OUTFIT_PINK; chars[1].accessory = AV_ACC_BOW;
+        /* 2: SHIBA */
+        cart_avatar_apply_pet(&chars[2], AV_PET_SHIBA);
+        /* 3: TABBY */
+        cart_avatar_apply_pet(&chars[3], AV_PET_TABBY);
+
+        static const uint8_t DIRS[5] = {AV_DIR_DOWN, AV_DIR_UP, AV_DIR_LEFT, AV_DIR_LEFT, AV_DIR_RIGHT};
+        static const uint8_t WPHS[5] = {0, 0, 0, 1, 0};
+        const int S = 3, CW = CART_AVATAR_W * S, CH = CART_AVATAR_H * S, PAD = 12;
+        int img_w = 5 * (CW + PAD) + PAD;
+        int img_h = 4 * (CH + PAD) + PAD;
+        uint8_t *rgb = calloc((size_t)img_w * (size_t)img_h * 3, 1);
+        for (int p = 0; p < img_w * img_h; p++) {
+            rgb[p * 3 + 0] = 16; rgb[p * 3 + 1] = 20; rgb[p * 3 + 2] = 36;
+        }
+        uint8_t grid[CART_AVATAR_H][CART_AVATAR_W];
+        for (int r = 0; r < 4; r++) {
+            uint16_t lut[AV_PX_COUNT];
+            for (int t = 1; t < AV_PX_COUNT; t++) lut[t] = cart_av_token_rgb565(&chars[r], (uint8_t)t);
+            for (int c = 0; c < 5; c++) {
+                cart_avatar_raster(&chars[r], DIRS[c], WPHS[c], grid);
+                int ox = PAD + c * (CW + PAD);
+                int oy = PAD + r * (CH + PAD);
+                for (int gy = 0; gy < CART_AVATAR_H; gy++) {
+                    for (int gx = 0; gx < CART_AVATAR_W; gx++) {
+                        uint8_t tok = grid[gy][gx];
+                        if (tok == AV_PX_NONE) continue;
+                        uint16_t v = lut[tok];
+                        uint8_t rr = (uint8_t)(((v >> 11) & 31) * 255 / 31);
+                        uint8_t gg = (uint8_t)(((v >> 5)  & 63) * 255 / 63);
+                        uint8_t bb = (uint8_t)((v & 31) * 255 / 31);
+                        for (int sy = 0; sy < S; sy++) {
+                            for (int sx = 0; sx < S; sx++) {
+                                int px = ox + gx * S + sx;
+                                int py = oy + gy * S + sy;
+                                size_t idx = ((size_t)py * (size_t)img_w + (size_t)px) * 3;
+                                rgb[idx + 0] = rr; rgb[idx + 1] = gg; rgb[idx + 2] = bb;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        png_write("out/anime_turnaround.png", rgb, img_w, img_h);
+        free(rgb);
+        printf("ANIME 4-DIR TURNAROUND SHEET OK -> out/anime_turnaround.png (%dx%d)\n", img_w, img_h);
+    }
+
     printf("PURE ARCADE OS SIM: %d failures\n", fails);
     return fails ? 1 : 0;
 }

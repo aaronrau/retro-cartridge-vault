@@ -8,7 +8,8 @@ CFLAGS  = -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-missing-fie
 
 COMMON_SRCS = $(MAIN)/lib.c $(MAIN)/draw.c $(MAIN)/park_draw.c $(MAIN)/park_world.c \
               $(MAIN)/park_link.c $(MAIN)/gfx.c \
-              $(PIX8)/pixfont.c $(CARTLIB)/cart_avatar.c $(CARTLIB)/cart_parkcode.c
+              $(PIX8)/pixfont.c $(CARTLIB)/cart_avatar.c $(CARTLIB)/cart_parkcode.c \
+              $(CARTLIB)/cart_voice_codec.c
 
 SRCS = sim.c plat_host.c png.c $(COMMON_SRCS)
 

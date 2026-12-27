@@ -109,6 +109,9 @@ static void IRAM_ATTR send_window(int ty, int tx0, int tx1)
 
 static void render_frame(bool force)
 {
+    static uint32_t s_prev_vov = 0;
+    uint32_t vov_gen = board_voice_overlay_gen();
+    if (vov_gen != s_prev_vov) { s_prev_vov = vov_gen; force = true; }
     static const uint32_t zero = 0;
     int sent_before = st.windows;
     for (int ty = 0; ty < TH; ty++) {

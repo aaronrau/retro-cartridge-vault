@@ -159,8 +159,8 @@ void park_link_init(park_link_t *pl, uint16_t node_id, const cart_avatar_t *av)
     pl->local.node_id = node_id ? node_id : 0x1001u;
     if (av) { pl->local.avatar = *av; cart_avatar_sanitize(&pl->local.avatar); }
     else    { cart_avatar_default(&pl->local.avatar); }
-    pl->local.x = 362.0f;
-    pl->local.y = 276.0f;
+    pl->local.x = PARK_COORD_ORIGIN;
+    pl->local.y = PARK_COORD_ORIGIN;
     pl->local.dir = AV_DIR_DOWN;
     pl->local.ride_idx = PARK_RIDE_NONE;
     pl->local.summon_ride = PARK_RIDE_NONE;
@@ -200,6 +200,7 @@ void park_link_set_local_ip(park_link_t *pl, uint32_t lan_ipv4, uint32_t pub_ipv
 void park_link_host_party(park_link_t *pl)
 {
     if (!pl) return;
+    pl->user_left = false;
     pl->local.in_party = true;
     pl->local.is_host = true;
     pl->joining_code = false;
@@ -220,6 +221,7 @@ bool park_link_join_code(park_link_t *pl, const char *code)
         snprintf(pl->status_msg, sizeof(pl->status_msg), "INVALID CODE!");
         return false;
     }
+    pl->user_left = false;
     pl->local.in_party = true;
     pl->local.is_host = false;
     pl->local.room_id = dec.room_id;
@@ -236,6 +238,7 @@ bool park_link_join_code(park_link_t *pl, const char *code)
 bool park_link_join_nearby(park_link_t *pl)
 {
     if (!pl) return false;
+    pl->user_left = false;
     /* Prioritize unjoined nearby BLE/LAN peers first! If a peer has an active room_id, join it;
      * if nearby peers are open BLE roamers (room_id == 0), invite/adopt them into our party! */
     int best = -1;
@@ -283,6 +286,7 @@ bool park_link_join_nearby(park_link_t *pl)
 void park_link_leave_party(park_link_t *pl)
 {
     if (!pl) return;
+    pl->user_left = true;
     pl->local.in_party = false;
     pl->local.is_host = false;
     pl->joining_code = false;
@@ -392,6 +396,34 @@ static void upsert_peer(park_link_t *pl, uint16_t node_id, uint16_t room_id, boo
     if (pl->joining_code && room_id == pl->local.room_id) {
         pl->joining_code = false;
         snprintf(pl->status_msg, sizeof(pl->status_msg), "LINKED (%s)", park_transport_tag(p->transport));
+    }
+
+    /* Zero-click automatic nearby BLE/LAN arcade join (unless user explicitly tapped LEAVE):
+     * - If a nearby BLE/LAN peer is already hosting/in a room, auto-join it!
+     * - If two unpartied nearby watches meet, deterministically elect the one with LAN IP (or lower node_id)
+     *   as host so both seamlessly merge into the same arcade within ~1 second! */
+    if (!pl->user_left && !pl->joining_code && (transport == PL_LINK_BLE || transport == PL_LINK_LAN)) {
+        bool we_have_ip   = (pl->local.lan_ipv4 != 0);
+        bool peer_have_ip = (ipv4 != 0);
+        bool peer_wins_host = (peer_have_ip != we_have_ip) ? peer_have_ip : (node_id < pl->local.node_id);
+
+        if (room_id != 0) {
+            bool solo_auto_host = pl->local.in_party && pl->local.is_host && pl->party_count <= 1 &&
+                                  is_host && (room_id != pl->local.room_id) && peer_wins_host;
+            if (!pl->local.in_party || solo_auto_host) {
+                pl->local.in_party = true;
+                pl->local.is_host  = false;
+                pl->local.room_id  = room_id;
+                if (ipv4 != 0) {
+                    cart_parkcode_encode(ipv4, PARK_MODE_HYBRID, pl->local.room_code);
+                    pl->target_ipv4 = ipv4;
+                    pl->target_port = port ? port : PARK_UDP_PORT_BASE;
+                }
+                snprintf(pl->status_msg, sizeof(pl->status_msg), "JOINED %.9s", p->avatar.name);
+            }
+        } else if (!pl->local.in_party && !peer_wins_host) {
+            park_link_host_party(pl);
+        }
     }
     recompute_roster(pl);
 }
@@ -594,6 +626,10 @@ void park_link_tick(park_link_t *pl, float now_t, float dt)
         if (p->emote_t > 0.0f) {
             p->emote_t -= dt;
             if (p->emote_t <= 0.0f) { p->emote_t = 0.0f; p->emote = PL_EMOTE_NONE; }
+        }
+        if (p->voice_t > 0.0f) {
+            p->voice_t -= dt;
+            if (p->voice_t < 0.0f) p->voice_t = 0.0f;
         }
     }
     if (changed) recompute_roster(pl);

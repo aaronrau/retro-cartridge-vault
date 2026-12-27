@@ -99,8 +99,30 @@ static void push_park_state(void)
 {
     uint8_t ridx = (L.near_poi.type == POI_RIDE && L.near_poi.id >= 0 && L.near_poi.id < 31)
                  ? (uint8_t)L.near_poi.id : PARK_RIDE_NONE;
-    park_link_set_local_pos(&L.park, L.px, L.py, L.pdir, L.pmoving, ridx);
+    /* Transmit spawn-relative coordinates centered at PARK_COORD_ORIGIN so watches with different
+     * catalog/room sizes (e.g. 19 games online vs 0 games offline BLE) always appear side-by-side! */
+    float rel_x = PARK_COORD_ORIGIN + (L.px - L.world.spawn_x);
+    float rel_y = PARK_COORD_ORIGIN + (L.py - L.world.spawn_y);
+    park_link_set_local_pos(&L.park, rel_x, rel_y, L.pdir, L.pmoving, ridx);
     plat_park_notify(&L.park);
+}
+
+static float player_head_off_y(void);
+
+static void place_player_at_lobby_spawn(void)
+{
+    /* Deterministic spread along the wide lobby crossroads so nearby watches spawn side-by-side instead of overlapping! */
+    static const float OFF_X[8] = {-28.0f, 28.0f, -14.0f, 14.0f, -40.0f, 40.0f, -20.0f, 20.0f};
+    static const float OFF_Y[8] = {  0.0f,  0.0f,  10.0f, -10.0f,  6.0f, -6.0f, -12.0f, 12.0f};
+    uint16_t nid = L.park.local.node_id ? L.park.local.node_id : plat_node_id();
+    uint32_t h = (uint32_t)nid * 2654435761u;
+    int slot = (int)((h >> 29) & 7u);
+    float sx = L.world.spawn_x + OFF_X[slot];
+    float sy = L.world.spawn_y + OFF_Y[slot];
+    park_world_clamp_walkable(&sx, &sy, &L.world, L.rides, L.ngames);
+    L.px = L.cam_x = sx;
+    L.py = sy;
+    L.cam_y = sy - player_head_off_y();
 }
 
 static void persist_avatar_edit(bool announce)
@@ -377,31 +399,45 @@ static void step_avatar_trait(int delta)
     cart_avatar_t *a = &L.av_edit;
     switch ((av_trait_t)(L.av_cat % AV_TR_COUNT)) {
     case AV_TR_DEMO: {
-        /* Cycle through the 7 real presets (skip dead CUSTOM entry so every tap visibly updates!) */
-        const int n_presets = AV_DEMO_COUNT - 1;
-        int cur = (a->demo < n_presets) ? (int)a->demo : (delta > 0 ? n_presets - 1 : 0);
-        uint8_t nxt = (uint8_t)((cur + n_presets + delta) % n_presets);
-        cart_avatar_apply_demo(a, nxt);
+        /* Cycle through all 19 presets: 7 Human Demographics + 6 Dogs + 6 Cats! */
+        const int n_presets = cart_av_preset_count();
+        int cur = cart_av_preset_index(a);
+        if (cur < 0) cur = (delta > 0 ? n_presets - 1 : 0);
+        int nxt = (cur + n_presets + delta) % n_presets;
+        cart_avatar_apply_preset(a, nxt);
         break;
     }
     case AV_TR_SKIN:
         a->skin = (uint8_t)((a->skin + AV_SKIN_COUNT + delta) % AV_SKIN_COUNT);
-        a->demo = AV_DEMO_CUSTOM;
+        if (!cart_avatar_is_pet(a)) a->demo = AV_DEMO_CUSTOM;
         break;
     case AV_TR_HAIR:
-        a->hair_style = (uint8_t)((a->hair_style + AV_HAIR_COUNT + delta) % AV_HAIR_COUNT);
-        a->demo = AV_DEMO_CUSTOM;
+        if (cart_avatar_is_pet(a)) {
+            uint8_t nxt = (uint8_t)((a->hair_style + AV_PET_COUNT + delta) % AV_PET_COUNT);
+            cart_avatar_apply_pet(a, nxt);
+        } else {
+            a->hair_style = (uint8_t)((a->hair_style + AV_HAIR_COUNT + delta) % AV_HAIR_COUNT);
+            a->demo = AV_DEMO_CUSTOM;
+        }
         break;
     case AV_TR_HCOL:
         a->hair_color = (uint8_t)((a->hair_color + AV_HCOL_COUNT + delta) % AV_HCOL_COUNT);
-        a->demo = AV_DEMO_CUSTOM;
+        if (!cart_avatar_is_pet(a)) a->demo = AV_DEMO_CUSTOM;
         break;
     case AV_TR_BODY:
         a->body = (uint8_t)((a->body + AV_BODY_COUNT + delta) % AV_BODY_COUNT);
         break;
-    case AV_TR_GEN:
-        a->gender = (uint8_t)((a->gender + AV_GEN_COUNT + delta) % AV_GEN_COUNT);
+    case AV_TR_GEN: {
+        bool was_pet = cart_avatar_is_pet(a);
+        uint8_t nxt = (uint8_t)((a->gender + AV_GEN_COUNT + delta) % AV_GEN_COUNT);
+        if (nxt == AV_GEN_PET) {
+            cart_avatar_apply_pet(a, AV_PET_SHIBA);
+        } else {
+            a->gender = nxt;
+            if (was_pet) cart_avatar_apply_demo(a, AV_DEMO_EAST_ASIAN);
+        }
         break;
+    }
     case AV_TR_AGE:
         a->age = (uint8_t)((a->age + AV_AGE_COUNT + delta) % AV_AGE_COUNT);
         break;
@@ -445,6 +481,19 @@ static void handle_tap(float x, float y)
         float wx = L.cam_x - (float)LC + x;
         float wy = L.cam_y - (float)LC + y;
 
+        /* Tap Replay Button floating above receiving avatar's head -> open REPLAY / DELETE menu! */
+        if (L.voice_has_saved && !L.ptt_active &&
+            fabsf(wx - L.px) <= 28.0f && wy >= L.py - 96.0f && wy <= L.py - 56.0f) {
+            L.has_walk_dst = false;
+            L.joy_active = false;
+            L.target_poi.type = POI_NONE;
+            L.prev_mode = MODE_PARK;
+            L.mode = MODE_VOICE_MENU;
+            L.mode_t = 0;
+            sfx(SFX_OK);
+            return;
+        }
+
         /* Tap own big 48x60 avatar -> open clean >=50x50 Quick Menu (Avatar / Party / Map / Wi-Fi) */
         if (fabsf(wx - L.px) < 26.0f && wy >= L.py - 60.0f && wy <= L.py + 10.0f) {
             L.has_walk_dst = false;
@@ -478,7 +527,9 @@ static void handle_tap(float x, float y)
         for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
             const park_peer_t *p = &L.park.peers[i];
             if (!p->active) continue;
-            if (fabsf(wx - p->x) < 26.0f && wy >= p->y - 60.0f && wy <= p->y + 10.0f) {
+            float px = lib_peer_world_x(p);
+            float py = lib_peer_world_y(p);
+            if (fabsf(wx - px) < 26.0f && wy >= py - 60.0f && wy <= py + 10.0f) {
                 if (!p->in_my_party) {
                     park_link_join_nearby(&L.park);
                     push_park_state();
@@ -547,13 +598,75 @@ static void handle_tap(float x, float y)
         return;
     }
 
-    /* --- 2. Classic Retro Cartridge Library Shelf (MODE_SHELF — Original Uncluttered Design) --- */
+    /* --- 1c. Receiving Avatar Head Voice Message Replay / Delete Menu (MODE_VOICE_MENU) --- */
+    if (L.mode == MODE_VOICE_MENU) {
+        if (y >= 72 && y < 142) {
+            if (x < 116) {
+                /* REPLAY saved incoming voice message (with 90s codec & live speech bubble!) */
+                plat_voice_replay();
+                if (L.voice_has_saved) {
+                    float hold = L.voice_saved_dur + 0.8f;
+                    if (hold < 2.0f) hold = 2.0f;
+                    if (hold > 6.2f) hold = 6.2f;
+                    snprintf(L.voice_rx_name, sizeof(L.voice_rx_name), "%.9s",
+                             L.voice_saved_name[0] ? L.voice_saved_name : "FRIEND");
+                    L.voice_rx_t = hold;
+                }
+                L.mode = MODE_PARK;
+                L.mode_t = 0;
+                sfx(SFX_OK);
+            } else {
+                /* DELETE saved voice message & remove Replay button from avatar's head */
+                plat_voice_delete();
+                L.voice_has_saved = false;
+                L.voice_saved_sid = 0;
+                L.voice_saved_name[0] = '\0';
+                L.voice_saved_dur = 0.0f;
+                L.voice_rx_t = 0.0f;
+                for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
+                    L.park.peers[i].voice_t = 0.0f;
+                }
+                L.mode = MODE_PARK;
+                L.mode_t = 0;
+                lib_banner("VOICE DELETED", "", 1.1f);
+                sfx(SFX_BACK);
+            }
+            return;
+        }
+        if (y >= 142) {
+            L.mode = MODE_PARK;
+            L.mode_t = 0;
+            sfx(SFX_BACK);
+        }
+        return;
+    }
+
+    /* --- 2. Classic Retro Cartridge Library Shelf (MODE_SHELF — PWR single-press!) ---
+     * Top bar (y < 38):      [ROOM] | [● LIB N/M]
+     * Middle (y = 38..165):  Swipeable Retro Cartridges (tap center -> Launch/Install, < / > step)
+     * Bottom (y >= 166):     [AVATAR] (x < 90) | [VOL] (90..142) | [WIFI] (x >= 142) */
     if (L.mode == MODE_SHELF) {
         if (y < 38) {
-            if (x < 104) {
+            if (x < 96) {
                 L.mode = MODE_PARK;
                 L.mode_t = 0;
                 sfx(SFX_BACK);
+            } else {
+                L.prev_mode = MODE_SHELF;
+                L.mode = MODE_WIFI;
+                L.mode_t = 0;
+                sfx(SFX_OK);
+            }
+            return;
+        }
+        if (y >= 166) {
+            if (x < 90) {
+                open_avatar_studio();
+            } else if (x < 142) {
+                /* Cycle Master Volume: MAX(4) -> HI(3) -> MED(2) -> LOW(1) -> MUTE(0) -> MAX(4)! */
+                L.sound = (L.sound == 0) ? 4 : (uint8_t)(L.sound - 1);
+                plat_set_volume_mode(L.sound);
+                sfx(SFX_OK);
             } else {
                 L.prev_mode = MODE_SHELF;
                 L.mode = MODE_WIFI;
@@ -1120,17 +1233,15 @@ void lib_init(void)
     L.av_preview_dir = AV_DIR_DOWN;
 
     park_world_init_default(&L.world);
-    L.px = L.cam_x = L.world.spawn_x;
-    L.py = L.world.spawn_y;
-    L.cam_y = L.py - player_head_off_y();
-    L.pdir = AV_DIR_DOWN;
-
     park_link_init(&L.park, plat_node_id(), &L.avatar);
+    place_player_at_lobby_spawn();
+    L.pdir = AV_DIR_DOWN;
+    push_park_state();
     L.mode = L.avatar_registered ? MODE_PARK : MODE_AVATAR;
     L.prev_mode = MODE_PARK;
     L.last_tick_mode = MODE_DARK;
     L.gyro_on = true; /* Gyro/tilt character movement enabled by default! */
-    L.sound = 2;
+    L.sound = 4; /* Default MAX volume (loud +7.5 dB walkie-talkie + full speaker); adjustable in PWR Library! */
     plat_set_volume_mode(L.sound);
     plat_battery_read(&L.bat);
     plat_storage_read(&L.sto);
@@ -1264,9 +1375,7 @@ void lib_on_catalog(const lib_game_t *games, int count)
         L.initial_synced = true;
         park_world_layout_rides(L.games, L.ngames, L.rides, &L.world);
         if (!had_sync || !L.player_moved) {
-            L.px = L.cam_x = L.world.spawn_x;
-            L.py = L.world.spawn_y;
-            L.cam_y = L.py - player_head_off_y();
+            place_player_at_lobby_spawn();
         } else {
             park_world_clamp_walkable(&L.px, &L.py, &L.world, L.rides, L.ngames);
         }
@@ -1414,16 +1523,26 @@ void lib_on_wifi_scan(const lib_wifi_ap_t *aps, int count)
 void lib_on_park_ble_beacon(const uint8_t *data, int len, int8_t rssi)
 {
     plat_lock();
+    bool was_in = L.park.local.in_party;
+    uint16_t was_rid = L.park.local.room_id;
     L.park.ble_ready = true;
     park_ble_ingest(&L.park, data, len, rssi, L.t);
+    if (L.park.local.in_party != was_in || L.park.local.room_id != was_rid) {
+        push_park_state();
+    }
     plat_unlock();
 }
 
 void lib_on_park_udp_packet(const uint8_t *data, int len, uint32_t src_ip, uint16_t src_port, bool is_lan)
 {
     plat_lock();
+    bool was_in = L.park.local.in_party;
+    uint16_t was_rid = L.park.local.room_id;
     L.park.lan_ready = true;
     park_udp_ingest(&L.park, data, len, src_ip, src_port, is_lan, L.t);
+    if (L.park.local.in_party != was_in || L.park.local.room_id != was_rid) {
+        push_park_state();
+    }
     plat_unlock();
 }
 
@@ -1448,6 +1567,44 @@ void lib_on_park_transport_ready(bool ble_ok, bool lan_ok, bool relay_ok, uint32
     if (pub_ipv4 != 0) {
         park_link_set_local_ip(&L.park, L.park.local.lan_ipv4, pub_ipv4, L.net.wifi == WIFI_CONNECTED);
     }
+    plat_unlock();
+}
+
+void lib_on_voice_msg(uint16_t sender_id, const char *sender_name, float duration_s)
+{
+    plat_lock();
+    float hold = duration_s + 0.8f;
+    if (hold < 2.0f) hold = 2.0f;
+    if (hold > 6.2f) hold = 6.2f;
+    bool matched = false;
+    for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
+        park_peer_t *p = &L.park.peers[i];
+        if (p->active && p->node_id == sender_id) {
+            p->voice_t = hold;
+            p->emote = PL_EMOTE_TALK;
+            p->emote_t = hold;
+            matched = true;
+            break;
+        }
+    }
+    if (!matched && sender_name && sender_name[0]) {
+        for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
+            park_peer_t *p = &L.park.peers[i];
+            if (p->active && !strcmp(p->avatar.name, sender_name)) {
+                p->voice_t = hold;
+                p->emote = PL_EMOTE_TALK;
+                p->emote_t = hold;
+                break;
+            }
+        }
+    }
+    snprintf(L.voice_rx_name, sizeof(L.voice_rx_name), "%.9s",
+             (sender_name && sender_name[0]) ? sender_name : "FRIEND");
+    L.voice_rx_t = hold;
+    L.voice_has_saved = true;
+    L.voice_saved_sid = sender_id;
+    snprintf(L.voice_saved_name, sizeof(L.voice_saved_name), "%.9s", L.voice_rx_name);
+    L.voice_saved_dur = (duration_s > 0.1f) ? duration_s : 1.0f;
     plat_unlock();
 }
 
@@ -1497,7 +1654,7 @@ static void drain_events(void)
             L.tx0 = L.tx = e.x;
             L.ty0 = L.ty = e.y;
             L.joy_active = false;
-            if (L.mode == MODE_SHELF && L.ngames > 1) {
+            if (L.mode == MODE_SHELF && L.ngames > 1 && e.y >= 34.0f && e.y < 166.0f) {
                 L.dragging_shelf = true;
                 L.scroll_start = L.scroll;
                 L.scroll_vel = 0;
@@ -1520,18 +1677,19 @@ static void drain_events(void)
             L.tx = e.x;
             L.ty = e.y;
             float dist_sq = (L.tx - L.tx0) * (L.tx - L.tx0) + (L.ty - L.ty0) * (L.ty - L.ty0);
-            if (dist_sq > 144.0f) L.touch_dragged = true;
+            if (dist_sq > (L.mode == MODE_SHELF ? 49.0f : 144.0f)) L.touch_dragged = true;
 
             if (L.mode == MODE_PARK && L.touch_dragged) {
                 L.joy_active = true;
                 L.has_walk_dst = false;
                 L.target_poi.type = POI_NONE;
             } else if (L.dragging_shelf && L.mode == MODE_SHELF && L.ngames > 1) {
-                float raw = L.scroll_start - (L.tx - L.tx0) / 108.0f;
+                float raw = L.scroll_start - (L.tx - L.tx0) / 86.0f;
                 float lo = -0.35f, hi = (float)(L.ngames - 1) + 0.35f;
                 if (raw < lo) raw = lo;
                 if (raw > hi) raw = hi;
-                L.scroll_vel = -(L.tx - prev_x) / 108.0f;
+                float inst_vel = -(L.tx - prev_x) / 86.0f;
+                L.scroll_vel = L.scroll_vel * 0.55f + inst_vel * 0.45f;
                 L.scroll = raw;
                 int nearest = (int)floorf(L.scroll + 0.5f);
                 if (nearest < 0) nearest = 0;
@@ -1562,8 +1720,14 @@ static void drain_events(void)
             }
             if (was_held || was_joy) break;
             if (L.mode == MODE_SHELF && was_shelf && was_drag && L.ngames > 1) {
-                float projected = L.scroll + L.scroll_vel * 2.2f;
+                int start_idx = (int)floorf(L.scroll_start + 0.5f);
+                float projected = L.scroll + L.scroll_vel * 2.5f;
                 int target = (int)floorf(projected + 0.5f);
+                float dx = e.x - L.tx0;
+                /* Zero snap-back: a clear >=16px left/right swipe ALWAYS advances even if finger slowed on lift! */
+                if (target == start_idx && fabsf(dx) >= 16.0f) {
+                    target = start_idx + (dx < 0.0f ? 1 : -1);
+                }
                 if (target < 0) target = 0;
                 if (target >= L.ngames) target = L.ngames - 1;
                 if (target != L.cur) {
@@ -1576,47 +1740,28 @@ static void drain_events(void)
             }
             break;
         }
+        case EV_BOOT_DOWN:
+            /* Non-power button (BOOT / GPIO 0) = Push-to-Talk walkie-talkie! */
+            if (L.mode == MODE_DARK) {
+                L.mode = MODE_PARK;
+                L.mode_t = 0;
+                plat_net_sync();
+            } else if (L.mode != MODE_INSTALL && !L.ptt_active) {
+                L.ptt_active = true;
+                L.ptt_t = 0.0f;
+                L.ptt_sent_t = 0.0f;
+                L.park.local.emote = PL_EMOTE_TALK;
+                push_park_state();
+                plat_ptt_start();
+            }
+            break;
         case EV_BOOT_UP:
-            if (L.mode == MODE_DARK) { L.mode = MODE_PARK; L.mode_t = 0; plat_net_sync(); }
-            else if (L.mode == MODE_PARK) {
-                /* Open clean >=50x50 Quick Menu (Avatar / Party / Map / Wi-Fi) */
-                L.has_walk_dst = false;
-                L.joy_active = false;
-                L.target_poi.type = POI_NONE;
-                L.prev_mode = MODE_PARK;
-                L.mode = MODE_MENU;
-                L.mode_t = 0;
-                sfx(SFX_OK);
-            } else if (L.mode == MODE_MENU) {
-                L.mode = MODE_PARK;
-                L.mode_t = 0;
-                sfx(SFX_BACK);
-            } else if (L.mode == MODE_SHELF && L.ngames > 1) {
-                L.cur = (L.cur + 1) % L.ngames;
-                L.note_page = 0;
-                sfx(SFX_TICK);
-            } else if (L.mode == MODE_MENU) {
-                L.mode = MODE_PARK;
-                L.mode_t = 0;
-                sfx(SFX_BACK);
-            } else if (L.mode == MODE_AVATAR) {
-                if (L.av_sub != 0) {
-                    L.av_sub = 0;
-                    sfx(SFX_BACK);
-                } else {
-                    /* Cycle through the 9 appearance parts (NAME is opened directly from Parts Picker) */
-                    L.av_cat = (uint8_t)((L.av_cat + 1) % AV_TR_NAME);
-                    sfx(SFX_TICK);
-                }
-            } else if (L.mode == MODE_WIFI_SCAN && L.scan_n > 4) {
-                int pages = (L.scan_n + 3) / 4;
-                L.scan_page = (L.scan_page + 1) % pages;
-                sfx(SFX_TICK);
-            } else if (L.mode == MODE_KEYB || L.mode == MODE_NAME_KEYB) {
-                L.kb_page = (uint8_t)((L.kb_page + 1) % LIB_KB_PAGES);
-                sfx(SFX_TICK);
-            } else if (L.mode != MODE_INSTALL) {
-                L.mode = MODE_PARK; L.mode_t = 0; sfx(SFX_BACK);
+            if (L.ptt_active) {
+                L.ptt_active = false;
+                L.park.local.emote = PL_EMOTE_NONE;
+                if (L.ptt_t >= 0.12f) L.ptt_sent_t = 0.9f;
+                push_park_state();
+                plat_ptt_stop_and_send(&L.park);
             }
             break;
         case EV_PWR_TAP:
@@ -1666,7 +1811,7 @@ static void drain_events(void)
                 L.mode = MODE_WIFI;
                 L.mode_t = 0;
                 sfx(SFX_BACK);
-            } else if (L.mode == MODE_MENU) {
+            } else if (L.mode == MODE_MENU || L.mode == MODE_VOICE_MENU) {
                 L.mode = MODE_PARK;
                 L.mode_t = 0;
                 sfx(SFX_BACK);
@@ -1885,12 +2030,33 @@ void lib_tick(float t, float dt)
         L.near_poi = park_world_near_poi(L.px, L.py, L.rides, L.games, L.ngames);
     }
 
-    /* Advance 10-player ParkLink peer interpolation & push periodic state updates */
+    /* Advance Push-to-Talk timers, ParkLink peer interpolation & fast live movement updates */
+    if (L.ptt_active) {
+        L.ptt_t += dt;
+        if (L.ptt_t >= 5.0f) {
+            L.ptt_active = false;
+            L.park.local.emote = PL_EMOTE_NONE;
+            L.ptt_sent_t = 0.9f;
+            push_park_state();
+            plat_ptt_stop_and_send(&L.park);
+        }
+    }
+    if (L.ptt_sent_t > 0.0f) {
+        L.ptt_sent_t -= dt;
+        if (L.ptt_sent_t < 0.0f) L.ptt_sent_t = 0.0f;
+    }
+    if (L.voice_rx_t > 0.0f) {
+        L.voice_rx_t -= dt;
+        if (L.voice_rx_t < 0.0f) L.voice_rx_t = 0.0f;
+    }
+
     park_link_tick(&L.park, t, dt);
     L.park_sync_t -= dt;
-    if (L.park_sync_t <= 0.0f) {
+    bool stopped_moving = (L.was_moving && !L.pmoving);
+    L.was_moving = L.pmoving;
+    if (L.park_sync_t <= 0.0f || stopped_moving) {
         push_park_state();
-        L.park_sync_t = L.pmoving ? 0.16f : 0.65f;
+        L.park_sync_t = L.pmoving ? 0.10f : 0.45f;
     }
 
     /* Express Ride Carousel spring */
@@ -1933,7 +2099,7 @@ void lib_status(char *buf, int n)
 {
     static const char *const MN[] = {
         "PARK", "SHELF", "AVATAR", "NAME_KEYB", "PARTY", "CODE_KEYB", "MAP",
-        "CONFIRM", "INFO", "INSTALL", "WIFI", "WIFI_SCAN", "KEYB", "AP_SETUP", "MENU", "DARK"
+        "CONFIRM", "INFO", "INSTALL", "WIFI", "WIFI_SCAN", "KEYB", "AP_SETUP", "MENU", "VOICE_MENU", "DARK"
     };
     static const char *const WN[] = {"OFF", "CONN", "ONLINE", "AP", "ERR"};
     const char *cur_id = (L.games && L.ngames > 0 && L.cur < L.ngames) ? L.games[L.cur].id : "none";
@@ -1950,7 +2116,7 @@ void lib_status(char *buf, int n)
     snprintf(buf, (size_t)n,
              "mode=%s wifi=%s ip=%s games=%d(%dx%d) cur=%d:%s@%s save=%d slot=%s@%s av=%s(reg=%d,dna=%08lX) "
              "park=%d/%d(near=%d,tier=%s,code=%s) pos=%d,%d gyro=%s bat=%s",
-             (int)L.mode < 16 ? MN[L.mode] : "?",
+             (int)L.mode < 17 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
              L.ngames, L.world.cols, L.world.rows, L.cur, cur_id, cur_ver,

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cartlib.h"
+#include "cart_voice.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "engine3d.h"
@@ -84,7 +85,9 @@ static void run(char *line)
             if (!strcmp(a, SET_NAMES[i])) { game_post_simple(EV_SET, i, (int)f[0]); return; }
         }
         ESP_LOGW(TAG, "fields: stage steer sound auto god boss roll bomb");
-    } else if (!strcmp(line, "library")) {
+    } else if (!strcmp(line, "ptt") || !strcmp(line, "ptt test")) {
+        cart_voice_send_test();
+    } else if (!strcmp(line, "library") || !strcmp(line, "lobby")) {
         cartlib_return_to_library();
     } else if (!strcmp(line, "ver")) {
         ESP_LOGI(TAG, "novawing v%s", cartlib_running_version());

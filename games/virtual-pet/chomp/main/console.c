@@ -20,6 +20,7 @@
 #include "console.h"
 #include "board.h"
 #include "cartlib.h"
+#include "cart_voice.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -161,7 +162,9 @@ static bool pet_command(char *line)
                       "visit antic trinket");
     } else if (sscanf(line, "pet skip %f", &f[0]) == 1) {
         game_post_simple(EV_SKIP, (int)f[0], 0);
-    } else if (!strcmp(line, "library")) {
+    } else if (!strcmp(line, "ptt") || !strcmp(line, "ptt test")) {
+        cart_voice_send_test();
+    } else if (!strcmp(line, "library") || !strcmp(line, "lobby")) {
         cartlib_return_to_library();
     } else if (!strcmp(line, "ver")) {
         ESP_LOGI(TAG, "chomp v%s", cartlib_running_version());

@@ -141,6 +141,7 @@ void lib_on_park_relay_peer(uint16_t node_id, uint16_t room_id, bool is_host,
                             uint8_t dir, uint8_t emote, uint8_t ride,
                             uint8_t sride, uint8_t sseq, uint32_t peer_ip);
 void lib_on_park_transport_ready(bool ble_ok, bool lan_ok, bool relay_ok, uint32_t pub_ipv4);
+void lib_on_voice_msg(uint16_t sender_id, const char *sender_name, float duration_s);
 
 /* Console/host helpers for ParkLink testing */
 void lib_park_host(void);

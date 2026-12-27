@@ -125,7 +125,7 @@ void draw_menu_band(const band_t *B)
     snprintf(labels[3], sizeof(labels[3]), "HUD: %s", G.save.show_hud ? "GLASS" : "CINEMA");
     snprintf(labels[4], sizeof(labels[4]), "BRIGHTNESS: %u/5", (unsigned)G.save.brightness);
     snprintf(labels[5], sizeof(labels[5]), "SOUND: %s", G.save.sound_on ? "ON" : "MUTE");
-    snprintf(labels[6], sizeof(labels[6]), "BACK TO LIBRARY");
+    snprintf(labels[6], sizeof(labels[6]), "BACK TO LOBBY");
 
     for (int i = 0; i < 7; i++) {
         float y0 = 110.0f + (float)i * 39.0f;

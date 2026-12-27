@@ -1363,7 +1363,7 @@ static void menu_settings(const band_t *B)
                 hspan(B, y + r, x + e, x + hw - e, r == 0 ? P_GOLD : P_PANEL);
                 hspan(B, y + r, x + hw + 4 + e, x + MENU_BW - e, r == 0 ? P_PANEL_HI : P_PANEL);
             }
-            draw_text(B, "LIBRARY", x + hw / 2 - text_width("LIBRARY", 1) / 2, y + 4, P_GOLD, 1);
+            draw_text(B, "LOBBY", x + hw / 2 - text_width("LOBBY", 1) / 2, y + 4, P_GOLD, 1);
             draw_text(B, "BACK", x + hw + 4 + hw / 2 - text_width("BACK", 1) / 2, y + 4, P_TARGET, 1);
         }
     }

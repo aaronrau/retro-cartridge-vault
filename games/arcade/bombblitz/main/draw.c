@@ -1046,7 +1046,7 @@ static void draw_pause(const band_t *B)
     draw_btn(B, 119, 130, 67, 20, C_PANEL,  C_EDGE,  C_SILVER,"ZERO",   C_WHITE, 1);
     draw_btn(B, 48, 156,  66, 20, C_RED_DK, C_RED,   C_GOLD,  "RETRY",  C_WHITE, 1);
     draw_btn(B, 118, 156, 66, 20, C_PANEL,  C_EDGE,  C_SILVER,"TITLE",  C_WHITE, 1);
-    draw_btn(B, 62, 183, 108, 20, C_PURP_DK,C_PURP,  C_GOLD,  "LIBRARY",C_WHITE, 1);
+    draw_btn(B, 62, 183, 108, 20, C_PURP_DK,C_PURP,  C_GOLD,  "LOBBY",C_WHITE, 1);
 }
 
 /* --- Trophy Ceremony / Game Over Screen --- */

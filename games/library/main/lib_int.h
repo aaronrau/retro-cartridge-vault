@@ -25,6 +25,7 @@ typedef enum {
     MODE_KEYB,        /* On-device circular touch keyboard for Wi-Fi password */
     MODE_AP_SETUP,    /* Built-in RETROCART-SETUP Captive Portal */
     MODE_MENU,        /* Simple >=50x50 Quick Menu opened by tapping own Avatar or BOOT */
+    MODE_VOICE_MENU,  /* Receiving Avatar Head Voice Replay / Delete Menu (>=50x50 buttons) */
     MODE_DARK,        /* Sleep / Powered Off */
 } lib_mode_t;
 
@@ -83,12 +84,22 @@ typedef struct {
     bool             av_dirty;
     float            av_autosave_t;
 
-    /* --- ParkLink 10-Player Multi-Transport State --- */
+    /* --- ParkLink 10-Player Multi-Transport & Push-to-Talk State --- */
     park_link_t      park;
     int              party_page;
     char             code_in[9];  /* 8 raw Base32 chars typed in MODE_CODE_KEYB */
     int              code_len;
     float            park_sync_t;
+    bool             was_moving;
+    bool             ptt_active;      /* Non-power BOOT button held down for Push-to-Talk */
+    float            ptt_t;           /* Elapsed recording seconds (max 3.5 s) */
+    float            ptt_sent_t;      /* Brief "SENT!" confirmation speech bubble timer */
+    char             voice_rx_name[12];
+    float            voice_rx_t;      /* Active incoming voice message playback indicator */
+    bool             voice_has_saved; /* Saved incoming voice message available on avatar head */
+    uint16_t         voice_saved_sid; /* Sender node ID of saved incoming voice clip */
+    char             voice_saved_name[12];
+    float            voice_saved_dur; /* Duration (seconds) of saved incoming voice clip */
 
     /* --- Direct Express Ride Carousel (MODE_SHELF) --- */
     float            scroll;
@@ -147,6 +158,27 @@ bool lib_has_update(const lib_game_t *g);
 bool lib_has_save(int idx);
 void lib_banner(const char *a, const char *b, float secs);
 
+/* Convert a peer's spawn-relative ParkLink coords (origin PARK_COORD_ORIGIN) into local arcade world pixels */
+static inline float lib_peer_world_x(const park_peer_t *p)
+{
+    float wx = L.world.spawn_x + (p->x - PARK_COORD_ORIGIN);
+    float lo = (float)(PARK_TILE + 12);
+    float hi = (float)(L.world.world_w > PARK_TILE + 24 ? L.world.world_w - PARK_TILE - 12 : PARK_TILE + 24);
+    if (wx < lo) wx = lo;
+    if (wx > hi) wx = hi;
+    return wx;
+}
+
+static inline float lib_peer_world_y(const park_peer_t *p)
+{
+    float wy = L.world.spawn_y + (p->y - PARK_COORD_ORIGIN);
+    float lo = (float)(PARK_TILE * 2 + 12);
+    float hi = (float)(L.world.world_h > PARK_TILE + 16 ? L.world.world_h - PARK_TILE - 6 : PARK_TILE * 2 + 24);
+    if (wy < lo) wy = lo;
+    if (wy > hi) wy = hi;
+    return wy;
+}
+
 void draw_prepare(void);
 void draw_band(const band_t *B);
 void draw_cart_icon_scaled(const band_t *B, uint8_t icon, int ox, int oy, int scale);
@@ -157,6 +189,7 @@ void draw_os_footer(const band_t *B, int fy);
 
 void draw_park(const band_t *B);
 void draw_menu(const band_t *B);
+void draw_voice_menu(const band_t *B);
 void draw_avatar(const band_t *B);
 void draw_party(const band_t *B);
 void draw_code_keyb(const band_t *B);

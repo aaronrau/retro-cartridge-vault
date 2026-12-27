@@ -16,7 +16,9 @@
 #include "gfx.h"
 #include "input.h"
 #include "lib.h"
+#include "lib_int.h"
 #include "net_esp.h"
+#include "park_net_esp.h"
 #include "screen.h"
 
 static const char *TAG = "console";
@@ -161,6 +163,70 @@ static void run(char *line)
         lib_post_simple(EV_BOOT_DOWN, 0, 0);
         vTaskDelay(pdMS_TO_TICKS(70));
         lib_post_simple(EV_BOOT_UP, 0, 0);
+    } else if (!strcmp(line, "ptt long")) {
+        ESP_LOGI(TAG, "sending 2.80s (52-chunk) long test PTT voice message over BLE GATT...");
+        park_net_esp_send_long_test_voice();
+    } else if (!strcmp(line, "ptt mic")) {
+        ESP_LOGI(TAG, "recording 1.5s from REAL watch mic & sending over PTT...");
+        lib_post_simple(EV_BOOT_DOWN, 0, 0);
+        vTaskDelay(pdMS_TO_TICKS(1500));
+        lib_post_simple(EV_BOOT_UP, 0, 0);
+    } else if (!strcmp(line, "ptt test") || !strcmp(line, "ptt")) {
+        ESP_LOGI(TAG, "sending 0.75s test PTT voice message over LAN + BLE GATT...");
+        park_net_esp_send_test_voice();
+    } else if (sscanf(line, "setav %31s %15s", a, b) >= 1) {
+        cart_avatar_t av = L.avatar;
+        av.registered = 1;
+        if (!strcmp(a, "asian_m") || !strcmp(a, "east_asian_m")) {
+            av.demo       = AV_DEMO_EAST_ASIAN;
+            av.gender     = AV_GEN_MASC;
+            av.skin       = AV_SKIN_PEACH;
+            av.hair_style = AV_HAIR_SPIKY;
+            av.hair_color = AV_HCOL_BLACK;
+            av.body       = AV_BODY_AVERAGE;
+            av.age        = AV_AGE_ADULT;
+            av.outfit     = AV_OUTFIT_BLUE;
+            av.accessory  = AV_ACC_NONE;
+            snprintf(av.name, sizeof(av.name), "%.9s", b[0] ? b : "KENJI");
+        } else if (!strcmp(a, "asian_f") || !strcmp(a, "east_asian_f")) {
+            av.demo       = AV_DEMO_EAST_ASIAN;
+            av.gender     = AV_GEN_FEM;
+            av.skin       = AV_SKIN_PEACH;
+            av.hair_style = AV_HAIR_LONG;
+            av.hair_color = AV_HCOL_BLACK;
+            av.body       = AV_BODY_SLIM;
+            av.age        = AV_AGE_ADULT;
+            av.outfit     = AV_OUTFIT_PINK;
+            av.accessory  = AV_ACC_BOW;
+            snprintf(av.name, sizeof(av.name), "%.9s", b[0] ? b : "MEI");
+        } else if (!strncmp(a, "pet", 3)) {
+            int bi = atoi(a + 3);
+            if (bi < 0 || bi >= AV_PET_COUNT) bi = 0;
+            cart_avatar_apply_pet(&av, (uint8_t)bi);
+            snprintf(av.name, sizeof(av.name), "%.9s", b[0] ? b : cart_av_pet_label((uint8_t)bi));
+        } else {
+            ESP_LOGW(TAG, "usage: setav asian_m [NAME] | setav asian_f [NAME] | setav pet<0..11> [NAME]");
+            return;
+        }
+        cart_avatar_sanitize(&av);
+        plat_lock();
+        L.avatar = av;
+        L.av_edit = av;
+        L.avatar_registered = true;
+        park_link_set_local_avatar(&L.park, &av);
+        plat_unlock();
+        plat_avatar_save(&av);
+        plat_park_notify(&L.park);
+        ESP_LOGI(TAG, "setav -> '%s' demo=%u gen=%u skin=%u hair=%u outfit=%u acc=%u",
+                 av.name, av.demo, av.gender, av.skin, av.hair_style, av.outfit, av.accessory);
+    } else if (!strcmp(line, "peers")) {
+        for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
+            const park_peer_t *p = &L.park.peers[i];
+            if (!p->active) continue;
+            ESP_LOGI(TAG, "peer[%d] id=0x%04X name=%s tier=%s party=%d pos=(%.0f,%.0f) world=(%.0f,%.0f) voice=%.1f",
+                     i, (unsigned)p->node_id, p->avatar.name, park_transport_tag(p->transport),
+                     (int)p->in_my_party, p->x, p->y, lib_peer_world_x(p), lib_peer_world_y(p), p->voice_t);
+        }
     } else if (!strcmp(line, "pwr")) {
         lib_post_simple(EV_PWR_TAP, 0, 0);
     } else if (!strcmp(line, "pwrhold")) {

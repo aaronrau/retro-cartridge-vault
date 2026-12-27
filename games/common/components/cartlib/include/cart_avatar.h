@@ -11,8 +11,8 @@ extern "C" {
 
 #define CART_AVATAR_MAGIC    0x31564143u /* "CAV1" */
 #define CART_AVATAR_NAME_MAX 10          /* Up to 9 uppercase ASCII chars + NUL */
-#define CART_AVATAR_W        24
-#define CART_AVATAR_H        30
+#define CART_AVATAR_W        48
+#define CART_AVATAR_H        60
 
 typedef enum {
     AV_DEMO_EAST_ASIAN = 0,
@@ -79,8 +79,27 @@ typedef enum {
     AV_GEN_FEM = 0,
     AV_GEN_MASC,
     AV_GEN_NB,
+    AV_GEN_PET,       /* Dogs & Cats avatar species (hair_style encodes breed 0..11!) */
     AV_GEN_COUNT
 } cart_av_gender_t;
+
+typedef enum {
+    /* 6 Dog Breeds */
+    AV_PET_SHIBA = 0,
+    AV_PET_CORGI,
+    AV_PET_GOLDEN,
+    AV_PET_HUSKY,
+    AV_PET_POODLE,
+    AV_PET_PUG,
+    /* 6 Cat Breeds */
+    AV_PET_TABBY,
+    AV_PET_TUXEDO,
+    AV_PET_CALICO,
+    AV_PET_SIAMESE,
+    AV_PET_PERSIAN,
+    AV_PET_VOID_CAT,
+    AV_PET_COUNT
+} cart_av_pet_breed_t;
 
 typedef enum {
     AV_AGE_KID = 0,
@@ -138,11 +157,16 @@ enum {
     AV_PX_OUTFIT,
     AV_PX_OUTFIT_DK,
     AV_PX_TRIM,
+    AV_PX_TRIM_DK,
+    AV_PX_PANTS_HI,
     AV_PX_PANTS,
     AV_PX_PANTS_DK,
+    AV_PX_BOOT_HI,
     AV_PX_BOOT,
+    AV_PX_BOOT_DK,
     AV_PX_ACC,
     AV_PX_ACC2,
+    AV_PX_ACC_DK,
     AV_PX_COUNT
 };
 
@@ -164,7 +188,19 @@ typedef struct {
 void cart_avatar_default(cart_avatar_t *av);
 void cart_avatar_sanitize(cart_avatar_t *av);
 void cart_avatar_apply_demo(cart_avatar_t *av, uint8_t demo);
+void cart_avatar_apply_pet(cart_avatar_t *av, uint8_t breed);
 void cart_avatar_randomize(cart_avatar_t *av, uint32_t seed);
+
+static inline bool cart_avatar_is_pet(const cart_avatar_t *av) { return av && av->gender == AV_GEN_PET; }
+static inline bool cart_avatar_is_dog(const cart_avatar_t *av) { return cart_avatar_is_pet(av) && av->hair_style < AV_PET_TABBY; }
+static inline bool cart_avatar_is_cat(const cart_avatar_t *av) { return cart_avatar_is_pet(av) && av->hair_style >= AV_PET_TABBY; }
+
+int         cart_av_preset_count(void);
+int         cart_av_preset_index(const cart_avatar_t *av);
+void        cart_avatar_apply_preset(cart_avatar_t *av, int idx);
+const char *cart_av_preset_label(const cart_avatar_t *av);
+const char *cart_av_pet_label(uint8_t breed);
+const char *cart_av_pet_preset_label(uint8_t breed);
 
 uint32_t cart_avatar_pack(const cart_avatar_t *av);
 void     cart_avatar_unpack(uint32_t dna, cart_avatar_t *av);
@@ -188,7 +224,7 @@ uint16_t cart_av_hair_rgb565(uint8_t hcol, bool shade);
 uint16_t cart_av_outfit_rgb565(uint8_t outfit, bool shade);
 uint16_t cart_av_token_rgb565(const cart_avatar_t *av, uint8_t token);
 
-/* Rasterize a crisp 24x30 outlined HD-2D JRPG sprite into semantic tokens (AV_PX_*).
+/* Rasterize a crisp 48x60 native anime 16-bit JRPG sprite into semantic tokens (AV_PX_*).
  * walk_phase: 0 = idle, 1 = left step, 2 = right step, 3 = idle blink. */
 void cart_avatar_raster(const cart_avatar_t *av, uint8_t dir, uint8_t walk_phase,
                         uint8_t out_grid[CART_AVATAR_H][CART_AVATAR_W]);

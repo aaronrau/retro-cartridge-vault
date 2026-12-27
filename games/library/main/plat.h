@@ -16,6 +16,8 @@ typedef enum {
     SFX_INSERT,
     SFX_WIN,
     SFX_ERR,
+    SFX_PTT_ON,
+    SFX_PTT_OFF,
     SFX_COUNT
 } sfx_t;
 
@@ -50,6 +52,13 @@ uint16_t plat_node_id(void);
 void     plat_park_notify(const park_link_t *pl);
 void     plat_park_request_relay(void);
 void     plat_party_handoff_save(const park_link_t *pl, const char *game_id);
+
+/* Push-to-Talk walkie-talkie hooks (non-power BOOT button) + saved voice mailbox */
+void     plat_ptt_start(void);
+void     plat_ptt_stop_and_send(const park_link_t *pl);
+uint8_t  plat_ptt_level(void);
+void     plat_voice_replay(void);
+void     plat_voice_delete(void);
 
 /* Cleanly turn off the device (next PWR press turns on & boots straight into Library) */
 void plat_power_off(void);

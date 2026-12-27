@@ -219,7 +219,7 @@ static void draw_menu_hud(const band_t *B)
         LNAMES[G.studio % STUDIO_COUNT],
         G.gyro_on ? "ON" : "TOUCH",
         "SEED",
-        "LIBRARY",
+        "LOBBY",
     };
     const uint16_t vcols[6] = {mint, mint, gold, mint, coral, coral};
 

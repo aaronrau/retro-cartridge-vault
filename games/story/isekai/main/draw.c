@@ -737,7 +737,7 @@ static void draw_pause(const band_t *B)
     draw_pill(B, 24, y4, 51, 16, P_BLUE_DK, P_CYAN_HI, P_BLUE);
     draw_text_outline(B, "CO-OP", 34, y4 + 4, P_WHITE, P_INK, 1);
     draw_pill(B, 80, y4, 51, 16, P_CASTLE, P_GOLD_HI, P_CASTLE_HI);
-    draw_text_outline(B, "LIB", 96, y4 + 4, P_GOLD_HI, P_INK, 1);
+    draw_text_outline(B, "LOBBY", 90, y4 + 4, P_GOLD_HI, P_INK, 1);
     draw_text_center(B, "HOLD PWR: OFF", 136, P_SILVER, 1);
 }
 

@@ -1,5 +1,6 @@
 // Shared Retro Cartridge Library runtime: NVS config, OTA slot switching, rollback confirmation.
 #include "cartlib.h"
+#include "cart_voice.h"
 #include "board.h"
 
 #include <stdio.h>
@@ -73,6 +74,8 @@ esp_err_t cartlib_init(const char *game_id)
         bool keep_sha = cartlib_get_installed(&cur) && cur.slot == slot &&
                         !strcmp(cur.id, id) && !strcmp(cur.version, ver);
         cartlib_set_installed(id, ver, keep_sha ? cur.sha : "", slot);
+        /* Automatically bring up the shared in-game Push-to-Talk speaking system! */
+        cart_voice_start(id);
     }
 
     ESP_LOGI(TAG, "booted %s v%s from %s",
@@ -416,6 +419,8 @@ int cartlib_cmp_ver(const char *a, const char *b)
 
 bool cartlib_combo_tick(bool boot_down, bool pwr_down, int64_t now_us)
 {
+    cart_voice_button_tick(boot_down, pwr_down, now_us);
+
     static bool s_holding = false;
     static bool s_fired = false;
     static int64_t s_t0 = 0;

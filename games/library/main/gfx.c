@@ -513,6 +513,22 @@ void draw_hd2d_backdrop(const band_t *B)
     add_glow565(B, LC, 185, 48, 36, 58, 92);
 }
 
+static uint8_t  s_av_grid[CART_AVATAR_H][CART_AVATAR_W];
+static uint32_t s_av_cache_dna = 0xFFFFFFFFu;
+static uint8_t  s_av_cache_dir = 0xFFu;
+static uint8_t  s_av_cache_wph = 0xFFu;
+
+static void ensure_avatar_raster(const cart_avatar_t *av, uint8_t dir, uint8_t walk_phase)
+{
+    uint32_t dna = cart_avatar_pack(av);
+    if (dna != s_av_cache_dna || dir != s_av_cache_dir || walk_phase != s_av_cache_wph) {
+        cart_avatar_raster(av, dir, walk_phase, s_av_grid);
+        s_av_cache_dna = dna;
+        s_av_cache_dir = dir;
+        s_av_cache_wph = walk_phase;
+    }
+}
+
 void draw_avatar_sprite(const band_t *B, const cart_avatar_t *av, int x, int y,
                         uint8_t dir, uint8_t walk_phase, int scale)
 {
@@ -520,17 +536,32 @@ void draw_avatar_sprite(const band_t *B, const cart_avatar_t *av, int x, int y,
     int sh = CART_AVATAR_H * scale;
     if (y >= B->y1 || y + sh <= B->y0) return;
 
-    uint8_t grid[CART_AVATAR_H][CART_AVATAR_W];
-    cart_avatar_raster(av, dir, walk_phase, grid);
+    ensure_avatar_raster(av, dir, walk_phase);
 
     uint16_t lut[AV_PX_COUNT];
     for (int t = 1; t < AV_PX_COUNT; t++) lut[t] = cart_av_token_rgb565(av, (uint8_t)t);
+
+    if (scale == 1) {
+        int gy0 = (B->y0 > y) ? (B->y0 - y) : 0;
+        int gy1 = (B->y1 - y < CART_AVATAR_H) ? (B->y1 - y) : CART_AVATAR_H;
+        for (int gy = gy0; gy < gy1; gy++) {
+            uint16_t *row = B->px + (y + gy - B->y0) * LWP;
+            const uint8_t *src = s_av_grid[gy];
+            for (int gx = 0; gx < CART_AVATAR_W; gx++) {
+                uint8_t tok = src[gx];
+                if (tok == AV_PX_NONE) continue;
+                int px = x + gx;
+                if (px >= 0 && px < LW) row[px] = lut[tok];
+            }
+        }
+        return;
+    }
 
     for (int gy = 0; gy < CART_AVATAR_H; gy++) {
         int py = y + gy * scale;
         if (py >= B->y1 || py + scale <= B->y0) continue;
         for (int gx = 0; gx < CART_AVATAR_W; gx++) {
-            uint8_t tok = grid[gy][gx];
+            uint8_t tok = s_av_grid[gy][gx];
             if (tok == AV_PX_NONE) continue;
             fill_rect565(B, x + gx * scale, py, scale, scale, lut[tok]);
         }
@@ -540,20 +571,22 @@ void draw_avatar_sprite(const band_t *B, const cart_avatar_t *av, int x, int y,
 void draw_avatar_portrait(const band_t *B, const cart_avatar_t *av, int x, int y)
 {
     if (!av || y >= B->y1 || y + 20 <= B->y0) return;
-    uint8_t grid[CART_AVATAR_H][CART_AVATAR_W];
-    cart_avatar_raster(av, AV_DIR_DOWN, 0, grid);
+    ensure_avatar_raster(av, AV_DIR_DOWN, 0);
 
     uint16_t lut[AV_PX_COUNT];
     for (int t = 1; t < AV_PX_COUNT; t++) lut[t] = cart_av_token_rgb565(av, (uint8_t)t);
 
-    int y_off = (av->age == AV_AGE_KID) ? 3 : (av->age == AV_AGE_TEEN ? 1 : 0);
+    int y_off = (av->age == AV_AGE_KID) ? 6 : (av->age == AV_AGE_TEEN ? 2 : 0);
     for (int gy = 0; gy < 20; gy++) {
-        int sy = gy + y_off;
+        int sy = gy * 2 + y_off;
         if (sy >= CART_AVATAR_H) break;
         int py = y + gy;
         if (py < B->y0 || py >= B->y1) continue;
-        for (int gx = 0; gx < CART_AVATAR_W; gx++) {
-            uint8_t tok = grid[sy][gx];
+        for (int gx = 0; gx < 24; gx++) {
+            int sx = gx * 2;
+            uint8_t tok = s_av_grid[sy][sx];
+            if (tok == AV_PX_NONE && sx + 1 < CART_AVATAR_W) tok = s_av_grid[sy][sx + 1];
+            if (tok == AV_PX_NONE && sy + 1 < CART_AVATAR_H) tok = s_av_grid[sy + 1][sx];
             if (tok == AV_PX_NONE) continue;
             pset565(B, x + gx, py, lut[tok]);
         }

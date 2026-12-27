@@ -796,7 +796,7 @@ static void menu_settings(const band_t *B)
         if (y + BIG_BH > B->y0 && y < B->y1) {
             int hw = BIG_BW / 2 - 2;
             draw_box(B, x, y, hw, BIG_BH, P_PANEL, P_GOLD);
-            draw_text(B, "LIBRARY", x + hw / 2 - text_width("LIBRARY", 1) / 2, y + 4, P_GOLD, 1);
+            draw_text(B, "LOBBY", x + hw / 2 - text_width("LOBBY", 1) / 2, y + 4, P_GOLD, 1);
             draw_box(B, x + hw + 4, y, hw, BIG_BH, P_PANEL, P_PANEL_HI);
             draw_text(B, "BACK", x + hw + 4 + hw / 2 - text_width("BACK", 1) / 2, y + 4, P_SEL, 1);
         }

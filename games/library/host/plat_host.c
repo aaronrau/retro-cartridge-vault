@@ -15,6 +15,10 @@ int  host_poweroff_count = 0;
 int  host_avatar_saves = 0;
 int  host_relay_pokes = 0;
 int  host_handoff_saves = 0;
+int  host_ptt_sends = 0;
+bool host_ptt_recording = false;
+int  host_voice_replays = 0;
+int  host_voice_deletes = 0;
 lib_game_t host_inst_game;
 
 static cart_avatar_t s_mock_avatar;
@@ -165,6 +169,30 @@ void plat_avatar_save(const cart_avatar_t *in)
 uint16_t plat_node_id(void) { return 0x4201u; }
 void plat_park_notify(const park_link_t *pl) { (void)pl; }
 void plat_park_request_relay(void) { host_relay_pokes++; }
+void plat_ptt_start(void)
+{
+    host_ptt_recording = true;
+    plat_log("PTT recording started (non-power BOOT button held)");
+}
+void plat_ptt_stop_and_send(const park_link_t *pl)
+{
+    if (host_ptt_recording) {
+        host_ptt_recording = false;
+        host_ptt_sends++;
+        plat_log("PTT voice clip sent (#%d, peers=%d)", host_ptt_sends, pl ? pl->nearby_count : 0);
+    }
+}
+uint8_t plat_ptt_level(void) { return host_ptt_recording ? 168u : 0u; }
+void plat_voice_replay(void)
+{
+    host_voice_replays++;
+    plat_log("replaying saved voice clip (#%d)", host_voice_replays);
+}
+void plat_voice_delete(void)
+{
+    host_voice_deletes++;
+    plat_log("deleted saved voice clip (#%d)", host_voice_deletes);
+}
 void plat_party_handoff_save(const park_link_t *pl, const char *game_id)
 {
     host_handoff_saves++;

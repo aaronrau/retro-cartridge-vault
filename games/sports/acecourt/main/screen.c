@@ -150,6 +150,9 @@ static void render_worker_c0(void *arg)
 
 static void render_frame(bool force)
 {
+    static uint32_t s_prev_vov = 0;
+    uint32_t vov_gen = board_voice_overlay_gen();
+    if (vov_gen != s_prev_vov) { s_prev_vov = vov_gen; force = true; }
     int sent_before = st.windows;
 
     int64_t t0 = esp_timer_get_time();

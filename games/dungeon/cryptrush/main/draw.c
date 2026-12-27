@@ -885,7 +885,7 @@ static void draw_menu(const band_t *B)
     draw_btn(B, 30, 77, 46, 15, P_BLUE_DK, P_CYAN, "2P BLE", P_WHITE);
     draw_btn(B, 79, 77, 46, 15, P_STONE, P_SILVER, "HELP", P_CREAM);
     draw_btn(B, 30, 94, 95, 15, P_WALL_DK, P_WALL_LT, "ZERO TILT", P_CYAN);
-    draw_btn(B, 30, 111, 95, 16, P_RED_DK, P_RED, "LIBRARY OS", P_WHITE);
+    draw_btn(B, 30, 111, 95, 16, P_RED_DK, P_RED, "LOBBY", P_WHITE);
     draw_label(B, "HOLD PWR: OFF", 131, P_GREY, 1);
 }
 

@@ -718,7 +718,7 @@ static void draw_menu(const band_t *B)
     const char *snd = (W.sound_mode == 2) ? "SFX:ALL" : (W.sound_mode == 1 ? "SFX:LOW" : "SFX:OFF");
     draw_btn(B, 79, 80, 58, 20, P_PANEL, P_SILVER, snd, P_WHITE);
     draw_btn(B, 18, 104, 58, 18, P_PANEL, P_GOLD_DK, "GUIDE", P_GOLD);
-    draw_btn(B, 79, 104, 58, 18, P_RED_DK, P_RED, "LIBRARY", P_WHITE);
+    draw_btn(B, 79, 104, 58, 18, P_RED_DK, P_RED, "LOBBY", P_WHITE);
 }
 
 static void draw_mp(const band_t *B)

@@ -888,7 +888,7 @@ static void draw_pause(const band_t *B)
     draw_box(B, 24, y4, 51, 16, P_BLUE_DK, P_CYAN);
     draw_text(B, "CO-OP", 34, y4 + 4, P_CYAN, 1);
     draw_box(B, 80, y4, 51, 16, P_NIGHT_BG, P_GOLD);
-    draw_text(B, "LIB", 96, y4 + 4, P_GOLD, 1);
+    draw_text(B, "LOBBY", 90, y4 + 4, P_GOLD, 1);
     draw_text_center(B, "HOLD PWR: OFF", 136, P_GREY, 1);
 }
 

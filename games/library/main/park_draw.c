@@ -21,6 +21,82 @@ static inline uint32_t thash(int x, int y)
     return h ^ (h >> 16);
 }
 
+/* --- Animated Voice & Push-to-Talk Speech Bubble above Big 48x60 Avatar Head ---
+ * mode: 1 = Local PTT Recording (live mic bars), 2 = Local "SENT!",
+ *       3 = Peer Auto-Playing Voice!, 4 = Tappable "▶ REPLAY" Button on Receiving Avatar's Head! */
+static void draw_voice_bubble(const band_t *B, int cx, int cy, int mode)
+{
+    if (cy + 25 <= B->y0 || cy >= B->y1) return;
+    int bw = (mode == 2) ? 34 : (mode == 4 ? 46 : 44);
+    int bh = (mode == 4) ? 19 : 18;
+    int bx = cx - bw / 2;
+    bool playing = (mode == 4 && L.voice_rx_t > 0.0f);
+    uint16_t bg = (mode == 1) ? rgb565(254, 240, 242)
+                : (mode == 2) ? rgb565(232, 254, 240)
+                : (mode == 4) ? (playing ? rgb565(26, 102, 178) : rgb565(20, 126, 82))
+                              : rgb565(252, 252, 255);
+    uint16_t ed = (mode == 1) ? (blink_fast() ? C(P_RED) : C(P_GOLD))
+                : (mode == 2) ? C(P_GREEN)
+                : (mode == 4) ? (playing ? (blink_fast() ? C(P_GOLD) : C(P_CYAN))
+                                         : (blink_slow() ? C(P_GOLD) : rgb565(126, 248, 176)))
+                              : (blink_fast() ? C(P_GOLD) : C(P_CYAN));
+    uint16_t hi = (mode == 4) ? (playing ? rgb565(138, 214, 255) : rgb565(128, 246, 186)) : C(P_WHITE);
+    draw_pill565(B, bx, cy, bw, bh, bg, ed, hi, true);
+    /* Crisp comic speech-bubble pointer tail aiming right at avatar head */
+    fill_rect565(B, cx - 3, cy + bh - 1, 6, 2, bg);
+    fill_rect565(B, cx - 2, cy + bh + 1, 4, 2, bg);
+    pset565(B, cx - 3, cy + bh + 1, C(P_INK));
+    pset565(B, cx + 2, cy + bh + 1, C(P_INK));
+    fill_rect565(B, cx - 1, cy + bh + 3, 2, 1, C(P_INK));
+
+    if (mode == 1) {
+        /* Local PTT recording: pulsing red mic dot + 5 animated voice level bars */
+        fill_circle565(B, bx + 8, cy + 9, 3, blink_fast() ? C(P_RED) : C(P_RED_DK));
+        pset565(B, bx + 7, cy + 8, C(P_WHITE));
+        int lvl = (int)plat_ptt_level();
+        int ph = (int)(L.t * 14.0f);
+        for (int b = 0; b < 5; b++) {
+            int wave = 2 + (((ph + b * 3) & 3) * (lvl + 64)) / 140;
+            if (wave > 9) wave = 9;
+            fill_rect565(B, bx + 16 + b * 4, cy + 13 - wave, 2, wave,
+                         (b & 1) ? C(P_RED) : rgb565(242, 118, 48));
+        }
+        add_glow565(B, cx, cy + 9, 20, 84, 24, 32);
+    } else if (mode == 2) {
+        int tw = tiny_text_width("SENT!");
+        draw_tiny_text565(B, "SENT!", cx - tw / 2, cy + 6, C(P_GREEN_DK));
+    } else if (mode == 4) {
+        /* Tappable "▶ REPLAY" Button on Receiving Avatar's Head (opens REPLAY / DELETE menu!) */
+        int px = bx + 6, py = cy + 6;
+        /* Crisp solid white Play Triangle with subtle ink drop-shadow */
+        fill_rect565(B, px + 1, py + 1, 1, 7, C(P_INK));
+        fill_rect565(B, px,     py,     2, 7, C(P_GOLD));
+        fill_rect565(B, px + 2, py + 1, 2, 5, C(P_WHITE));
+        fill_rect565(B, px + 4, py + 2, 1, 3, C(P_WHITE));
+        pset565(B,      px + 5, py + 3, C(P_WHITE));
+        /* Crisp "REPLAY" label right next to play icon */
+        draw_tiny_text565(B, "REPLAY", bx + 15, cy + 8, C(P_INK));
+        draw_tiny_text565(B, "REPLAY", bx + 14, cy + 7, C(P_WHITE));
+        if (playing) add_glow565(B, cx, cy + 9, 24, 34, 96, 134);
+        else         add_glow565(B, cx, cy + 9, 22, 26, 98, 64);
+    } else {
+        /* Incoming Voice Message Auto-Playing: crisp pixel speaker + animated soundwave arcs! */
+        int sx = bx + 8, sy = cy + 6;
+        fill_rect565(B, sx,     sy + 2, 3, 3, C(P_BLUE_DK));
+        fill_rect565(B, sx + 3, sy + 1, 2, 5, C(P_BLUE));
+        fill_rect565(B, sx + 5, sy,     2, 7, C(P_BLUE_DK));
+        int ph = ((int)(L.t * 8.0f)) % 3;
+        uint16_t c0 = C(P_CYAN_DK), c1 = C(P_BLUE), c2 = C(P_GOLD_DK);
+        /* 3 pulsing soundwave arcs radiating right from speaker */
+        fill_rect565(B, sx + 10, sy + 2, 2, 3, (ph >= 0) ? c0 : C(P_GREY));
+        fill_rect565(B, sx + 14, sy + 1, 2, 5, (ph >= 1) ? c1 : C(P_GREY));
+        fill_rect565(B, sx + 18, sy,     2, 7, (ph >= 2) ? c2 : C(P_GREY));
+        /* Mini animated music/voice sparkle dot */
+        fill_rect565(B, sx + 23, sy + 2 + (ph & 1), 3, 3, blink_fast() ? C(P_PINK) : C(P_GOLD));
+        add_glow565(B, cx, cy + 9, 24, 34, 86, 108);
+    }
+}
+
 /* --- Cute Outlined Speech Emote Bubble above Big 48x60 Avatar Head --- */
 static void draw_emote_bubble(const band_t *B, int cx, int cy, uint8_t emote)
 {
@@ -41,11 +117,12 @@ static void draw_emote_bubble(const band_t *B, int cx, int cy, uint8_t emote)
         fill_rect565(B, cx - 1, cy + 10, 2, 1, hc);
         pset565(B, cx - 3, cy + 5, C(P_WHITE));
     } else {
-        uint16_t sc = rgb565(255, 206, 48);
-        fill_rect565(B, cx - 1, cy + 4, 2, 7, sc);
-        fill_rect565(B, cx - 4, cy + 6, 8, 2, sc);
-        fill_rect565(B, cx - 2, cy + 5, 4, 4, sc);
-        pset565(B, cx - 1, cy + 5, C(P_WHITE));
+        /* Live peer talking "..." animation while they hold Push-to-Talk! */
+        int ph = ((int)(L.t * 6.0f)) % 3;
+        for (int k = 0; k < 3; k++) {
+            fill_rect565(B, cx - 6 + k * 5, cy + 6 - ((k == ph) ? 2 : 0), 3, 3,
+                         (k == ph) ? C(P_RED) : rgb565(64, 84, 158));
+        }
     }
 }
 
@@ -281,7 +358,7 @@ void draw_park(const band_t *B)
     int en = 0;
     ents[en++] = (draw_ent_t){L.py, -1};
     for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
-        if (L.park.peers[i].active) ents[en++] = (draw_ent_t){L.park.peers[i].y, i};
+        if (L.park.peers[i].active) ents[en++] = (draw_ent_t){lib_peer_world_y(&L.park.peers[i]), i};
     }
     for (int i = 0; i < en; i++) {
         for (int j = i + 1; j < en; j++) {
@@ -291,13 +368,13 @@ void draw_park(const band_t *B)
         }
     }
 
-    const int av_w = CART_AVATAR_W * 2; /* 48 */
-    const int av_h = CART_AVATAR_H * 2; /* 60 */
+    const int av_w = CART_AVATAR_W; /* 48 native anime HD-2D px! */
+    const int av_h = CART_AVATAR_H; /* 60 native anime HD-2D px! */
     for (int i = 0; i < en; i++) {
         bool is_self = (ents[i].idx < 0);
         const cart_avatar_t *av = is_self ? &L.avatar : &L.park.peers[ents[i].idx].avatar;
-        float wx = is_self ? L.px : L.park.peers[ents[i].idx].x;
-        float wy = is_self ? L.py : L.park.peers[ents[i].idx].y;
+        float wx = is_self ? L.px : lib_peer_world_x(&L.park.peers[ents[i].idx]);
+        float wy = is_self ? L.py : lib_peer_world_y(&L.park.peers[ents[i].idx]);
         uint8_t dir = is_self ? L.pdir : L.park.peers[ents[i].idx].dir;
         bool mov = is_self ? L.pmoving : L.park.peers[ents[i].idx].moving;
         uint8_t em = is_self ? L.park.local.emote : L.park.peers[ents[i].idx].emote;
@@ -311,8 +388,8 @@ void draw_park(const band_t *B)
         /* Soft elliptical HD-2D contact shadow directly under big boots */
         shade_oval565(B, sx + av_w / 2, sy + av_h - 2, 16, 5, 118);
 
-        /* BIG 2x (48x60) 3-Tone Outlined HD-2D JRPG Avatar! */
-        draw_avatar_sprite(B, av, sx, sy, dir, wph, 2);
+        /* BIG Native 48x60 Anime 16-Bit JRPG Avatar! */
+        draw_avatar_sprite(B, av, sx, sy, dir, wph, 1);
 
         /* Crisp floating translucent nameplate above head */
         char tag[16];
@@ -332,7 +409,26 @@ void draw_park(const band_t *B)
         fill_rect_alpha565(B, tx - 3, sy - 8, tw + 6, 8, rgb565(10, 12, 26), 204);
         draw_tiny_text565(B, tag, tx, sy - 6, nc);
 
-        if (em != PL_EMOTE_NONE) draw_emote_bubble(B, sx + av_w / 2, sy - 25, em);
+        if (is_self) {
+            if (L.ptt_active)              draw_voice_bubble(B, sx + av_w / 2, sy - 30, 1);
+            else if (L.ptt_sent_t > 0.0f)  draw_voice_bubble(B, sx + av_w / 2, sy - 30, 2);
+            else if (L.voice_has_saved)    draw_voice_bubble(B, sx + av_w / 2, sy - 31, 4);
+            else if (em != PL_EMOTE_NONE)  draw_emote_bubble(B, sx + av_w / 2, sy - 25, em);
+        } else {
+            const park_peer_t *p = &L.park.peers[ents[i].idx];
+            if (p->voice_t > 0.0f)        draw_voice_bubble(B, sx + av_w / 2, sy - 30, 3);
+            else if (em != PL_EMOTE_NONE) draw_emote_bubble(B, sx + av_w / 2, sy - 25, em);
+        }
+    }
+
+    /* Subtle top speech badge ONLY while an incoming voice message is actively auto-playing! */
+    if (L.voice_rx_t > 0.0f) {
+        char vtag[20];
+        snprintf(vtag, sizeof(vtag), "(( %.8s ))", L.voice_rx_name);
+        int vw = tiny_text_width(vtag);
+        draw_glass565(B, LC - vw / 2 - 6, 17, vw + 12, 13, rgb565(18, 28, 66),
+                      blink_fast() ? C(P_GOLD) : C(P_CYAN), 224);
+        draw_tiny_text565(B, vtag, LC - vw / 2, 21, C(P_WHITE));
     }
 
     /* 5. Subtle Volumetric Neon Light Haze + Octopath-style Tilt-Shift Soft Focus */
@@ -441,6 +537,56 @@ void draw_menu(const band_t *B)
     draw_text_outline565(B, "BACK", LC - bw / 2, 179, C(P_WHITE), C(P_INK), 1);
 }
 
+/* --- 1c. Receiving Avatar Head Voice Replay / Delete Menu (MODE_VOICE_MENU) ---
+ * Opened by tapping the glowing "▶ REPLAY" speech-bubble button on your avatar's head:
+ *   - REPLAY: 74x58 (x=38..112, y=76..134)  - DELETE: 74x58 (x=120..194, y=76..134)
+ *   - BACK:  104x52 (x=64..168, y=146..198) (all >= 50x50 logical & strictly inside r <= 108!) */
+void draw_voice_menu(const band_t *B)
+{
+    draw_hd2d_backdrop(B);
+
+    draw_label_outline565(B, "VOICE MSG", 20, C(P_GOLD), C(P_INK), 1);
+
+    /* Sender & duration glass pill in upper safe arc */
+    char info[40];
+    int d10 = (int)(L.voice_saved_dur * 10.0f + 0.5f);
+    if (d10 < 1) d10 = 1;
+    if (d10 > 99) d10 = 99;
+    snprintf(info, sizeof(info), "FROM %.8s - %d.%d SEC",
+             L.voice_saved_name[0] ? L.voice_saved_name : "FRIEND", d10 / 10, d10 % 10);
+    draw_glass565(B, 46, 40, 140, 22, rgb565(18, 28, 66), C(P_CYAN), 226);
+    int iw = tiny_text_width(info);
+    draw_tiny_text565(B, info, LC - iw / 2, 48, C(P_WHITE));
+
+    /* 1. Left 74x58 REPLAY Button (x=38..112, y=76..134) */
+    draw_pill565(B, 38, 76, 74, 58, rgb565(22, 124, 72), C(P_GOLD), rgb565(126, 246, 176), true);
+    /* Crisp big Play Triangle icon centered at (75, 97) */
+    for (int col = 0; col < 10; col++) {
+        int hh = 9 - (col * 9) / 10;
+        if (hh < 1) hh = 1;
+        fill_rect565(B, 71 + col, 97 - hh, 1, hh * 2 + 1, C(P_WHITE));
+    }
+    int rw = text_width("REPLAY", 1);
+    draw_text_outline565(B, "REPLAY", 75 - rw / 2, 114, C(P_WHITE), C(P_INK), 1);
+
+    /* 2. Right 74x58 DELETE Button (x=120..194, y=76..134) */
+    draw_pill565(B, 120, 76, 74, 58, rgb565(138, 28, 44), C(P_RED), rgb565(246, 134, 146), true);
+    /* Crisp Trash-Can icon centered at (157, 97) */
+    fill_rect565(B, 152, 87, 10, 2, C(P_WHITE)); /* lid handle */
+    fill_rect565(B, 148, 89, 18, 3, C(P_WHITE)); /* lid bar */
+    fill_rect565(B, 150, 93, 14, 14, C(P_WHITE)); /* bin body */
+    fill_rect565(B, 153, 95, 2, 10, rgb565(138, 28, 44)); /* slot 1 */
+    fill_rect565(B, 156, 95, 2, 10, rgb565(138, 28, 44)); /* slot 2 */
+    fill_rect565(B, 159, 95, 2, 10, rgb565(138, 28, 44)); /* slot 3 */
+    int dw = text_width("DELETE", 1);
+    draw_text_outline565(B, "DELETE", 157 - dw / 2, 114, C(P_WHITE), C(P_INK), 1);
+
+    /* 3. Bottom-Center 104x52 BACK Button (x=64..168, y=146..198) */
+    draw_pill565(B, 64, 146, 104, 52, rgb565(42, 48, 86), C(P_PANEL_EDGE), rgb565(126, 138, 198), true);
+    int bw = text_width("BACK", 1);
+    draw_text_outline565(B, "BACK", LC - bw / 2, 168, C(P_WHITE), C(P_INK), 1);
+}
+
 /* Helper: draw a crisp >=62x50 visual category tile inside the Avatar Parts Picker */
 static void draw_part_tile(const band_t *B, int x, int y, int w, int h,
                            const char *title, const char *val,
@@ -487,32 +633,34 @@ void draw_avatar(const band_t *B)
         draw_label_outline565(B, p1 ? "EDIT PART 1/2" : "EDIT PART 2/2", 16, C(P_GOLD), C(P_INK), 1);
 
         av_trait_t cur = (av_trait_t)(L.av_cat % AV_TR_COUNT);
+        bool is_pet = cart_avatar_is_pet(&L.av_edit);
         if (p1) {
-            /* Row A (y=40..90): SKIN (72x50) | HAIR (72x50) */
-            draw_part_tile(B, 41, 40, 72, 50, "SKIN", cart_av_skin_label(L.av_edit.skin),
+            /* Row A (y=40..90): SKIN/MUZZLE (72x50) | HAIR/BREED (72x50) */
+            draw_part_tile(B, 41, 40, 72, 50, is_pet ? "MUZZLE" : "SKIN", cart_av_skin_label(L.av_edit.skin),
                            cart_av_skin_tone_rgb565(L.av_edit.skin, 1),
                            cart_av_skin_tone_rgb565(L.av_edit.skin, 0), cur == AV_TR_SKIN);
-            draw_part_tile(B, 119, 40, 72, 50, "HAIR", cart_av_hair_label(L.av_edit.hair_style),
+            draw_part_tile(B, 119, 40, 72, 50, is_pet ? "BREED" : "HAIR",
+                           is_pet ? cart_av_pet_label(L.av_edit.hair_style) : cart_av_hair_label(L.av_edit.hair_style),
                            rgb565(56, 42, 118), rgb565(146, 128, 224), cur == AV_TR_HAIR);
-            /* Row B (y=94..144): H.COL (62x50) | HAT (62x50) | OUTFIT (62x50) */
-            draw_part_tile(B, 18, 94, 62, 50, "H.COL", cart_av_hcol_label(L.av_edit.hair_color),
+            /* Row B (y=94..144): H.COL/FUR (62x50) | HAT (62x50) | OUTFIT/COLLAR (62x50) */
+            draw_part_tile(B, 18, 94, 62, 50, is_pet ? "FUR" : "H.COL", cart_av_hcol_label(L.av_edit.hair_color),
                            cart_av_hair_tone_rgb565(L.av_edit.hair_color, 1),
                            cart_av_hair_tone_rgb565(L.av_edit.hair_color, 0), cur == AV_TR_HCOL);
             draw_part_tile(B, 85, 94, 62, 50, "HAT", cart_av_acc_label(L.av_edit.accessory),
                            rgb565(28, 88, 102), rgb565(104, 206, 224), cur == AV_TR_ACC);
-            draw_part_tile(B, 152, 94, 62, 50, "OUTFIT", cart_av_outfit_label(L.av_edit.outfit),
+            draw_part_tile(B, 152, 94, 62, 50, is_pet ? "COLLAR" : "OUTFIT", cart_av_outfit_label(L.av_edit.outfit),
                            cart_av_outfit_tone_rgb565(L.av_edit.outfit, 1),
                            cart_av_outfit_tone_rgb565(L.av_edit.outfit, 0), cur == AV_TR_OUTFIT);
         } else {
-            /* Row A (y=40..90): BODY (72x50) | GENDER (72x50) */
-            draw_part_tile(B, 41, 40, 72, 50, "BODY", cart_av_body_label(L.av_edit.body),
+            /* Row A (y=40..90): BODY/SIZE (72x50) | GENDER/TYPE (72x50) */
+            draw_part_tile(B, 41, 40, 72, 50, is_pet ? "SIZE" : "BODY", cart_av_body_label(L.av_edit.body),
                            rgb565(42, 68, 126), rgb565(118, 158, 232), cur == AV_TR_BODY);
-            draw_part_tile(B, 119, 40, 72, 50, "GENDER", cart_av_gender_label(L.av_edit.gender),
+            draw_part_tile(B, 119, 40, 72, 50, is_pet ? "TYPE" : "GENDER", cart_av_gender_label(L.av_edit.gender),
                            rgb565(108, 42, 122), rgb565(212, 124, 228), cur == AV_TR_GEN);
             /* Row B (y=94..144): AGE (62x50) | PRESET (62x50) | NAME (62x50) */
             draw_part_tile(B, 18, 94, 62, 50, "AGE", cart_av_age_label(L.av_edit.age),
                            rgb565(34, 96, 86), rgb565(112, 210, 192), cur == AV_TR_AGE);
-            draw_part_tile(B, 85, 94, 62, 50, "PRESET", cart_av_demo_label(L.av_edit.demo),
+            draw_part_tile(B, 85, 94, 62, 50, "PRESET", cart_av_preset_label(&L.av_edit),
                            rgb565(126, 74, 34), rgb565(228, 168, 102), cur == AV_TR_DEMO);
             draw_part_tile(B, 152, 94, 62, 50, "NAME", L.av_edit.name,
                            rgb565(24, 114, 68), rgb565(118, 232, 158), false);
@@ -566,10 +714,10 @@ void draw_avatar(const band_t *B)
     fill_oval565(B, LC, 76, 23, 4, rgb565(146, 38, 122));
     shade_oval565(B, LC, 76, 17, 3, 124);
 
-    /* HUGE 2x (48x60 px) 3-Tone Outlined HD-2D JRPG Avatar centered at (LC-24, 19)! */
+    /* HUGE Native 48x60 Anime 16-Bit JRPG Avatar centered at (LC-24, 19)! */
     uint8_t anim_slot = (uint8_t)(((int)(L.t * 3.0f)) % 10);
     uint8_t wph = (anim_slot == 9) ? 3 : ((anim_slot == 3) ? 1 : ((anim_slot == 4) ? 2 : 0));
-    draw_avatar_sprite(B, &L.av_edit, LC - CART_AVATAR_W, 19, L.av_preview_dir, wph, 2);
+    draw_avatar_sprite(B, &L.av_edit, LC - CART_AVATAR_W / 2, 19, L.av_preview_dir, wph, 1);
 
     /* --- ROW 1 (y=83..133, h=50): HORIZONTALLY ALIGNED VALUE SELECTOR BAR! --- */
     /* Left 52x50 < button (x=15..67) | Center 90x50 Trait+Value Card (x=71..161) | Right 52x50 > button (x=165..217) */
@@ -593,15 +741,18 @@ void draw_avatar(const band_t *B)
     bool has_swatch = false;
     uint16_t sw_md = rgb565(32, 34, 72), sw_hi = rgb565(98, 108, 168);
 
+    bool is_pet = cart_avatar_is_pet(&L.av_edit);
     switch (tr) {
-    case AV_TR_DEMO:
+    case AV_TR_DEMO: {
         cat_lbl = "PRESET";
-        val_lbl = cart_av_demo_label(L.av_edit.demo);
-        tot_n = AV_DEMO_COUNT - 1;
-        cur_i = (L.av_edit.demo < tot_n) ? (int)L.av_edit.demo + 1 : 0;
+        val_lbl = cart_av_preset_label(&L.av_edit);
+        tot_n = cart_av_preset_count();
+        int pidx = cart_av_preset_index(&L.av_edit);
+        cur_i = (pidx >= 0) ? pidx + 1 : 0;
         break;
+    }
     case AV_TR_SKIN:
-        cat_lbl = "SKIN TONE";
+        cat_lbl = is_pet ? "MUZZLE" : "SKIN TONE";
         val_lbl = cart_av_skin_label(L.av_edit.skin);
         cur_i = (int)L.av_edit.skin + 1; tot_n = AV_SKIN_COUNT;
         has_swatch = true;
@@ -609,12 +760,12 @@ void draw_avatar(const band_t *B)
         sw_md = cart_av_skin_tone_rgb565(L.av_edit.skin, 1);
         break;
     case AV_TR_HAIR:
-        cat_lbl = "HAIR STYLE";
-        val_lbl = cart_av_hair_label(L.av_edit.hair_style);
-        cur_i = (int)L.av_edit.hair_style + 1; tot_n = AV_HAIR_COUNT;
+        cat_lbl = is_pet ? "BREED" : "HAIR STYLE";
+        val_lbl = is_pet ? cart_av_pet_label(L.av_edit.hair_style) : cart_av_hair_label(L.av_edit.hair_style);
+        cur_i = (int)L.av_edit.hair_style + 1; tot_n = is_pet ? AV_PET_COUNT : AV_HAIR_COUNT;
         break;
     case AV_TR_HCOL:
-        cat_lbl = "HAIR COLOR";
+        cat_lbl = is_pet ? "FUR COLOR" : "HAIR COLOR";
         val_lbl = cart_av_hcol_label(L.av_edit.hair_color);
         cur_i = (int)L.av_edit.hair_color + 1; tot_n = AV_HCOL_COUNT;
         has_swatch = true;
@@ -622,12 +773,12 @@ void draw_avatar(const band_t *B)
         sw_md = cart_av_hair_tone_rgb565(L.av_edit.hair_color, 1);
         break;
     case AV_TR_BODY:
-        cat_lbl = "BODY";
+        cat_lbl = is_pet ? "SIZE" : "BODY";
         val_lbl = cart_av_body_label(L.av_edit.body);
         cur_i = (int)L.av_edit.body + 1; tot_n = AV_BODY_COUNT;
         break;
     case AV_TR_GEN:
-        cat_lbl = "GENDER";
+        cat_lbl = is_pet ? "TYPE" : "GENDER";
         val_lbl = cart_av_gender_label(L.av_edit.gender);
         cur_i = (int)L.av_edit.gender + 1; tot_n = AV_GEN_COUNT;
         break;
@@ -637,7 +788,7 @@ void draw_avatar(const band_t *B)
         cur_i = (int)L.av_edit.age + 1; tot_n = AV_AGE_COUNT;
         break;
     case AV_TR_OUTFIT:
-        cat_lbl = "OUTFIT";
+        cat_lbl = is_pet ? "COLLAR" : "OUTFIT";
         val_lbl = cart_av_outfit_label(L.av_edit.outfit);
         cur_i = (int)L.av_edit.outfit + 1; tot_n = AV_OUTFIT_COUNT;
         has_swatch = true;
@@ -898,8 +1049,8 @@ void draw_map(const band_t *B)
     /* Live remote players (up to 9!) */
     for (int i = 0; i < PARK_MAX_PLAYERS - 1; i++) {
         if (!L.park.peers[i].active) continue;
-        int px = rx0 + (int)(L.park.peers[i].x * sc + 0.5f);
-        int py = ry0 + (int)(L.park.peers[i].y * sc + 0.5f);
+        int px = rx0 + (int)(lib_peer_world_x(&L.park.peers[i]) * sc + 0.5f);
+        int py = ry0 + (int)(lib_peer_world_y(&L.park.peers[i]) * sc + 0.5f);
         fill_circle565(B, px, py, 2, L.park.peers[i].in_my_party ? C(P_PINK) : C(P_CYAN));
     }
 

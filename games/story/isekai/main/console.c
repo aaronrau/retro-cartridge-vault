@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cartlib.h"
+#include "cart_voice.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_heap_caps.h"
@@ -93,7 +94,9 @@ static void run_cmd(char *line)
         game_post_simple(EV_PWR_TAP, 0, 0);
     } else if (sscanf(line, "mp %d", &a) == 1) {
         game_post_simple(EV_CMD_MP, a, 0);
-    } else if (!strcmp(line, "library")) {
+    } else if (!strcmp(line, "ptt") || !strcmp(line, "ptt test")) {
+        cart_voice_send_test();
+    } else if (!strcmp(line, "library") || !strcmp(line, "lobby")) {
         game_save_now();
         cartlib_return_to_library();
     }

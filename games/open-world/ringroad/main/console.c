@@ -15,6 +15,7 @@
 #include "audio.h"
 #include "board.h"
 #include "cartlib.h"
+#include "cart_voice.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_heap_caps.h"
@@ -89,7 +90,9 @@ static void run(char *line)
         ESP_LOGW(TAG, "fields: cash mult heat job steer sound car wipe god");
     } else if (sscanf(line, "warp %f %f", &f[0], &f[1]) == 2) {
         game_post_simple(EV_WARP, (int)f[0], (int)f[1]);
-    } else if (!strcmp(line, "library")) {
+    } else if (!strcmp(line, "ptt") || !strcmp(line, "ptt test")) {
+        cart_voice_send_test();
+    } else if (!strcmp(line, "library") || !strcmp(line, "lobby")) {
         cartlib_return_to_library();
     } else if (!strcmp(line, "ver")) {
         ESP_LOGI(TAG, "ringroad v%s", cartlib_running_version());

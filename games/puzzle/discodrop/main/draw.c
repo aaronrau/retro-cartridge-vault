@@ -674,7 +674,7 @@ static void draw_pause_overlay(const band_t *B)
         VOL[D.save.vol_mode % 3],
         D.save.gyro_on ? "CTRL: GYRO" : "CTRL: TOUCH",
         "RESTART",
-        "LIBRARY",
+        "LOBBY",
     };
     uint8_t cols[6] = {C_LIME, C_PINK, C_CYAN, C_GOLD, C_ORANGE, C_SILVER};
     for (int i = 0; i < 6; i++) {

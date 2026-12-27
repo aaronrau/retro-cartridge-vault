@@ -11,10 +11,23 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "net_esp.h"
 #include "park_net_esp.h"
+#include "cart_voice_codec.h"
 
-static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static StaticSemaphore_t s_mtx_buf;
+static SemaphoreHandle_t s_mtx = NULL;
+static portMUX_TYPE      s_init_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static inline void ensure_mtx(void)
+{
+    if (!s_mtx) {
+        portENTER_CRITICAL(&s_init_mux);
+        if (!s_mtx) s_mtx = xSemaphoreCreateRecursiveMutexStatic(&s_mtx_buf);
+        portEXIT_CRITICAL(&s_init_mux);
+    }
+}
 
 void plat_log(const char *fmt, ...)
 {
@@ -28,8 +41,15 @@ void plat_log(const char *fmt, ...)
 
 void plat_sfx(sfx_t s) { audio_sfx(s); }
 void plat_set_volume_mode(int mode) { audio_set_mode(mode); }
-void plat_lock(void) { portENTER_CRITICAL(&s_lock); }
-void plat_unlock(void) { portEXIT_CRITICAL(&s_lock); }
+void plat_lock(void)
+{
+    ensure_mtx();
+    xSemaphoreTakeRecursive(s_mtx, portMAX_DELAY);
+}
+void plat_unlock(void)
+{
+    if (s_mtx) xSemaphoreGiveRecursive(s_mtx);
+}
 void *plat_psram_calloc(size_t n, size_t sz)
 {
     void *p = heap_caps_calloc(n, sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -60,6 +80,22 @@ void plat_avatar_save(const cart_avatar_t *in) { cartlib_set_avatar(in); }
 uint16_t plat_node_id(void) { return cartlib_node_id(); }
 void plat_park_notify(const park_link_t *pl) { park_net_esp_notify_state(pl); }
 void plat_park_request_relay(void) { park_net_esp_request_relay_now(); }
+
+void plat_ptt_start(void) { audio_ptt_start(); }
+void plat_ptt_stop_and_send(const park_link_t *pl)
+{
+    (void)pl;
+    uint8_t *buf = heap_caps_malloc(VOICE_MAX_ADPCM, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) buf = malloc(VOICE_MAX_ADPCM);
+    size_t n = audio_ptt_stop(buf, buf ? VOICE_MAX_ADPCM : 0);
+    if (buf && n > 0) {
+        park_net_esp_send_voice(buf, n);
+    }
+    free(buf);
+}
+uint8_t plat_ptt_level(void) { return audio_ptt_level(); }
+void    plat_voice_replay(void) { (void)audio_voice_replay(); }
+void    plat_voice_delete(void) { audio_voice_delete(); }
 
 void plat_party_handoff_save(const park_link_t *pl, const char *game_id)
 {

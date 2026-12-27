@@ -14,8 +14,12 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
+#include "esp_memory_utils.h"
 #include "esp_rom_sys.h"
 #include "esp_sleep.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = "board";
 
@@ -28,6 +32,20 @@ static void *s_flush_ctx;
 static esp_codec_dev_handle_t s_spk, s_mic;
 static int s_volume = 70;
 static volatile bool s_powering_off = false;
+
+/* Shared Push-to-Talk speech-bubble overlay state */
+static volatile int      s_vov_mode = 0;
+static volatile uint8_t  s_vov_level = 0;
+static volatile uint32_t s_vov_gen = 0;
+static volatile int64_t  s_vov_pulse_us = 0;
+static char              s_vov_name[12] = "";
+
+/* Cooperative audio I2S shim (clean speaker takeover during PTT playback + passive mic tap) */
+static const audio_codec_data_if_t *s_real_data_if = NULL;
+static void *volatile               s_voice_owner = NULL;
+static board_mic_tap_cb_t volatile  s_mic_tap_cb = NULL;
+static void *volatile               s_mic_tap_owner = NULL;
+static volatile int64_t             s_ext_mic_last_us = 0;
 
 /* ---------------------------------------------------------------- PMU (AXP2101) */
 
@@ -292,9 +310,215 @@ esp_err_t board_display_init(size_t max_strip_bytes, board_flush_done_cb_t done_
     return ESP_OK;
 }
 
+/* ---------------------------------------------------------------- voice speech-bubble overlay */
+
+static inline uint16_t vov_be565(uint8_t r, uint8_t g, uint8_t b)
+{
+    uint16_t v = (uint16_t)(((r & 0xF8u) << 8) | ((g & 0xFCu) << 3) | (b >> 3));
+    return (uint16_t)((v >> 8) | (v << 8));
+}
+
+/* Compact 5x7 uppercase ASCII bitmap font (columns 0..4, bit 0 = top row, bit 6 = bottom row) */
+static void vov_glyph5x7(char c, uint8_t out[5])
+{
+    static const uint8_t AZ[26][5] = {
+        {0x7E,0x11,0x11,0x11,0x7E}, {0x7F,0x49,0x49,0x49,0x36}, {0x3E,0x41,0x41,0x41,0x22}, /* A B C */
+        {0x7F,0x41,0x41,0x22,0x1C}, {0x7F,0x49,0x49,0x49,0x41}, {0x7F,0x09,0x09,0x09,0x01}, /* D E F */
+        {0x3E,0x41,0x49,0x49,0x7A}, {0x7F,0x08,0x08,0x08,0x7F}, {0x00,0x41,0x7F,0x41,0x00}, /* G H I */
+        {0x20,0x40,0x41,0x3F,0x01}, {0x7F,0x08,0x14,0x22,0x41}, {0x7F,0x40,0x40,0x40,0x40}, /* J K L */
+        {0x7F,0x02,0x0C,0x02,0x7F}, {0x7F,0x04,0x08,0x10,0x7F}, {0x3E,0x41,0x41,0x41,0x3E}, /* M N O */
+        {0x7F,0x09,0x09,0x09,0x06}, {0x3E,0x41,0x51,0x21,0x5E}, {0x7F,0x09,0x19,0x29,0x46}, /* P Q R */
+        {0x46,0x49,0x49,0x49,0x31}, {0x01,0x01,0x7F,0x01,0x01}, {0x3F,0x40,0x40,0x40,0x3F}, /* S T U */
+        {0x1F,0x20,0x40,0x20,0x1F}, {0x3F,0x40,0x38,0x40,0x3F}, {0x63,0x14,0x08,0x14,0x63}, /* V W X */
+        {0x07,0x08,0x70,0x08,0x07}, {0x61,0x51,0x49,0x45,0x43},                             /* Y Z */
+    };
+    static const uint8_t DIG[10][5] = {
+        {0x3E,0x51,0x49,0x45,0x3E}, {0x00,0x42,0x7F,0x40,0x00}, {0x42,0x61,0x51,0x49,0x46}, /* 0 1 2 */
+        {0x21,0x41,0x45,0x4B,0x31}, {0x18,0x14,0x12,0x7F,0x10}, {0x27,0x45,0x45,0x45,0x39}, /* 3 4 5 */
+        {0x3C,0x4A,0x49,0x49,0x30}, {0x01,0x71,0x09,0x05,0x03}, {0x36,0x49,0x49,0x49,0x36}, /* 6 7 8 */
+        {0x06,0x49,0x49,0x29,0x1E},                                                         /* 9 */
+    };
+    if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+    if (c >= 'A' && c <= 'Z') { memcpy(out, AZ[c - 'A'], 5); return; }
+    if (c >= '0' && c <= '9') { memcpy(out, DIG[c - '0'], 5); return; }
+    memset(out, 0, 5);
+    if (c == '!') { out[2] = 0x5F; }
+    else if (c == '-') { out[1] = out[2] = out[3] = 0x08; }
+    else if (c == '_') { out[0] = out[1] = out[2] = out[3] = out[4] = 0x40; }
+    else if (c == '.') { out[2] = 0x60; }
+}
+
+static inline void vov_putpx(uint16_t *buf, int x0, int y0, int w, int h, int sx, int sy, uint16_t col)
+{
+    int dx = sx - x0, dy = sy - y0;
+    if ((unsigned)dx < (unsigned)w && (unsigned)dy < (unsigned)h) {
+        buf[dy * w + dx] = col;
+    }
+}
+
+static void vov_fill_rect(uint16_t *buf, int x0, int y0, int w, int h, int rx0, int ry0, int rx1, int ry1, uint16_t col)
+{
+    int ax0 = rx0 < x0 ? x0 : rx0;
+    int ay0 = ry0 < y0 ? y0 : ry0;
+    int ax1 = rx1 > x0 + w ? x0 + w : rx1;
+    int ay1 = ry1 > y0 + h ? y0 + h : ry1;
+    for (int y = ay0; y < ay1; y++) {
+        uint16_t *row = buf + (y - y0) * w;
+        for (int x = ax0; x < ax1; x++) row[x - x0] = col;
+    }
+}
+
+static void vov_composite_strip(int x0, int y0, int x1, int y1, uint16_t *buf)
+{
+    /* Rounded speech bubble in top circular safe arc: x=148..318, y=40..84 + tail y=84..94 */
+    const int BX0 = 148, BX1 = 318, BY0 = 40, BY1 = 84, TAIL_Y1 = 94;
+    int mode = s_vov_mode;
+    if (mode == 0) return;
+    if (x1 <= BX0 || x0 >= BX1 || y1 <= BY0 || y0 >= TAIL_Y1) return;
+
+    int w = x1 - x0, h = y1 - y0;
+    uint16_t c_ink = vov_be565(18, 14, 34);
+    uint16_t c_rim = (mode == 1) ? vov_be565(255, 86, 102)
+                   : (mode == 2) ? vov_be565(64, 240, 176)
+                                 : vov_be565(255, 214, 72);
+    uint16_t c_bg  = (mode == 3) ? vov_be565(255, 248, 232) : vov_be565(22, 28, 52);
+    uint16_t c_txt = (mode == 3) ? vov_be565(20, 22, 46)
+                   : (mode == 2) ? vov_be565(96, 255, 198)
+                                 : vov_be565(255, 255, 255);
+
+    /* 1. Rounded pill body (8px chamfered corners) */
+    int cy0 = BY0 < y0 ? y0 : BY0;
+    int cy1 = BY1 > y1 ? y1 : BY1;
+    for (int sy = cy0; sy < cy1; sy++) {
+        int dy_edge = (sy - BY0 < BY1 - 1 - sy) ? (sy - BY0) : (BY1 - 1 - sy);
+        int inset = (dy_edge < 8) ? (8 - dy_edge) : 0;
+        if (inset > 6) inset = 6;
+        int lx0 = BX0 + inset, lx1 = BX1 - inset;
+        int sx0 = lx0 < x0 ? x0 : lx0;
+        int sx1 = lx1 > x1 ? x1 : lx1;
+        uint16_t *row = buf + (sy - y0) * w;
+        for (int sx = sx0; sx < sx1; sx++) {
+            int dx_edge = (sx - lx0 < lx1 - 1 - sx) ? (sx - lx0) : (lx1 - 1 - sx);
+            int d = (dx_edge < dy_edge) ? dx_edge : dy_edge;
+            uint16_t col = (d < 2) ? c_ink : (d < 4) ? c_rim : c_bg;
+            row[sx - x0] = col;
+        }
+    }
+
+    /* 2. Speech-bubble downward pointer tail (centered at x=233, y=84..94) */
+    if (mode == 3 || mode == 1) {
+        int ty0 = BY1 < y0 ? y0 : BY1;
+        int ty1 = TAIL_Y1 > y1 ? y1 : TAIL_Y1;
+        for (int sy = ty0; sy < ty1; sy++) {
+            int hw = TAIL_Y1 - sy;
+            int lx0 = 233 - hw, lx1 = 233 + hw + 1;
+            int sx0 = lx0 < x0 ? x0 : lx0;
+            int sx1 = lx1 > x1 ? x1 : lx1;
+            uint16_t *row = buf + (sy - y0) * w;
+            for (int sx = sx0; sx < sx1; sx++) {
+                int d = (sx - lx0 < lx1 - 1 - sx) ? (sx - lx0) : (lx1 - 1 - sx);
+                row[sx - x0] = (d < 2) ? c_ink : (d < 4) ? c_rim : c_bg;
+            }
+        }
+    }
+
+    /* 3. Left status icon (x=158..190, y=50..74) */
+    int phase = (int)((esp_timer_get_time() / 160000LL) % 3);
+    if (mode == 3) {
+        /* Crisp speaker horn + animated 3-arc soundwaves */
+        uint16_t c_spk = vov_be565(34, 42, 78);
+        uint16_t c_wv  = vov_be565(24, 168, 224);
+        vov_fill_rect(buf, x0, y0, w, h, 160, 58, 167, 67, c_spk);
+        for (int k = 0; k < 6; k++) {
+            vov_fill_rect(buf, x0, y0, w, h, 167 + k, 58 - k, 168 + k, 67 + k, c_spk);
+        }
+        if (phase >= 0) vov_fill_rect(buf, x0, y0, w, h, 176, 58, 179, 67, c_wv);
+        if (phase >= 1) vov_fill_rect(buf, x0, y0, w, h, 181, 54, 184, 71, c_wv);
+        if (phase >= 2) vov_fill_rect(buf, x0, y0, w, h, 186, 51, 189, 74, c_wv);
+    } else if (mode == 1) {
+        /* Red live mic dot + 4 reactive equalizer level bars */
+        uint16_t c_dot = (phase == 0) ? vov_be565(255, 64, 80) : vov_be565(255, 130, 140);
+        vov_fill_rect(buf, x0, y0, w, h, 160, 56, 172, 68, c_dot);
+        int lvl = (int)s_vov_level;
+        for (int b = 0; b < 4; b++) {
+            int bh = 4 + ((lvl * (b + 2)) >> 6);
+            if (bh > 18) bh = 18;
+            uint16_t bc = (b < 2) ? vov_be565(72, 240, 150) : vov_be565(255, 214, 72);
+            vov_fill_rect(buf, x0, y0, w, h, 175 + b * 4, 71 - bh, 178 + b * 4, 71, bc);
+        }
+    } else {
+        /* Mint checkmark */
+        uint16_t c_ok = vov_be565(64, 240, 176);
+        for (int k = 0; k < 5; k++) vov_fill_rect(buf, x0, y0, w, h, 162 + k, 62 + k, 165 + k, 65 + k, c_ok);
+        for (int k = 0; k < 10; k++) vov_fill_rect(buf, x0, y0, w, h, 167 + k, 66 - k, 170 + k, 69 - k, c_ok);
+    }
+
+    /* 4. Right label text at 2x scale (10x14 px per char, max 9 chars) */
+    char label[12];
+    if (mode == 1)      snprintf(label, sizeof(label), "TALKING");
+    else if (mode == 2) snprintf(label, sizeof(label), "SENT!");
+    else                snprintf(label, sizeof(label), "%.9s", s_vov_name[0] ? s_vov_name : "VOICE");
+
+    int len = (int)strlen(label);
+    if (len > 9) len = 9;
+    int tx = 196;
+    int ty = 55;
+    for (int ci = 0; ci < len; ci++) {
+        uint8_t cols[5];
+        vov_glyph5x7(label[ci], cols);
+        for (int cx = 0; cx < 5; cx++) {
+            uint8_t bits = cols[cx];
+            for (int cy = 0; cy < 7; cy++) {
+                if (bits & (1u << cy)) {
+                    int px = tx + cx * 2;
+                    int py = ty + cy * 2;
+                    vov_putpx(buf, x0, y0, w, h, px,     py,     c_txt);
+                    vov_putpx(buf, x0, y0, w, h, px + 1, py,     c_txt);
+                    vov_putpx(buf, x0, y0, w, h, px,     py + 1, c_txt);
+                    vov_putpx(buf, x0, y0, w, h, px + 1, py + 1, c_txt);
+                }
+            }
+        }
+        tx += 12;
+    }
+}
+
+void board_voice_set_overlay(int mode, const char *name, uint8_t level)
+{
+    bool changed = (s_vov_mode != mode) || (mode == 1 && ((s_vov_level >> 4) != (level >> 4)));
+    if (name) {
+        if (strncmp(s_vov_name, name, sizeof(s_vov_name) - 1) != 0) changed = true;
+        snprintf(s_vov_name, sizeof(s_vov_name), "%.10s", name);
+    } else if (s_vov_name[0]) {
+        s_vov_name[0] = '\0';
+        changed = true;
+    }
+    s_vov_level = level;
+    s_vov_mode = mode;
+    if (changed) {
+        s_vov_pulse_us = esp_timer_get_time();
+        s_vov_gen++;
+    }
+}
+
+uint32_t board_voice_overlay_gen(void)
+{
+    if (s_vov_mode == 3 || s_vov_mode == 1) {
+        int64_t now = esp_timer_get_time();
+        if (now - s_vov_pulse_us >= 160000LL) {
+            s_vov_pulse_us = now;
+            s_vov_gen++;
+        }
+    }
+    return s_vov_gen;
+}
+
 esp_err_t board_display_draw(int x0, int y0, int x1, int y1, const void *pixels)
 {
     if (s_powering_off) return ESP_OK;
+    if (s_vov_mode != 0 && pixels && esp_ptr_in_dram(pixels)) {
+        vov_composite_strip(x0, y0, x1, y1, (uint16_t *)pixels);
+    }
     return esp_lcd_panel_draw_bitmap(s_panel, x0, y0, x1, y1, pixels);
 }
 
@@ -308,8 +532,85 @@ void board_display_brightness(uint8_t level)
 
 /* ---------------------------------------------------------------- audio */
 
+static int shim_open(const audio_codec_data_if_t *h, void *cfg, int sz)
+{
+    (void)h;
+    return s_real_data_if->open ? s_real_data_if->open(s_real_data_if, cfg, sz) : ESP_CODEC_DEV_OK;
+}
+static bool shim_is_open(const audio_codec_data_if_t *h)
+{
+    (void)h;
+    return s_real_data_if->is_open ? s_real_data_if->is_open(s_real_data_if) : true;
+}
+static int shim_enable(const audio_codec_data_if_t *h, esp_codec_dev_type_t t, bool en)
+{
+    (void)h;
+    return s_real_data_if->enable ? s_real_data_if->enable(s_real_data_if, t, en) : ESP_CODEC_DEV_OK;
+}
+static int shim_set_fmt(const audio_codec_data_if_t *h, esp_codec_dev_type_t t, esp_codec_dev_sample_info_t *fs)
+{
+    (void)h;
+    return s_real_data_if->set_fmt ? s_real_data_if->set_fmt(s_real_data_if, t, fs) : ESP_CODEC_DEV_OK;
+}
+static int shim_read(const audio_codec_data_if_t *h, uint8_t *data, int size)
+{
+    (void)h;
+    int rc = s_real_data_if->read(s_real_data_if, data, size);
+    if (rc == ESP_CODEC_DEV_OK && data && size >= 4) {
+        void *cur = (void *)xTaskGetCurrentTaskHandle();
+        if (cur != s_mic_tap_owner) {
+            s_ext_mic_last_us = esp_timer_get_time();
+            board_mic_tap_cb_t cb = s_mic_tap_cb;
+            if (cb) cb((const int16_t *)data, size / 4);
+        }
+    }
+    return rc;
+}
+static int shim_write(const audio_codec_data_if_t *h, uint8_t *data, int size)
+{
+    (void)h;
+    void *owner = s_voice_owner;
+    if (owner && (void *)xTaskGetCurrentTaskHandle() != owner) {
+        int ms = size / 64; /* 16 kHz stereo 16-bit = 64 bytes/ms */
+        if (ms < 10) ms = 10;
+        vTaskDelay(pdMS_TO_TICKS(ms));
+        return ESP_CODEC_DEV_OK;
+    }
+    return s_real_data_if->write(s_real_data_if, data, size);
+}
+static int shim_close(const audio_codec_data_if_t *h)
+{
+    (void)h;
+    return s_real_data_if->close ? s_real_data_if->close(s_real_data_if) : ESP_CODEC_DEV_OK;
+}
+
+static const audio_codec_data_if_t s_shim_data_if = {
+    .open    = shim_open,
+    .is_open = shim_is_open,
+    .enable  = shim_enable,
+    .set_fmt = shim_set_fmt,
+    .read    = shim_read,
+    .write   = shim_write,
+    .close   = shim_close,
+};
+
+void board_audio_set_voice_owner(void *task_handle) { s_voice_owner = task_handle; }
+
+void board_audio_set_mic_tap(board_mic_tap_cb_t cb, void *own_task)
+{
+    s_mic_tap_owner = own_task;
+    s_mic_tap_cb = cb;
+}
+
+bool board_audio_ext_mic_active(void)
+{
+    int64_t last = s_ext_mic_last_us;
+    return last > 0 && (esp_timer_get_time() - last) < 400000LL;
+}
+
 esp_err_t board_audio_init(void)
 {
+    if (s_spk && s_mic) return ESP_OK;
     i2s_chan_handle_t tx = NULL, rx = NULL;
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chan.auto_clear = true;     /* play silence when we stop feeding the speaker */
@@ -334,8 +635,9 @@ esp_err_t board_audio_init(void)
     i2s_channel_enable(rx);
 
     audio_codec_i2s_cfg_t i2s_cfg = {.port = I2S_NUM_0, .rx_handle = rx, .tx_handle = tx};
-    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&i2s_cfg);
-    ESP_RETURN_ON_FALSE(data_if, ESP_FAIL, TAG, "i2s data if");
+    s_real_data_if = audio_codec_new_i2s_data(&i2s_cfg);
+    ESP_RETURN_ON_FALSE(s_real_data_if, ESP_FAIL, TAG, "i2s data if");
+    const audio_codec_data_if_t *data_if = &s_shim_data_if;
     const audio_codec_gpio_if_t *gpio_if = audio_codec_new_gpio();
 
     /* Speaker: ES8311 DAC -> NS4150B amp (enable on GPIO46, active high) */
@@ -379,6 +681,18 @@ esp_err_t board_audio_init(void)
     };
     ESP_RETURN_ON_FALSE(esp_codec_dev_open(s_spk, &fs) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "open spk");
     ESP_RETURN_ON_FALSE(esp_codec_dev_open(s_mic, &fs) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "open mic");
+    /* Preserve standard 0..100 (-50..0 dB) game volume curve while unlocking 101..120 (+0.5..+10 dB)
+     * ES8311 hardware DAC headroom exclusively for loud Push-to-Talk walkie-talkie playback! */
+    static esp_codec_dev_vol_map_t s_spk_vol_map[] = {
+        { .vol = 0,   .db_value = -50.0f },
+        { .vol = 100, .db_value =   0.0f },
+        { .vol = 120, .db_value =  10.0f },
+    };
+    esp_codec_dev_vol_curve_t s_spk_curve = {
+        .vol_map = s_spk_vol_map,
+        .count   = 3,
+    };
+    esp_codec_dev_set_vol_curve(s_spk, &s_spk_curve);
     esp_codec_dev_set_out_vol(s_spk, s_volume);
     esp_codec_dev_set_in_gain(s_mic, 30.0f);
     ESP_LOGI(TAG, "audio ready: %d Hz stereo 16-bit, volume %d, mic gain 30 dB", AUDIO_SAMPLE_RATE, s_volume);

@@ -1,6 +1,7 @@
 // Warp Drift Bluetooth LE multiplayer transport on ESP32-S3 (ESP-IDF NimBLE).
 // Dedicated 128-bit GATT service UUID ("WARPDRFT") so Warp Drift watches only pair with each other.
 #include "ble_mp.h"
+#include "cart_voice.h"
 
 #include <string.h>
 #include "esp_log.h"
@@ -66,6 +67,9 @@ static int64_t s_last_rssi_us;
 
 static struct ble_npl_event s_work_ev;
 static volatile bool s_work_queued;
+static const ble_uuid16_t s_cv_adv_uuid = BLE_UUID16_INIT(0xFFF0);
+static struct ble_npl_event s_cv_resume_ev;
+bool cart_voice_game_owns_ble(void) { return true; }
 
 static int gap_event_cb(struct ble_gap_event *event, void *arg);
 static void start_role(void);
@@ -96,7 +100,7 @@ static void rx_clear(void)
     portEXIT_CRITICAL(&s_mux);
 }
 
-static void set_state(plat_mp_state_t st) { s_state = (int)st; }
+static void set_state(plat_mp_state_t st) { s_state = (int)st; cart_voice_ble_set_mp_busy(st != PLAT_MP_OFF); }
 
 static void schedule_work(void)
 {
@@ -250,6 +254,9 @@ static void start_advertising(bool is_auto)
     fields.uuids128 = &s_svc_uuid;
     fields.num_uuids128 = 1;
     fields.uuids128_is_complete = 1;
+    fields.uuids16 = &s_cv_adv_uuid;
+    fields.num_uuids16 = 1;
+    fields.uuids16_is_complete = 1;
     if (is_auto) {
         fields.mfg_data = s_auto_mfg;
         fields.mfg_data_len = sizeof(s_auto_mfg);
@@ -326,6 +333,7 @@ static void stop_all_radio(void)
 static int gap_event_cb(struct ble_gap_event *event, void *arg)
 {
     (void)arg;
+    if (cart_voice_ble_handle_gap(event)) return 0;
     switch (event->type) {
     case BLE_GAP_EVENT_DISC: {
         if ((s_want_role != ROLE_JOIN && s_want_role != ROLE_AUTO) ||
@@ -484,6 +492,23 @@ static void work_cb(struct ble_npl_event *ev)
     }
 }
 
+static void cv_resume_work_cb(struct ble_npl_event *ev)
+{
+    (void)ev;
+    if (!s_synced || s_conn_handle != BLE_HS_CONN_HANDLE_NONE) return;
+    if ((s_want_role == ROLE_HOST || s_want_role == ROLE_AUTO) && !ble_gap_adv_active()) {
+        start_advertising(s_want_role == ROLE_AUTO);
+    }
+    if ((s_want_role == ROLE_JOIN || s_want_role == ROLE_AUTO) && !ble_gap_disc_active()) {
+        start_scanning(s_want_role == ROLE_AUTO);
+    }
+}
+
+static void cv_resume_cb(void)
+{
+    if (s_inited) ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &s_cv_resume_ev);
+}
+
 static void on_reset(int reason) { (void)reason; s_synced = false; }
 
 static void on_sync(void)
@@ -492,6 +517,7 @@ static void on_sync(void)
     if (ble_hs_id_infer_auto(0, &s_own_addr_type) != 0) return;
     ble_hs_id_copy_addr(s_own_addr_type, s_own_addr, NULL);
     s_synced = true;
+    cart_voice_ble_on_sync(s_own_addr_type);
     start_role();
 }
 
@@ -515,6 +541,9 @@ esp_err_t ble_mp_init(void)
     ble_svc_gap_device_name_set("WARPDRFT");
     if (ble_gatts_count_cfg(s_gatt_svcs) != 0) return ESP_FAIL;
     if (ble_gatts_add_svcs(s_gatt_svcs) != 0) return ESP_FAIL;
+    cart_voice_ble_register_gatt();
+    ble_npl_event_init(&s_cv_resume_ev, cv_resume_work_cb, NULL);
+    cart_voice_ble_set_resume_cb(cv_resume_cb);
     ble_npl_event_init(&s_work_ev, work_cb, NULL);
     s_inited = true;
     nimble_port_freertos_init(nimble_host_task);

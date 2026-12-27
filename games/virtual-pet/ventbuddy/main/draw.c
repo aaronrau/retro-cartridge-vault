@@ -1501,7 +1501,7 @@ static void draw_menu(const band_t *B)
         "CHEER TRICK!",
         "MOOD LOG",
         "RE-ZERO VOICE",
-        "LIBRARY",
+        "LOBBY",
     };
     static const uint8_t RCOLS[5] = {P_MINT, P_GOLD, P_SKY, P_LAVENDER, P_CORAL};
 

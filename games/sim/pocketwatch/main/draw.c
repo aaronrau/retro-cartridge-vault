@@ -128,7 +128,7 @@ static void draw_watchmaker_deck(const band_t *B)
     }
 
     /* Row 4 (y=326..372): Back to Library (left) | Resume (right) */
-    draw_glass_btn(B,  96, 326, 226, 372, "LIBRARY", 1, c_coral, c_coral, false);
+    draw_glass_btn(B,  96, 326, 226, 372, "LOBBY", 1, c_coral, c_coral, false);
     draw_glass_btn(B, 238, 326, 368, 372, "RESUME",  1, c_gold,  c_white, true);
 
     char perf[44];

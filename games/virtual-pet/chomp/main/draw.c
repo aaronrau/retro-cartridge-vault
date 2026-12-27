@@ -1652,7 +1652,7 @@ static void draw_panel(const band_t *B)
                      G.reset_confirm ? C_GOLD : C_RED,
                      G.reset_confirm ? "TAP TO CONFIRM!" : "NEW EGG (RESET)",
                      G.reset_confirm ? C_WHITE : C_SAY);
-        draw_btn_box(B, 26, 94, 102, 15, C_PANEL, C_GOLD, "GAME LIBRARY", C_GOLD);
+        draw_btn_box(B, 26, 94, 102, 15, C_PANEL, C_GOLD, "ARCADE LOBBY", C_GOLD);
         return;
     }
 }
