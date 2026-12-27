@@ -1,6 +1,6 @@
 {
   "library_name": "RETRO CARTRIDGE VAULT",
-  "library_version": "2.1.0",
+  "library_version": "2.1.1",
   "hardware": "Waveshare ESP32-S3-Touch-AMOLED-1.75C",
   "games": [
     {
@@ -17,8 +17,8 @@
       "shell_dark": "#921a24",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 807968,
-      "sha256": "2338d2688d4a89aeb8343727f031bbe13bd4b9bdb071024384cdab8225230075",
+      "size": 809216,
+      "sha256": "425aaf7fc43b19b6dd7c0f38c85f2b37aa83bb60aa73355fe1d3e9e34aa825ae",
       "updated_at": "2026-12-26",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
@@ -117,8 +117,8 @@
       "shell_dark": "#a6750c",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 767024,
-      "sha256": "1f04cdd4241495cd5068493d006ccfbc14a9ca104570510615b705f10131975c",
+      "size": 768320,
+      "sha256": "bd3dd86993ff0fd9c4ee91e74b6566a13ae135d69147ff52732dff18d68f548e",
       "updated_at": "2026-12-26",
       "device_notes": [
         "PIXEL ART ARCADE KARTS",
@@ -191,8 +191,8 @@
       "shell_dark": "#1a4498",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 777680,
-      "sha256": "174669fdbf86b226c073b49fe5e94e813a7b8df6f482b637e5175ee83d862897",
+      "size": 778944,
+      "sha256": "683b03f9537963367a85debc91f4302583bfb4ea221ab0e8cccbe29a932894a5",
       "updated_at": "2026-12-26",
       "device_notes": [
         "ISO 3D CITY + OUTFITS",
@@ -257,8 +257,8 @@
       "shell_dark": "#1a6e3c",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 796896,
-      "sha256": "94ee1b185df60820e9bbe925455f49df8bb333116fbe3e0ce28bb21cbc487c6d",
+      "size": 798240,
+      "sha256": "7cba63ae8ff5f6b932212d0a3a5992b5d67700d07a605a6a63bb5f63c9129f32",
       "updated_at": "2026-12-26",
       "device_notes": [
         "2.5D HD-2D JRPG",
@@ -322,8 +322,8 @@
       "shell_dark": "#a64810",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 1013216,
-      "sha256": "1f4d20658517bf6b0d8e0432e449a54123524f2610ff083c120c5fe45c49f112",
+      "size": 1014176,
+      "sha256": "d82f63f5067439cfd96f130e75e8dadd7b0a86523b27d4e950e7ff61f1242a8d",
       "updated_at": "2026-12-26",
       "device_notes": [
         "DRINKS STRAW CHARGING",
@@ -397,8 +397,8 @@
       "shell_dark": "#582296",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 724240,
-      "sha256": "664251b231866d095a66f7e38d0b2d1540ace7df0a6010566e2db7e9ef59c8ed",
+      "size": 725568,
+      "sha256": "5216eaab69b7a0926f0ff389fd40432c1924e2b7da650d0d728f43b52bbbd50c",
       "updated_at": "2026-12-26",
       "device_notes": [
         "HOLD PWR = POWER OFF",
@@ -465,8 +465,8 @@
       "shell_dark": "#126c5e",
       "accent_hex": "#ffd438",
       "is_new_update": true,
-      "size": 787344,
-      "sha256": "dd5c5c6fb0e60889b2b90c1c4467517115947cea5c6021f29e5219072e5f273f",
+      "size": 788688,
+      "sha256": "fd1854dfcda5ece25448e499a07c19894dbf4dd34ffedd106a04f753d04adade",
       "updated_at": "2026-12-26",
       "device_notes": [
         "GYRO MOVE+TAP ATK+MAP",
@@ -532,8 +532,8 @@
       "shell_dark": "#147696",
       "accent_hex": "#ffd42a",
       "is_new_update": true,
-      "size": 777792,
-      "sha256": "b872773b7e7c5d30bd6258c1c6afaf2ab49b639f2a2ebfcc75b0d0016ed083a2",
+      "size": 779072,
+      "sha256": "98b2f53e28ea2d3a19f66efc274319dab163801be802bf9c22c205770515fe10",
       "updated_at": "2026-12-26",
       "device_notes": [
         "RETRO PIXEL STARSHIPS",
@@ -583,8 +583,8 @@
       "shell_dark": "#4e2286",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 766112,
-      "sha256": "1547a51dd9165446c726df2dec28762f37cb40745bf229df011e744fe6a8a675",
+      "size": 767392,
+      "sha256": "07416ab3a6b6d054fd86c9c15e9bd8b92bf086b25fac6911aefb5d308ea70b82",
       "updated_at": "2026-12-26",
       "device_notes": [
         "ISO 3D STEALTH PUZZLE",
@@ -625,8 +625,8 @@
       "shell_dark": "#a86a08",
       "accent_hex": "#fa56a4",
       "is_new_update": true,
-      "size": 931456,
-      "sha256": "6330ff2a25ccb3febe943fb77e937c67f41ae531542e72c367322f3c0de10b08",
+      "size": 932720,
+      "sha256": "bcc73230f0351796bc4d74df16c36bf83b1a54bdb3bc8761710dd0c779821d5d",
       "updated_at": "2026-12-26",
       "device_notes": [
         "16-BIT PIXEL ART ANIME",
@@ -676,8 +676,8 @@
       "shell_dark": "#1a4498",
       "accent_hex": "#40e0ec",
       "is_new_update": true,
-      "size": 783392,
-      "sha256": "bc25feea63a3109c1e61d553e7a033fc3df10edc8f37ab6d1df0707bb39971b3",
+      "size": 784528,
+      "sha256": "13248ff75328e1993f502d1bd9f5fa9435c4b22df67d3815370a52916c534942",
       "updated_at": "2026-12-26",
       "device_notes": [
         "64X64 COLORMAP+DUALCPU",
@@ -727,8 +727,8 @@
       "shell_dark": "#165c32",
       "accent_hex": "#72e8a4",
       "is_new_update": true,
-      "size": 764192,
-      "sha256": "088249ba7d58b340574dc595eee6804697cd0ce155cc525dc72c9a08678390a0",
+      "size": 765360,
+      "sha256": "c213146a0b2fc573311e48e8b4e85f8bb8b4dc107aacb1b6f1b587053cb61a9e",
       "updated_at": "2026-12-26",
       "device_notes": [
         "2X LARGER SHARP UI TEX",
@@ -778,8 +778,8 @@
       "shell_dark": "#6d148e",
       "accent_hex": "#38f5ff",
       "is_new_update": true,
-      "size": 708144,
-      "sha256": "ade1177a2b2dc5f97758752df3d2cb3d8ae9ce97f9de022d5ac25d8cdae7faa5",
+      "size": 709248,
+      "sha256": "bf2d7ddb381fdf695e513c1d8738ec3a2afb98a4cab812c8c9fe5b9cad9777cd",
       "updated_at": "2026-12-26",
       "device_notes": [
         "CIRCULAR DISCO TETRIS",
@@ -820,8 +820,8 @@
       "shell_dark": "#0d6956",
       "accent_hex": "#60ff94",
       "is_new_update": true,
-      "size": 742976,
-      "sha256": "7f04c5e162cc96a9a4e4f381dd62731ab442bf7f0f8320ea2706c2cc427a4758",
+      "size": 744288,
+      "sha256": "2ab773d46236c8fea919466ef5a09c906f1c5e9782309307a0a0482f6e883b99",
       "updated_at": "2026-12-26",
       "device_notes": [
         "2P BLE WATCH DUELS!",
@@ -862,8 +862,8 @@
       "shell_dark": "#9e4d0c",
       "accent_hex": "#52f6ff",
       "is_new_update": true,
-      "size": 751472,
-      "sha256": "2e583c2960142e75d236cd33f94a38d10714ecb1ca212eadbd68b8263fc4decc",
+      "size": 752768,
+      "sha256": "7712af2586e64d95c46f70f4ec9cdc2f1ad33cf89c9d5f5f1e2b076df67f8ba8",
       "updated_at": "2026-12-26",
       "device_notes": [
         "HAMSTER & BIRD CO-OP!",
@@ -904,8 +904,8 @@
       "shell_dark": "#167a6e",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 981872,
-      "sha256": "35d68f0ad725822867084c487ba01af4bf4ee9e03b664c761e6653ea70d64306",
+      "size": 983040,
+      "sha256": "16636b883f6e0a2554ce49038c1f351ff0b75817e34616498d1aa417382dc5e4",
       "updated_at": "2026-12-26",
       "device_notes": [
         "WAV2VEC2 DISTILLED AI ",
@@ -964,8 +964,8 @@
       "shell_dark": "#a65c14",
       "accent_hex": "#ff8fb1",
       "is_new_update": true,
-      "size": 701344,
-      "sha256": "8aeee14b44ba7d3cb4119948ed0578281a512f280588475be9d58500401c67ca",
+      "size": 702512,
+      "sha256": "7769440919f4eb73e66850c8867ddb46fb5ac8fbfbcc36881e5e0033d20e613e",
       "updated_at": "2026-12-26",
       "device_notes": [
         "SCREEN DIMMER (5 LVLS)",
@@ -1015,8 +1015,8 @@
       "shell_dark": "#163b8c",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 1569328,
-      "sha256": "8d00044e704ca3dc223507daf7a1c0c6f5c1fad929ba9cdafc0fec738760db53",
+      "size": 1570544,
+      "sha256": "6dfbd65fe776234f1cb5764f3d20eb9a7d03ee9e9284c80474446357edfd0449",
       "updated_at": "2026-12-26",
       "device_notes": [
         "TRUE NATIVE 464X464",
@@ -1057,8 +1057,8 @@
       "shell_dark": "#8f6512",
       "accent_hex": "#58a8ff",
       "is_new_update": true,
-      "size": 1182880,
-      "sha256": "02a78872c46db96487ae4d4777170dd5c8291c0c4f455668ac456201cc1588ad",
+      "size": 1183840,
+      "sha256": "d46aa2485015eeab8845031ed7d262c5ea252d699f52c501f9d70d59b3aa978b",
       "updated_at": "2026-12-26",
       "device_notes": [
         "NEW ROMA ANTIQUA THEME",
@@ -1165,8 +1165,8 @@
       "shell_dark": "#921a24",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 787088,
-      "sha256": "b99755beff4d33be295f50f450eebde78c39440bc2f93ce3c3be17fa3fa5a37c",
+      "size": 788384,
+      "sha256": "da69425d4fc06513a9624b1894960ea40ec5122c0175b96aebe37e2f3e3ba862",
       "updated_at": "2026-12-26",
       "device_notes": [
         "2P BLE VS & CO-OP!",
@@ -1207,8 +1207,8 @@
       "shell_dark": "#1a6e3c",
       "accent_hex": "#ffd63e",
       "is_new_update": true,
-      "size": 846496,
-      "sha256": "7bcb72564c36d8ab186ee621908bd98356c6f82ccb954ef981a289afd63d3235",
+      "size": 847824,
+      "sha256": "e2ddcddf5979372736ebe18023e00e31cd3c6603a089df6f7c61d107cdf8e039",
       "updated_at": "2026-12-26",
       "device_notes": [
         "FAST GYRO + 402PX NET",
@@ -1301,6 +1301,6 @@
       ]
     }
   ],
-  "library_size": 1331632,
-  "library_sha256": "73bcafbd0ea9e1cfbd4838674e596eb41e15bec9ad712531828563a560c04498"
+  "library_size": 1333104,
+  "library_sha256": "fe9e191be787a04105b8435929a2e6456a76deaa2ff9832f8edc7b327e15c0ec"
 }

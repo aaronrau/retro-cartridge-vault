@@ -19,6 +19,7 @@
 #include "esp_sleep.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 static const char *TAG = "board";
@@ -43,6 +44,8 @@ static char              s_vov_name[12] = "";
 /* Cooperative audio I2S shim (clean speaker takeover during PTT playback + passive mic tap) */
 static const audio_codec_data_if_t *s_real_data_if = NULL;
 static void *volatile               s_voice_owner = NULL;
+static StaticSemaphore_t            s_spk_mtx_buf;
+static SemaphoreHandle_t            s_spk_mtx = NULL;
 static board_mic_tap_cb_t volatile  s_mic_tap_cb = NULL;
 static void *volatile               s_mic_tap_owner = NULL;
 static volatile int64_t             s_ext_mic_last_us = 0;
@@ -576,7 +579,10 @@ static int shim_write(const audio_codec_data_if_t *h, uint8_t *data, int size)
         vTaskDelay(pdMS_TO_TICKS(ms));
         return ESP_CODEC_DEV_OK;
     }
-    return s_real_data_if->write(s_real_data_if, data, size);
+    if (s_spk_mtx) xSemaphoreTake(s_spk_mtx, portMAX_DELAY);
+    int rc = s_real_data_if->write(s_real_data_if, data, size);
+    if (s_spk_mtx) xSemaphoreGive(s_spk_mtx);
+    return rc;
 }
 static int shim_close(const audio_codec_data_if_t *h)
 {
@@ -594,7 +600,15 @@ static const audio_codec_data_if_t s_shim_data_if = {
     .close   = shim_close,
 };
 
-void board_audio_set_voice_owner(void *task_handle) { s_voice_owner = task_handle; }
+void board_audio_set_voice_owner(void *task_handle)
+{
+    s_voice_owner = task_handle;
+    /* Drain any in-flight game I2S DMA write atomically before voice changes DAC volume or writes! */
+    if (task_handle && s_spk_mtx) {
+        xSemaphoreTake(s_spk_mtx, portMAX_DELAY);
+        xSemaphoreGive(s_spk_mtx);
+    }
+}
 
 void board_audio_set_mic_tap(board_mic_tap_cb_t cb, void *own_task)
 {
@@ -611,6 +625,7 @@ bool board_audio_ext_mic_active(void)
 esp_err_t board_audio_init(void)
 {
     if (s_spk && s_mic) return ESP_OK;
+    if (!s_spk_mtx) s_spk_mtx = xSemaphoreCreateMutexStatic(&s_spk_mtx_buf);
     i2s_chan_handle_t tx = NULL, rx = NULL;
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chan.auto_clear = true;     /* play silence when we stop feeding the speaker */
@@ -705,7 +720,7 @@ esp_codec_dev_handle_t board_mic(void) { return s_mic; }
 void board_set_volume(int percent)
 {
     s_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent;
-    if (s_spk) {
+    if (s_spk && !s_voice_owner) {
         esp_codec_dev_set_out_vol(s_spk, s_volume);
     }
 }

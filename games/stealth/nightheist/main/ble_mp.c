@@ -100,7 +100,7 @@ static void rx_clear(void)
     portEXIT_CRITICAL(&s_mux);
 }
 
-static void set_state(plat_mp_state_t st) { s_state = (int)st; cart_voice_ble_set_mp_busy(st != PLAT_MP_OFF); }
+static void set_state(plat_mp_state_t st) { s_state = (int)st; cart_voice_ble_set_mp_busy(st != PLAT_MP_OFF); cart_voice_ble_set_mp_conn(st == PLAT_MP_LINKED ? s_conn_handle : BLE_HS_CONN_HANDLE_NONE); }
 
 static void schedule_work(void)
 {

@@ -209,7 +209,11 @@ static void remember_ble_peer(uint16_t node_id, const ble_addr_t *addr)
     int free_i = -1, oldest_i = 0;
     int64_t oldest_t = INT64_MAX;
     for (int i = 0; i < PARK_MAX_PLAYERS; i++) {
-        if (s_ble_peers[i].used && s_ble_peers[i].node_id == node_id) {
+        if (s_ble_peers[i].used &&
+            (s_ble_peers[i].node_id == node_id || memcmp(s_ble_peers[i].addr.val, addr->val, 6) == 0)) {
+            if ((node_id & 0x8000u) == 0 || (s_ble_peers[i].node_id & 0x8000u) != 0) {
+                s_ble_peers[i].node_id = node_id;
+            }
             s_ble_peers[i].addr = *addr;
             s_ble_peers[i].last_seen_us = now;
             portEXIT_CRITICAL(&s_mux);

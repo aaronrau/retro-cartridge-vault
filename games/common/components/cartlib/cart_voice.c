@@ -56,9 +56,12 @@ static uint8_t       *s_play_cur = NULL;
 static int16_t       *s_rec_pcm = NULL;
 static volatile int   s_rec_pos = 0;
 static volatile bool  s_rec_want = false;
+static volatile bool  s_rec_finish = false;
 static volatile bool  s_rec_busy = false;
 static volatile uint8_t s_rec_level = 0;
 static voice_decim_t  s_rec_decim;
+
+static void ptt_finish_and_send(void);
 
 static uint8_t       *s_txq_buf[VOICE_QUEUE_SLOTS];
 static size_t         s_txq_len[VOICE_QUEUE_SLOTS];
@@ -114,7 +117,7 @@ static void cv_play_task(void *arg)
         if (spk) {
             board_audio_set_voice_owner((void *)xTaskGetCurrentTaskHandle());
             int saved_vol = board_get_volume();
-            esp_codec_dev_set_out_vol(spk, 113); /* +6.5 dB ES8311 hardware DAC boost -> LOUD punchy 90s walkie-talkie! */
+            esp_codec_dev_set_out_vol(spk, 115); /* +7.5 dB ES8311 hardware DAC boost -> LOUD punchy 90s walkie-talkie! */
 
             /* 1. Crisp 90s Arcade Codec open chime */
             int16_t *beep = heap_caps_malloc(1400 * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -266,9 +269,14 @@ static void cv_mic_task(void *arg)
     if (!stereo) { vTaskDelete(NULL); return; }
 
     while (1) {
+        if (s_rec_finish) {
+            s_rec_finish = false;
+            ptt_finish_and_send();
+            continue;
+        }
         if (!s_rec_want || s_ext_mic || board_audio_ext_mic_active()) {
             s_rec_busy = false;
-            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60));
             continue;
         }
         if (!board_mic()) board_audio_init();
@@ -292,6 +300,10 @@ static void cv_mic_task(void *arg)
             cart_voice_feed_mic_stereo(stereo, CHUNK);
         }
         s_rec_busy = false;
+        if (s_rec_finish) {
+            s_rec_finish = false;
+            ptt_finish_and_send();
+        }
     }
 }
 
@@ -319,6 +331,9 @@ static volatile uint16_t s_tx_conn = BLE_HS_CONN_HANDLE_NONE;
 static volatile uint16_t s_tx_svc_s, s_tx_svc_e, s_tx_chr_h;
 static volatile int      s_tx_stage; /* 0=idle, 1=conn, 2=disc, 3=ready, -1=fail */
 static volatile int      s_tx_wr_st; /* 0=pending, 1=ok, -1=err */
+static volatile uint16_t s_mp_conn = BLE_HS_CONN_HANDLE_NONE;
+static volatile uint16_t s_mp_chr_conn = BLE_HS_CONN_HANDLE_NONE;
+static volatile uint16_t s_mp_chr_h = 0;
 
 static int on_cv_wr_done(uint16_t conn_handle, const struct ble_gatt_error *error,
                          struct ble_gatt_attr *attr, void *arg)
@@ -371,7 +386,12 @@ static void remember_ble_peer(uint16_t pid, const ble_addr_t *addr)
     int free_i = -1, oldest_i = 0;
     int64_t oldest_t = INT64_MAX;
     for (int i = 0; i < PARK_MAX_PLAYERS; i++) {
-        if (s_peers[i].used && s_peers[i].node_id == pid) {
+        if (s_peers[i].used &&
+            (s_peers[i].node_id == pid || memcmp(s_peers[i].addr.val, addr->val, 6) == 0)) {
+            /* Prefer real PK node_id over synthetic 0x8000+ MAC fallback when deduplicating same watch */
+            if ((pid & 0x8000u) == 0 || (s_peers[i].node_id & 0x8000u) != 0) {
+                s_peers[i].node_id = pid;
+            }
             s_peers[i].addr = *addr;
             s_peers[i].last_seen_us = now;
             portEXIT_CRITICAL(&s_mux);
@@ -508,10 +528,23 @@ bool cart_voice_ble_handle_gap(void *ev_ptr)
         }
         return true;
     }
-    if (ev->type == BLE_GAP_EVENT_DISCONNECT && ev->disconnect.conn.conn_handle == s_tx_conn) {
-        s_tx_conn = BLE_HS_CONN_HANDLE_NONE;
-        if (s_tx_stage > 0) s_tx_stage = -1;
-        return true;
+    if (ev->type == BLE_GAP_EVENT_DISCONNECT) {
+        uint16_t ch = ev->disconnect.conn.conn_handle;
+        if (ch == s_mp_conn) {
+            s_mp_conn = BLE_HS_CONN_HANDLE_NONE;
+            s_mp_chr_conn = BLE_HS_CONN_HANDLE_NONE;
+            s_mp_chr_h = 0;
+            if (ch == s_tx_conn) {
+                s_tx_conn = BLE_HS_CONN_HANDLE_NONE;
+                if (s_tx_stage > 0) s_tx_stage = -1;
+            }
+            return false; /* NEVER swallow the 2P match's own disconnect event from ble_mp.c! */
+        }
+        if (ch == s_tx_conn) {
+            s_tx_conn = BLE_HS_CONN_HANDLE_NONE;
+            if (s_tx_stage > 0) s_tx_stage = -1;
+            return true;
+        }
     }
     return false;
 }
@@ -552,6 +585,56 @@ static void cv_ensure_idle_ble(void)
         dp.window = 40;  /* 25 ms (25% duty cycle) */
         ble_gap_disc(s_own_addr_type, BLE_HS_FOREVER, &dp, standalone_gap_cb, NULL);
     }
+}
+
+/* Send a voice clip directly over an active 2P BLE multiplayer connection without disconnecting! */
+static bool cv_send_over_mp_conn(uint16_t conn_h, uint8_t msg_id, const uint8_t *adpcm, size_t len)
+{
+    if (!s_ble_synced || conn_h == BLE_HS_CONN_HANDLE_NONE || !adpcm || len == 0) return false;
+    s_ble_tx_busy = true;
+    s_tx_conn = conn_h;
+
+    uint16_t chr_h = (s_mp_chr_conn == conn_h) ? s_mp_chr_h : 0;
+    if (chr_h == 0) {
+        s_tx_chr_h = 0;
+        s_tx_stage = 2;
+        if (ble_gattc_exchange_mtu(conn_h, on_cv_mtu_done, NULL) != 0) {
+            on_cv_mtu_done(conn_h, NULL, 23, NULL);
+        }
+        for (int w = 0; w < 200 && s_tx_stage == 2 && s_mp_conn == conn_h; w++) vTaskDelay(pdMS_TO_TICKS(10));
+        if (s_tx_stage == 3 && s_tx_chr_h != 0 && s_mp_conn == conn_h) {
+            chr_h = s_tx_chr_h;
+            s_mp_chr_conn = conn_h;
+            s_mp_chr_h = chr_h;
+        }
+    }
+
+    int sent = 0;
+    int total_chunks = (int)((len + VOICE_CHUNK_DATA - 1) / VOICE_CHUNK_DATA);
+    if (chr_h != 0 && s_mp_conn == conn_h) {
+        uint8_t pkt[VOICE_PKT_MAX];
+        for (int ci = 0; ci < total_chunks && s_mp_conn == conn_h; ci++) {
+            int plen = voice_pack_chunk(pkt, msg_id, s_node_id, s_avatar.name, adpcm, len, ci);
+            if (plen <= 0) break;
+            int ok = 0;
+            for (int t = 0; t < 3 && s_mp_conn == conn_h; t++) {
+                s_tx_wr_st = 0;
+                int wrc = ble_gattc_write_flat(conn_h, chr_h, pkt, (uint16_t)plen, on_cv_wr_done, NULL);
+                if (wrc != 0) { vTaskDelay(pdMS_TO_TICKS(15)); continue; }
+                for (int w = 0; w < 60 && s_tx_wr_st == 0 && s_mp_conn == conn_h; w++) vTaskDelay(pdMS_TO_TICKS(5));
+                if (s_tx_wr_st == 1) { ok = 1; break; }
+            }
+            if (!ok) break;
+            sent++;
+        }
+        ESP_LOGI(TAG, "In-game 2P-link PTT BLE TX (conn=%u): %d/%d chunks (%u B)",
+                 (unsigned)conn_h, sent, total_chunks, (unsigned)len);
+    }
+
+    s_tx_conn = BLE_HS_CONN_HANDLE_NONE;
+    s_tx_stage = 0;
+    s_ble_tx_busy = false;
+    return sent == total_chunks && total_chunks > 0;
 }
 
 static void cv_send_to_peer(const cv_peer_t *peer, uint8_t msg_id, const uint8_t *adpcm, size_t len)
@@ -650,17 +733,23 @@ static void cv_ble_task(void *arg)
             portEXIT_CRITICAL(&s_mux);
 
             if (len > 0) {
-                cv_peer_t targets[PARK_MAX_PLAYERS];
-                int tn = 0;
-                portENTER_CRITICAL(&s_mux);
-                for (int i = 0; i < PARK_MAX_PLAYERS; i++) {
-                    if (s_peers[i].used && (now - s_peers[i].last_seen_us) < 30000000LL) {
-                        targets[tn++] = s_peers[i];
+                uint16_t mp_ch = s_mp_conn;
+                if (mp_ch != BLE_HS_CONN_HANDLE_NONE) {
+                    /* Active 2P Bluetooth match: ride voice right over the live 2P connection! */
+                    cv_send_over_mp_conn(mp_ch, mid, s_vtx_cur, len);
+                } else {
+                    cv_peer_t targets[PARK_MAX_PLAYERS];
+                    int tn = 0;
+                    portENTER_CRITICAL(&s_mux);
+                    for (int i = 0; i < PARK_MAX_PLAYERS; i++) {
+                        if (s_peers[i].used && (now - s_peers[i].last_seen_us) < 30000000LL) {
+                            targets[tn++] = s_peers[i];
+                        }
                     }
-                }
-                portEXIT_CRITICAL(&s_mux);
-                for (int i = 0; i < tn && i < 4; i++) {
-                    cv_send_to_peer(&targets[i], mid, s_vtx_cur, len);
+                    portEXIT_CRITICAL(&s_mux);
+                    for (int i = 0; i < tn && i < 4; i++) {
+                        cv_send_to_peer(&targets[i], mid, s_vtx_cur, len);
+                    }
                 }
             }
         }
@@ -713,6 +802,15 @@ void cart_voice_ble_set_mp_busy(bool busy)
     s_mp_busy = busy;
 }
 
+void cart_voice_ble_set_mp_conn(uint16_t conn_handle)
+{
+    s_mp_conn = conn_handle;
+    if (conn_handle == BLE_HS_CONN_HANDLE_NONE || conn_handle != s_mp_chr_conn) {
+        s_mp_chr_conn = BLE_HS_CONN_HANDLE_NONE;
+        s_mp_chr_h = 0;
+    }
+}
+
 void cart_voice_ble_set_resume_cb(void (*cb)(void))
 {
     s_resume_cb = cb;
@@ -723,6 +821,7 @@ void cart_voice_ble_on_sync(uint8_t own_addr_type) { (void)own_addr_type; }
 void cart_voice_ble_on_disc(const uint8_t *adv_data, uint8_t adv_len, const void *ble_addr) { (void)adv_data; (void)adv_len; (void)ble_addr; }
 bool cart_voice_ble_handle_gap(void *ev_ptr) { (void)ev_ptr; return false; }
 void cart_voice_ble_set_mp_busy(bool busy) { (void)busy; }
+void cart_voice_ble_set_mp_conn(uint16_t conn_handle) { (void)conn_handle; }
 void cart_voice_ble_set_resume_cb(void (*cb)(void)) { (void)cb; }
 #endif
 
@@ -769,16 +868,23 @@ void cart_voice_button_tick(bool boot_down, bool pwr_down, int64_t now_us)
             board_voice_set_overlay(1, s_avatar.name, 40);
             if (s_mic_task) xTaskNotifyGive(s_mic_task);
         } else if (s_ptt_active && (now_us - s_boot_press_us) >= 5320000LL) {
-            /* Max 5.0 s reached -> auto-send & queue */
+            /* Max 5.0 s reached -> offload STFT denoise + encode + TX queue to Core 0 cv_mic_task! */
             s_ptt_active = false;
-            ptt_finish_and_send();
+            s_rec_want = false;
+            s_rec_finish = true;
+            if (s_mic_task) xTaskNotifyGive(s_mic_task);
         }
     } else {
         s_boot_press_us = 0;
         if (s_ptt_active) {
             s_ptt_active = false;
-            if (!pwr_down) ptt_finish_and_send();
-            else { s_rec_want = false; board_voice_set_overlay(0, "", 0); }
+            s_rec_want = false;
+            if (!pwr_down) {
+                s_rec_finish = true;
+                if (s_mic_task) xTaskNotifyGive(s_mic_task);
+            } else {
+                board_voice_set_overlay(0, "", 0);
+            }
         }
     }
 }
@@ -826,8 +932,8 @@ esp_err_t cart_voice_start(const char *game_id)
     }
     voice_rx_init(&s_vrx, s_vrx_buf);
 
-    xTaskCreatePinnedToCore(cv_play_task, "cv_play", 3584, NULL, 3, &s_play_task, 0);
-    xTaskCreatePinnedToCore(cv_mic_task,  "cv_mic",  3584, NULL, 4, &s_mic_task,  0);
+    xTaskCreatePinnedToCore(cv_play_task, "cv_play", 5120, NULL, 3, &s_play_task, 0);
+    xTaskCreatePinnedToCore(cv_mic_task,  "cv_mic",  4608, NULL, 4, &s_mic_task,  0);
     board_audio_set_mic_tap(cart_voice_feed_mic_stereo, (void *)s_mic_task);
 
 #if CV_HAVE_BLE

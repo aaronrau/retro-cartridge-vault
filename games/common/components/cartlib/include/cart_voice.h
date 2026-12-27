@@ -44,6 +44,9 @@ bool cart_voice_ble_handle_gap(void *ble_gap_event);
 /* Inform cart_voice whether ble_mp is currently active (2P match/linking) or idle (solo gameplay). */
 void cart_voice_ble_set_mp_busy(bool busy);
 
+/* Share an active 2P BLE connection handle so mid-match PTT voice rides over the live 2P link! */
+void cart_voice_ble_set_mp_conn(uint16_t conn_handle);
+
 /* Register callback invoked after cart_voice finishes a BLE GATT TX burst so ble_mp can resume scanning. */
 void cart_voice_ble_set_resume_cb(void (*cb)(void));
 
