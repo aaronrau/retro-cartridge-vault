@@ -50,6 +50,9 @@ typedef struct {
     lib_mode_t       prev_mode;   /* return target for CONFIRM / WIFI / AVATAR */
     lib_mode_t       last_tick_mode; /* detects any transition into MODE_PARK to auto-level gyro */
     float            t, mode_t;
+    float            idle_t;          /* Seconds idle in MODE_PARK (enters low_power at LIB_IDLE_DIM_S = 300s) */
+    bool             low_power;       /* Dimmed Arcade Low Power Mode (Wi-Fi & BLE stay ON to receive audio!) */
+    bool             wake_swallow_up; /* Swallow EV_TOUCH_UP from a wake tap so user doesn't launch a cabinet */
 
     /* --- Procedural Auto-Expanding Arcade Room State --- */
     park_world_t     world;

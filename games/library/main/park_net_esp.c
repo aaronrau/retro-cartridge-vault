@@ -869,8 +869,9 @@ static void park_net_task(void *arg)
                     }
                 }
 
-                /* Transmit UDP movement heartbeat (100 ms while walking = 10 Hz, 350 ms idle!) */
-                int64_t udp_iv = s_local_moving ? 100000LL : 350000LL;
+                /* Transmit UDP movement heartbeat (100 ms walking, 350 ms idle, 1500 ms in Low Power Mode!)
+                 * Socket RX stays 100% live so incoming Wi-Fi audio ("PV01") wakes the watch immediately! */
+                int64_t udp_iv = s_local_moving ? 100000LL : (lib_is_low_power() ? 1500000LL : 350000LL);
                 if (s_local_valid && (now - last_udp_tx >= udp_iv)) {
                     uint8_t pkt[PARK_UDP_PKT_LEN];
                     uint32_t tip;

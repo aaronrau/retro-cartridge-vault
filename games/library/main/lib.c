@@ -1401,6 +1401,35 @@ bool lib_gyro_is_enabled(void)
     return L.gyro_on;
 }
 
+static void wake_from_low_power(bool relevel_gyro)
+{
+    L.idle_t = 0.0f;
+    if (L.low_power) {
+        L.low_power = false;
+        if (relevel_gyro) schedule_tap_gyro_reset();
+    }
+}
+
+bool lib_is_low_power(void)
+{
+    return L.low_power && L.mode == MODE_PARK;
+}
+
+void lib_set_low_power(bool en)
+{
+    plat_lock();
+    if (en && L.mode == MODE_PARK) {
+        L.idle_t = LIB_IDLE_DIM_S;
+        L.low_power = true;
+        L.has_walk_dst = false;
+        L.joy_active = false;
+        L.target_poi.type = POI_NONE;
+    } else {
+        wake_from_low_power(true);
+    }
+    plat_unlock();
+}
+
 void lib_on_motion(const lib_motion_t *m)
 {
     if (!m || !m->valid) return;
@@ -1411,6 +1440,13 @@ void lib_on_motion(const lib_motion_t *m)
         L.gy0 = m->gy;
         L.gz0 = m->gz;
         L.gyro_leveled = true;
+    }
+    /* Deliberate wrist raise / flick wakes out of Arcade Low Power Mode and auto-levels gyro! */
+    if (L.low_power && L.mode == MODE_PARK) {
+        float wmag = fabsf(m->wx) + fabsf(m->wy) + fabsf(m->wz);
+        if (wmag > 130.0f) {
+            wake_from_low_power(true);
+        }
     }
     plat_unlock();
 }
@@ -1718,6 +1754,8 @@ void lib_on_voice_msg(uint16_t sender_id, const char *sender_name, float duratio
     L.voice_saved_sid = sender_id;
     snprintf(L.voice_saved_name, sizeof(L.voice_saved_name), "%.9s", L.voice_rx_name);
     L.voice_saved_dur = (duration_s > 0.1f) ? duration_s : 1.0f;
+    /* Incoming audio over Wi-Fi or BLE immediately wakes the watch from Arcade Low Power Mode! */
+    wake_from_low_power(true);
     plat_unlock();
 }
 
@@ -1760,6 +1798,21 @@ static void drain_events(void)
 
         switch (e.type) {
         case EV_TOUCH_DOWN:
+            if (L.low_power && L.mode == MODE_PARK) {
+                /* First touch wakes dimmed Arcade cleanly without accidentally launching a cabinet! */
+                wake_from_low_power(true);
+                L.wake_swallow_up = true;
+                L.touch = true;
+                L.touch_t = 0;
+                L.touch_dragged = false;
+                L.touch_held_fired = false;
+                L.tx0 = L.tx = e.x;
+                L.ty0 = L.ty = e.y;
+                L.joy_active = false;
+                break;
+            }
+            L.idle_t = 0.0f;
+            L.wake_swallow_up = false;
             L.touch = true;
             L.touch_t = 0;
             L.touch_dragged = false;
@@ -1786,6 +1839,8 @@ static void drain_events(void)
             }
             break;
         case EV_TOUCH_MOVE: {
+            if (L.wake_swallow_up) break;
+            L.idle_t = 0.0f;
             float prev_x = L.tx;
             L.tx = e.x;
             L.ty = e.y;
@@ -1820,18 +1875,21 @@ static void drain_events(void)
             bool was_shelf = L.dragging_shelf;
             bool was_held = L.touch_held_fired;
             bool was_joy = L.joy_active;
+            bool was_wake = L.wake_swallow_up;
             L.touch = false;
             L.touch_t = 0;
             L.touch_dragged = false;
             L.touch_held_fired = false;
             L.dragging_shelf = false;
             L.joy_active = false;
+            L.wake_swallow_up = false;
+            L.idle_t = 0.0f;
             if (L.mode == MODE_PARK) {
                 /* Every tap or drag release resets the default neutral gyro angle (roll + forward/back pitch)
                  * after a brief 0.22 s settle so tap-to-walk & gyro never fight each other! */
                 schedule_tap_gyro_reset();
             }
-            if (was_held || was_joy) break;
+            if (was_held || was_joy || was_wake) break;
             if (L.mode == MODE_SHELF && was_shelf && was_drag && L.ngames > 1) {
                 int start_idx = (int)floorf(L.scroll_start + 0.5f);
                 float projected = L.scroll + L.scroll_vel * 2.5f;
@@ -1854,7 +1912,8 @@ static void drain_events(void)
             break;
         }
         case EV_BOOT_DOWN:
-            /* Non-power button (BOOT / GPIO 0) = Push-to-Talk walkie-talkie! */
+            /* Non-power button (BOOT / GPIO 0) = Push-to-Talk walkie-talkie (also wakes Low Power Mode)! */
+            wake_from_low_power(true);
             if (L.mode == MODE_DARK) {
                 L.mode = MODE_PARK;
                 L.mode_t = 0;
@@ -1878,6 +1937,13 @@ static void drain_events(void)
             }
             break;
         case EV_PWR_TAP:
+            if (L.low_power && L.mode == MODE_PARK) {
+                /* First PWR tap while dimmed wakes the Arcade straight back to full brightness! */
+                wake_from_low_power(true);
+                sfx(SFX_OK);
+                break;
+            }
+            L.idle_t = 0.0f;
             if (L.mode == MODE_DARK) {
                 L.mode = MODE_SHELF;
                 L.mode_t = 0;
@@ -1943,6 +2009,7 @@ static void drain_events(void)
             }
             break;
         case EV_PWR_HOLD:
+            wake_from_low_power(false);
             if (L.mode == MODE_DARK) {
                 L.mode = MODE_PARK;
                 L.mode_t = 0;
@@ -1976,6 +2043,7 @@ static void drain_events(void)
             else { L.mode = MODE_AP_SETUP; L.mode_t = 0; plat_net_ap_start(); }
             break;
         case EV_OPEN_MODE:
+            wake_from_low_power(false);
             if (e.a >= 0 && e.a < MODE_DARK) {
                 if (e.a == MODE_AVATAR) open_avatar_studio();
                 else { L.mode = (lib_mode_t)e.a; L.mode_t = 0; }
@@ -2054,6 +2122,7 @@ void lib_tick(float t, float dt)
     /* --- Park Overworld JRPG Movement (Touch Drag / Tap-Walk / Default-ON Gyro Tilt) & Smooth Camera --- */
     L.pmoving = false;
     if (L.mode == MODE_PARK) {
+        if (!L.low_power) {
         float vx = 0.0f, vy = 0.0f;
         const float speed = 96.0f; /* crisp 4 tiles/sec HD-2D JRPG brisk stroll */
 
@@ -2144,6 +2213,26 @@ void lib_tick(float t, float dt)
         L.cam_y += (target_cam_y - L.cam_y) * c_lerp;
 
         L.near_poi = park_world_near_poi(L.px, L.py, L.rides, L.games, L.ngames);
+        } /* end !L.low_power */
+
+        /* Arcade Low Power Mode: after 5 minutes (LIB_IDLE_DIM_S = 300 s) of idle time,
+         * dim the AMOLED & slow CPU/IMU/heartbeat while keeping Wi-Fi + BLE audio RX active! */
+        if (L.touch || L.pmoving || L.has_walk_dst || L.ptt_active || L.voice_rx_t > 0.0f) {
+            L.idle_t = 0.0f;
+            if (L.low_power) wake_from_low_power(true);
+        } else if (!L.low_power) {
+            L.idle_t += dt;
+            if (L.idle_t >= LIB_IDLE_DIM_S) {
+                L.idle_t = LIB_IDLE_DIM_S;
+                L.low_power = true;
+                L.has_walk_dst = false;
+                L.joy_active = false;
+                L.target_poi.type = POI_NONE;
+            }
+        }
+    } else {
+        L.idle_t = 0.0f;
+        L.low_power = false;
     }
 
     /* Advance Push-to-Talk timers, ParkLink peer interpolation & fast live movement updates */
@@ -2172,7 +2261,7 @@ void lib_tick(float t, float dt)
     L.was_moving = L.pmoving;
     if (L.park_sync_t <= 0.0f || stopped_moving) {
         push_park_state();
-        L.park_sync_t = L.pmoving ? 0.10f : 0.45f;
+        L.park_sync_t = L.pmoving ? 0.10f : (L.low_power ? 1.20f : 0.45f);
     }
 
     /* Express Ride Carousel spring */
@@ -2203,13 +2292,19 @@ void lib_draw(const band_t *B) { draw_band(B); }
 int lib_frame_ms(void)
 {
     if (L.mode == MODE_DARK) return 200;
+    if (L.low_power && L.mode == MODE_PARK) return 250; /* Low Power Mode: 4 fps while Wi-Fi + BLE stay listening */
     if (L.mode == MODE_PARK || L.mode == MODE_INSTALL ||
         L.dragging_shelf || fabsf((float)L.cur - L.scroll) > 0.01f)
         return 33; /* crisp 30 fps JRPG park + smooth scrolling */
     return 40;
 }
 
-uint8_t lib_brightness(void) { return L.mode == MODE_DARK ? 0 : 0xD8; }
+uint8_t lib_brightness(void)
+{
+    if (L.mode == MODE_DARK) return 0;
+    if (L.low_power && L.mode == MODE_PARK) return 0x16; /* ~9% dimmed AMOLED Low Power Mode */
+    return 0xD8;
+}
 
 void lib_status(char *buf, int n)
 {
@@ -2232,7 +2327,7 @@ void lib_status(char *buf, int n)
     }
     snprintf(buf, (size_t)n,
              "mode=%s wifi=%s ip=%s games=%d(%dx%d) cur=%d:%s@%s save=%d slot=%s@%s av=%s(reg=%d,dna=%08lX) "
-             "park=%d/%d(near=%d,tier=%s,code=%s) pos=%d,%d gyro=%s bat=%s%s%s",
+             "park=%d/%d(near=%d,tier=%s,code=%s) pos=%d,%d gyro=%s lp=%s bat=%s%s%s",
              (int)L.mode < 18 ? MN[L.mode] : "?",
              L.net.wifi < 5 ? WN[L.net.wifi] : "?",
              L.net.ip[0] ? L.net.ip : "-",
@@ -2246,6 +2341,7 @@ void lib_status(char *buf, int n)
              L.park.local.room_code,
              (int)L.px, (int)L.py,
              L.gyro_on ? "ON" : "OFF",
+             L.low_power ? "ON" : "OFF",
              bstr,
              lib_has_os_update() ? " osupd=v" : "",
              lib_has_os_update() ? L.os_upd.ver : "");

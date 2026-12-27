@@ -979,6 +979,78 @@ int main(int argc, char **argv)
         printf("ANIME 4-DIR TURNAROUND SHEET OK -> out/anime_turnaround.png (%dx%d)\n", img_w, img_h);
     }
 
+    /* Verify Arcade 5-Minute Low Power Mode (dims at 300s idle, Wi-Fi stays ON, wakes on audio/tap/PWR/wrist!) */
+    {
+        lib_ev_t open_park = {.type = EV_OPEN_MODE, .a = MODE_PARK};
+        lib_post(&open_park);
+        step_time(0.2);
+        lib_net_status_t st_on = L.net;
+        st_on.wifi = WIFI_CONNECTED;
+        snprintf(st_on.ssid, sizeof(st_on.ssid), "RAUSGL");
+        snprintf(st_on.ip, sizeof(st_on.ip), "192.168.6.206");
+        lib_on_net_status(&st_on);
+        step_time(0.2);
+
+        s_nsnaps = 0;
+        snap("01_arcade_awake");
+
+        /* 295 seconds idle -> still awake */
+        step_time(295.0);
+        if (lib_is_low_power() || lib_brightness() != 0xD8 || lib_frame_ms() != 33) {
+            printf("FAIL: entered low power too early (lp=%d bright=%u ms=%d idle=%.1f)\n",
+                   (int)lib_is_low_power(), (unsigned)lib_brightness(), lib_frame_ms(), L.idle_t);
+            fails++;
+        }
+
+        /* 6 more seconds (total 301s >= 300s = 5 min) -> enters Low Power Mode, Wi-Fi still ONLINE! */
+        step_time(6.0);
+        if (!lib_is_low_power() || lib_brightness() != 0x16 || lib_frame_ms() != 250 ||
+            L.net.wifi != WIFI_CONNECTED) {
+            printf("FAIL: did not enter Arcade Low Power Mode at 5 min (lp=%d bright=%u ms=%d wifi=%d idle=%.1f)\n",
+                   (int)lib_is_low_power(), (unsigned)lib_brightness(), lib_frame_ms(), (int)L.net.wifi, L.idle_t);
+            fails++;
+        }
+        snap("02_low_power_dim");
+
+        /* Incoming Wi-Fi/BLE audio immediately wakes the watch and shows glowing speech bubble! */
+        lib_on_voice_msg(0x2222, "MEI", 2.4f);
+        step_time(0.2);
+        if (lib_is_low_power() || lib_brightness() != 0xD8 || lib_frame_ms() != 33 || L.voice_rx_t <= 0.0f) {
+            printf("FAIL: incoming audio did not wake Low Power Mode (lp=%d bright=%u ms=%d rx=%.2f)\n",
+                   (int)lib_is_low_power(), (unsigned)lib_brightness(), lib_frame_ms(), L.voice_rx_t);
+            fails++;
+        }
+        snap("03_audio_wake");
+
+        /* Let voice finish, idle another 301s -> dims again; first tap wakes cleanly without leaving MODE_PARK! */
+        step_time(5.0);
+        step_time(301.0);
+        if (!lib_is_low_power()) {
+            printf("FAIL: did not re-enter Low Power Mode after second 5 min idle\n");
+            fails++;
+        }
+        tap(LC, LC, 0.1);
+        if (lib_is_low_power() || L.mode != MODE_PARK || lib_brightness() != 0xD8) {
+            printf("FAIL: wake tap did not cleanly wake in MODE_PARK (lp=%d mode=%d bright=%u)\n",
+                   (int)lib_is_low_power(), (int)L.mode, (unsigned)lib_brightness());
+            fails++;
+        }
+
+        /* Verify wrist flick (>130 deg/s) also wakes cleanly */
+        lib_set_low_power(true);
+        step_time(0.1);
+        lib_motion_t flick = {.gx = 0.0f, .gy = 0.0f, .gz = 1.0f, .wx = 95.0f, .wy = 60.0f, .wz = 10.0f, .valid = true};
+        lib_on_motion(&flick);
+        step_time(0.1);
+        if (lib_is_low_power()) {
+            printf("FAIL: deliberate wrist flick did not wake Low Power Mode\n");
+            fails++;
+        }
+
+        write_sheet("out/low_power_arcade.png", 3);
+        printf("ARCADE 5-MIN LOW POWER MODE OK: dim@300s (bright=22, 4fps, Wi-Fi ON) + instant audio/tap/wrist wake!\n");
+    }
+
     printf("PURE ARCADE OS SIM: %d failures\n", fails);
     return fails ? 1 : 0;
 }

@@ -154,8 +154,10 @@ static void input_task(void *arg)
 
     while (1) {
         bool busy = s_down || boot || pwr;
+        bool lp = !busy && lib_is_low_power();
+        int64_t imu_period = lp ? 150000LL : IMU_PERIOD_US; /* 50 Hz normal -> ~6.7 Hz in Low Power Mode */
         TickType_t wait_ticks = busy ? pdMS_TO_TICKS(12)
-                              : (s_imu ? pdMS_TO_TICKS(20) : pdMS_TO_TICKS(200));
+                              : (s_imu ? pdMS_TO_TICKS(lp ? 150 : 20) : pdMS_TO_TICKS(200));
         ulTaskNotifyTake(pdTRUE, wait_ticks);
         int64_t now = esp_timer_get_time();
 
@@ -177,8 +179,8 @@ static void input_task(void *arg)
             lib_post_simple(EV_PWR_HOLD, 0, 0);
         }
 
-        /* 2. 6-axis QMI8658 IMU (Gyro + Accel) at 50 Hz on shared I2C bus */
-        if (s_imu && (imu_first || now - last_imu >= IMU_PERIOD_US)) {
+        /* 2. 6-axis QMI8658 IMU (Gyro + Accel) on shared I2C bus (throttled in Low Power Mode) */
+        if (s_imu && (imu_first || now - last_imu >= imu_period)) {
             last_imu = now;
             uint8_t d[12];
             if (imu_rd(QMI_AX_L, d, 12) == ESP_OK) {

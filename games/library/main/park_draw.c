@@ -461,6 +461,20 @@ void draw_park(const band_t *B)
         fill_circle565(B, kx, ky, 6, C(P_PINK));
         fill_circle565(B, kx - 1, ky - 1, 2, C(P_WHITE));
     }
+
+    /* 7. Arcade Low Power Mode (5 min idle): halve AMOLED pixel emission + subtle dim sleep badge */
+    if (L.low_power) {
+        for (int y = B->y0; y < B->y1; y++) {
+            uint16_t *row = B->px + (y - B->y0) * LWP;
+            for (int x = 0; x < LW; x++) {
+                row[x] = (uint16_t)((row[x] >> 1) & 0x7BEFu);
+            }
+        }
+        const char *ltag = (L.net.wifi == WIFI_CONNECTED) ? "ZZZ  WIFI ON" : "ZZZ  LOW PWR";
+        int lw = tiny_text_width(ltag);
+        draw_glass565(B, LC - lw / 2 - 6, 18, lw + 12, 12, rgb565(8, 12, 26), rgb565(48, 118, 152), 210);
+        draw_tiny_text565(B, ltag, LC - lw / 2, 21, rgb565(120, 200, 232));
+    }
 }
 
 /* --- 1b. Simple Big-Control (>=50x50) Arcade Quick Menu (MODE_MENU) ---

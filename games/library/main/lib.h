@@ -22,6 +22,7 @@ typedef struct {
 #define LIB_MAX_NOTES 5
 #define LIB_MAX_SCAN  12
 #define LIB_ICON_AUTO 0xFFu
+#define LIB_IDLE_DIM_S 300.0f /* 5 minutes idle in Arcade -> Low Power dim mode (Wi-Fi + BLE audio stay ON!) */
 
 typedef struct {
     char   ssid[33];
@@ -133,6 +134,8 @@ void lib_frame_begin(void);
 void lib_draw(const band_t *B);
 int  lib_frame_ms(void);
 uint8_t lib_brightness(void);
+bool lib_is_low_power(void);
+void lib_set_low_power(bool en);
 void lib_status(char *buf, int n);
 
 /* Network callbacks (thread-safe: called from net_esp.c / plat_host.c) */

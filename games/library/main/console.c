@@ -234,6 +234,14 @@ static void run(char *line)
         lib_post_simple(EV_PWR_TAP, 0, 0);
     } else if (!strcmp(line, "pwrhold")) {
         lib_post_simple(EV_PWR_HOLD, 0, 0);
+    } else if (!strcmp(line, "lowpower") || !strcmp(line, "lp")) {
+        lib_set_low_power(true);
+        ESP_LOGI(TAG, "forced Arcade Low Power Mode (lp=%s, bright=%u, frame_ms=%d)",
+                 lib_is_low_power() ? "ON" : "OFF", (unsigned)lib_brightness(), lib_frame_ms());
+    } else if (!strcmp(line, "wake")) {
+        lib_set_low_power(false);
+        ESP_LOGI(TAG, "woke Arcade from Low Power Mode (lp=%s, bright=%u, frame_ms=%d)",
+                 lib_is_low_power() ? "ON" : "OFF", (unsigned)lib_brightness(), lib_frame_ms());
     } else if (!strcmp(line, "shot")) {
         shot_dump();
     } else if (!strcmp(line, "fps")) {
