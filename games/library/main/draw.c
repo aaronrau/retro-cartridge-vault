@@ -1090,67 +1090,88 @@ static void draw_keyb(const band_t *B)
 {
     draw_hd2d_backdrop(B);
 
+    bool is_name = (L.mode == MODE_NAME_KEYB);
     char title[18];
-    if (L.mode == MODE_NAME_KEYB) snprintf(title, sizeof(title), "AVATAR NAME");
+    if (is_name) snprintf(title, sizeof(title), "AVATAR NAME");
     else snprintf(title, sizeof(title), "%.14s", L.kb_ssid);
-    draw_label_outline565(B, title, 17, C(P_GOLD), C(P_INK), 1);
+    draw_label_outline565(B, title, 14, C(P_GOLD), C(P_INK), 1);
 
-    uint8_t page = (uint8_t)(L.kb_page % LIB_KB_PAGES);
+    int npages = is_name ? 3 : LIB_KB_PAGES;
+    uint8_t page = (uint8_t)(L.kb_page % npages);
     static const uint8_t KCOL[LIB_KB_PAGES]  = {P_CYAN, P_GOLD, P_WHITE, P_GREEN};
-    static const uint8_t KED[LIB_KB_PAGES]   = {P_PANEL_EDGE, P_GOLD, P_PANEL_EDGE, P_GREEN};
+    static const uint8_t KED[LIB_KB_PAGES]   = {P_CYAN, P_GOLD, P_PANEL_EDGE, P_GREEN};
     static const uint8_t BEDGE[LIB_KB_PAGES] = {P_CYAN, P_GOLD, P_CYAN, P_GREEN};
     uint16_t kcol = C(KCOL[page]);
     uint16_t ked  = C(KED[page]);
 
-    /* Glass input box (x=50..182, y=31..55) */
-    draw_glass565(B, 50, 31, 132, 24, rgb565(12, 16, 36), C(BEDGE[page]), 220);
+    /* Glass password/name input box (x=46..186, y=26..48) */
+    draw_glass565(B, 46, 26, 140, 22, rgb565(12, 16, 36), C(BEDGE[page]), 226);
     const char *vis = L.kb_pass;
     int vlen = L.kb_len;
-    if (vlen > 18) { vis = L.kb_pass + (vlen - 18); vlen = 18; }
+    if (vlen > 20) { vis = L.kb_pass + (vlen - 20); vlen = 20; }
     for (int i = 0; i < vlen; i++) {
         char cs[2] = {vis[i], '\0'};
         uint16_t cc = (vis[i] >= 'a' && vis[i] <= 'z') ? C(P_CYAN)
-                    : (vis[i] >= 'A' && vis[i] <= 'Z') ? C(P_GOLD) : C(P_WHITE);
+                    : (vis[i] >= 'A' && vis[i] <= 'Z') ? C(P_GOLD)
+                    : (vis[i] >= '0' && vis[i] <= '9') ? C(P_WHITE) : C(P_GREEN);
         if (vis[i] == ' ') {
-            fill_rect565(B, 57 + i * 6 + 1, 46, 3, 1, C(P_DGREY));
+            fill_rect565(B, 52 + i * 6 + 1, 40, 3, 1, C(P_DGREY));
         } else {
-            draw_text_outline565(B, cs, 57 + i * 6, 39, cc, C(P_INK), 1);
+            draw_text_outline565(B, cs, 52 + i * 6, 33, cc, C(P_INK), 1);
         }
     }
-    if (D.blink) draw_text_outline565(B, "_", 57 + vlen * 6, 39, C(P_WHITE), C(P_INK), 1);
+    if (D.blink) draw_text_outline565(B, "_", 52 + vlen * 6, 33, C(P_WHITE), C(P_INK), 1);
 
-    /* 4 rows x 7 cols of large thumb-friendly 24x23 keys (x=26..206, y=61..159) */
+    /* Direct 1-tap Mode Tabs right above keys (y=51..69): [LOW] [CAP] [123] [SYM] — always visible! */
+    static const char *const MLBL[LIB_KB_PAGES] = {"LOW", "CAP", "123", "SYM"};
+    static const uint16_t TBG[LIB_KB_PAGES] = {
+        /* LOW */ (uint16_t)(((18u & 0xF8u) << 8) | ((92u & 0xFCu) << 3) | (124u >> 3)),
+        /* CAP */ (uint16_t)(((138u & 0xF8u) << 8) | ((88u & 0xFCu) << 3) | (16u >> 3)),
+        /* 123 */ (uint16_t)(((46u & 0xF8u) << 8) | ((72u & 0xFCu) << 3) | (156u >> 3)),
+        /* SYM */ (uint16_t)(((22u & 0xF8u) << 8) | ((114u & 0xFCu) << 3) | (68u >> 3)),
+    };
+    for (int t = 0; t < npages; t++) {
+        int tx = is_name ? (36 + t * 54) : (26 + t * 45);
+        int tw = is_name ? 52 : 43;
+        bool active = (t == page);
+        uint16_t bg = active ? TBG[t] : rgb565(24, 30, 56);
+        uint16_t ed = active ? C(KCOL[t]) : C(P_PANEL_EDGE);
+        uint16_t tc = active ? C(P_WHITE) : C(KCOL[t]);
+        draw_pill565(B, tx, 51, tw, 18, bg, ed, lerp565(bg, C(P_WHITE), active ? 95 : 40), active);
+        int lw = text_width(MLBL[t], 1);
+        draw_text_outline565(B, MLBL[t], tx + (tw - lw) / 2, 57, tc, C(P_INK), 1);
+    }
+
+    /* 4 rows x 7 cols of crisp thumb-friendly 24x21 keys (x=26..206, y=73..163) */
     const char *map = LIB_KB_KEYS[page];
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 7; col++) {
             int kx = 26 + col * 26;
-            int ky = 61 + row * 25;
+            int ky = 73 + row * 23;
             char ch = map[row * 7 + col];
             bool is_del = (ch == '\b');
             bool is_spc = (ch == ' ');
             uint16_t bg = is_del ? C(P_RED_DK) : (is_spc ? C(P_BLUE_DK) : rgb565(34, 42, 78));
             uint16_t ed = is_del ? C(P_GOLD) : (is_spc ? C(P_CYAN) : ked);
-            draw_pill565(B, kx, ky, 24, 23, bg, ed, lerp565(bg, C(P_WHITE), 72), false);
+            draw_pill565(B, kx, ky, 24, 21, bg, ed, lerp565(bg, C(P_WHITE), 72), false);
             if (is_del) {
-                fill_rect565(B, kx + 6, ky + 11, 12, 2, C(P_GOLD));
-                fill_rect565(B, kx + 8, ky + 9,  2, 6, C(P_GOLD));
-                fill_rect565(B, kx + 10,ky + 7,  2, 10, C(P_GOLD));
+                fill_rect565(B, kx + 6, ky + 10, 12, 2, C(P_GOLD));
+                fill_rect565(B, kx + 8, ky + 8,   2, 6, C(P_GOLD));
+                fill_rect565(B, kx + 10,ky + 6,   2, 10, C(P_GOLD));
             } else if (is_spc) {
-                fill_rect565(B, kx + 6,  ky + 14, 12, 2, C(P_WHITE));
-                fill_rect565(B, kx + 6,  ky + 11,  2, 3, C(P_WHITE));
-                fill_rect565(B, kx + 16, ky + 11,  2, 3, C(P_WHITE));
+                fill_rect565(B, kx + 6,  ky + 13, 12, 2, C(P_WHITE));
+                fill_rect565(B, kx + 6,  ky + 10,  2, 3, C(P_WHITE));
+                fill_rect565(B, kx + 16, ky + 10,  2, 3, C(P_WHITE));
             } else {
                 char ks[2] = {ch, '\0'};
-                draw_text_outline565(B, ks, kx + 10, ky + 8, kcol, C(P_INK), 1);
+                draw_text_outline565(B, ks, kx + 10, ky + 7, kcol, C(P_INK), 1);
             }
         }
     }
 
-    static const char *const MLBL[LIB_KB_PAGES] = {"LOW", "CAP", "123", "SYM"};
-    draw_btn565(B, 44,  167, 44, 24, C(P_PURPLE_DK), C(BEDGE[page]), MLBL[page], kcol);
-    draw_btn565(B, 92,  167, 48, 24, C(P_GREEN_DK),  C(P_GREEN),
-                (L.mode == MODE_NAME_KEYB) ? "OK" : "JOIN", C(P_WHITE));
-    draw_btn565(B, 144, 167, 44, 24, C(P_PANEL),     C(P_PANEL_EDGE), "BACK", C(P_WHITE));
+    draw_btn565(B, 44,  169, 78, 26, C(P_GREEN_DK), C(P_GREEN),
+                is_name ? "OK" : "JOIN", C(P_WHITE));
+    draw_btn565(B, 128, 169, 60, 26, C(P_PANEL),    C(P_PANEL_EDGE), "BACK", C(P_WHITE));
 }
 
 /* --- 5. SoftAP Setup Portal Active Screen (MODE_AP_SETUP) --- */

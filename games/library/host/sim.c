@@ -884,6 +884,41 @@ int main(int argc, char **argv)
         printf("ARCADE OS WIFI SELF-UPDATE UI OK: v2.1.0 -> v2.2.0 (shelf badge + wifi btn + confirm + progress)\n");
     }
 
+    /* Verify Wi-Fi Password Keyboard direct 1-tap [LOW] [CAP] [123] [SYM] tabs & symbol typing! */
+    {
+        s_nsnaps = 0;
+        L.mode = MODE_KEYB;
+        snprintf(L.kb_ssid, sizeof(L.kb_ssid), "HOME-WIFI");
+        L.kb_pass[0] = '\0';
+        L.kb_len = 0;
+        L.kb_page = 0;
+        step_time(0.1);
+        /* Type 'a' (LOW col 0 row 0) */
+        tap(38, 83, 0.1);
+        snap("01_keyb_low");
+        /* Tap [CAP] tab -> type 'B' (col 1 row 0) */
+        tap(92, 60, 0.1);
+        tap(64, 83, 0.1);
+        snap("02_keyb_cap");
+        /* Tap [123] tab -> type '1' (col 0 row 0) and '!' (col 3 row 1) */
+        tap(137, 60, 0.1);
+        tap(38, 83, 0.1);
+        tap(116, 106, 0.1);
+        snap("03_keyb_123");
+        /* Tap [SYM] tab -> type '~' (col 0 row 0) and '[' (col 0 row 1) */
+        tap(182, 60, 0.1);
+        tap(38, 83, 0.1);
+        tap(38, 106, 0.1);
+        snap("04_keyb_sym");
+        write_sheet("out/keyb_4tabs.png", 4);
+        if (strcmp(L.kb_pass, "aB1!~[") != 0) {
+            printf("FAIL: Wi-Fi keyboard expected 'aB1!~[', got '%s'\n", L.kb_pass);
+            fails++;
+        } else {
+            printf("WIFI KEYBOARD 4-TAB OK: typed '%s' via direct [LOW][CAP][123][SYM] tabs!\n", L.kb_pass);
+        }
+    }
+
     /* Generate dedicated 4-direction + walk anime turnaround sheet (KENJI, MEI, SHIBA, TABBY)
      * zoomed 3x (144x180 per cell) so every single Front, Back, Left, Left-Walk & Right pixel can be inspected! */
     {

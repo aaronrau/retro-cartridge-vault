@@ -830,27 +830,33 @@ static void handle_tap(float x, float y)
 
     /* --- 3b. Avatar Name Touch Keyboard (MODE_NAME_KEYB) --- */
     if (L.mode == MODE_NAME_KEYB) {
-        if (y >= 60 && y < 162 && x >= 24 && x < 208) {
+        if (y >= 48 && y < 71) {
+            if (x < 89)       L.kb_page = 0;
+            else if (x < 143) L.kb_page = 1;
+            else              L.kb_page = 2;
+            sfx(SFX_TICK);
+            return;
+        }
+        if (y >= 71 && y < 166 && x >= 22 && x < 210) {
             int col = (int)((x - 26.0f) / 26.0f);
-            int row = (int)((y - 61.0f) / 25.0f);
-            if (col >= 0 && col < 7 && row >= 0 && row < 4) {
-                char ch = LIB_KB_KEYS[L.kb_page % LIB_KB_PAGES][row * 7 + col];
-                if (ch == '\b') {
-                    if (L.kb_len > 0) { L.kb_pass[--L.kb_len] = '\0'; sfx(SFX_BACK); }
-                } else if (L.kb_len < CART_AVATAR_NAME_MAX - 1) {
-                    if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
-                    L.kb_pass[L.kb_len++] = ch;
-                    L.kb_pass[L.kb_len] = '\0';
-                    sfx(SFX_TICK);
-                }
+            int row = (int)((y - 73.0f) / 23.0f);
+            if (col < 0) col = 0;
+            if (col > 6) col = 6;
+            if (row < 0) row = 0;
+            if (row > 3) row = 3;
+            char ch = LIB_KB_KEYS[L.kb_page % 3][row * 7 + col];
+            if (ch == '\b') {
+                if (L.kb_len > 0) { L.kb_pass[--L.kb_len] = '\0'; sfx(SFX_BACK); }
+            } else if (L.kb_len < CART_AVATAR_NAME_MAX - 1) {
+                if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
+                L.kb_pass[L.kb_len++] = ch;
+                L.kb_pass[L.kb_len] = '\0';
+                sfx(SFX_TICK);
             }
             return;
         }
-        if (y >= 164) {
-            if (x < 90) {
-                L.kb_page = (uint8_t)((L.kb_page + 1) % 3);
-                sfx(SFX_TICK);
-            } else if (x < 142) {
+        if (y >= 166) {
+            if (x < 125) {
                 if (L.kb_len > 0) snprintf(L.av_edit.name, sizeof(L.av_edit.name), "%.9s", L.kb_pass);
                 persist_avatar_edit(false);
                 L.mode = MODE_AVATAR;
@@ -1237,28 +1243,35 @@ static void handle_tap(float x, float y)
         return;
     }
 
-    /* --- 11. Wi-Fi Password Touch Keyboard (MODE_KEYB) --- */
+    /* --- 11. Wi-Fi Password Touch Keyboard (MODE_KEYB — direct 1-tap LOW/CAP/123/SYM tabs!) --- */
     if (L.mode == MODE_KEYB) {
-        if (y >= 60 && y < 162 && x >= 24 && x < 208) {
+        if (y >= 48 && y < 71) {
+            if (x < 70)       L.kb_page = 0; /* LOW */
+            else if (x < 115) L.kb_page = 1; /* CAP */
+            else if (x < 160) L.kb_page = 2; /* 123 */
+            else              L.kb_page = 3; /* SYM */
+            sfx(SFX_TICK);
+            return;
+        }
+        if (y >= 71 && y < 166 && x >= 22 && x < 210) {
             int col = (int)((x - 26.0f) / 26.0f);
-            int row = (int)((y - 61.0f) / 25.0f);
-            if (col >= 0 && col < 7 && row >= 0 && row < 4) {
-                char ch = LIB_KB_KEYS[L.kb_page % LIB_KB_PAGES][row * 7 + col];
-                if (ch == '\b') {
-                    if (L.kb_len > 0) { L.kb_pass[--L.kb_len] = '\0'; sfx(SFX_BACK); }
-                } else if (L.kb_len < 63) {
-                    L.kb_pass[L.kb_len++] = ch;
-                    L.kb_pass[L.kb_len] = '\0';
-                    sfx(SFX_TICK);
-                }
+            int row = (int)((y - 73.0f) / 23.0f);
+            if (col < 0) col = 0;
+            if (col > 6) col = 6;
+            if (row < 0) row = 0;
+            if (row > 3) row = 3;
+            char ch = LIB_KB_KEYS[L.kb_page % LIB_KB_PAGES][row * 7 + col];
+            if (ch == '\b') {
+                if (L.kb_len > 0) { L.kb_pass[--L.kb_len] = '\0'; sfx(SFX_BACK); }
+            } else if (L.kb_len < 63) {
+                L.kb_pass[L.kb_len++] = ch;
+                L.kb_pass[L.kb_len] = '\0';
+                sfx(SFX_TICK);
             }
             return;
         }
-        if (y >= 164) {
-            if (x < 90) {
-                L.kb_page = (uint8_t)((L.kb_page + 1) % LIB_KB_PAGES);
-                sfx(SFX_TICK);
-            } else if (x < 142) {
+        if (y >= 166) {
+            if (x < 125) {
                 start_wifi_join(L.kb_ssid, L.kb_pass, "JOINING...");
             } else {
                 L.mode = MODE_WIFI_SCAN;
