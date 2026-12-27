@@ -932,24 +932,37 @@ esp_err_t cart_voice_start(const char *game_id)
     }
     voice_rx_init(&s_vrx, s_vrx_buf);
 
-    xTaskCreatePinnedToCore(cv_play_task, "cv_play", 5120, NULL, 3, &s_play_task, 0);
-    xTaskCreatePinnedToCore(cv_mic_task,  "cv_mic",  4608, NULL, 4, &s_mic_task,  0);
+    if (xTaskCreatePinnedToCore(cv_play_task, "cv_play", 5120, NULL, 3, &s_play_task, 0) != pdPASS) {
+        ESP_LOGW(TAG, "cv_play task alloc failed (int=%u KB)",
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+        return ESP_ERR_NO_MEM;
+    }
+    if (xTaskCreatePinnedToCore(cv_mic_task,  "cv_mic",  4608, NULL, 4, &s_mic_task,  0) != pdPASS) {
+        ESP_LOGW(TAG, "cv_mic task alloc failed (int=%u KB)",
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+        return ESP_ERR_NO_MEM;
+    }
     board_audio_set_mic_tap(cart_voice_feed_mic_stereo, (void *)s_mic_task);
 
 #if CV_HAVE_BLE
     if (!cart_voice_game_owns_ble()) {
-        esp_log_level_set("NimBLE", ESP_LOG_WARN);
-        if (nimble_port_init() == ESP_OK) {
-            ble_hs_cfg.sync_cb = on_standalone_sync;
-            ble_hs_cfg.reset_cb = on_standalone_reset;
-            ble_svc_gap_init();
-            ble_svc_gatt_init();
-            ble_svc_gap_device_name_set("RETROARC");
-            cart_voice_ble_register_gatt();
-            nimble_port_freertos_init(standalone_nimble_task);
+        size_t int_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+        if (int_free < 64 * 1024) {
+            ESP_LOGW(TAG, "skipping standalone BLE PTT (internal RAM low: %u KB)", (unsigned)(int_free / 1024));
+        } else {
+            esp_log_level_set("NimBLE", ESP_LOG_WARN);
+            if (nimble_port_init() == ESP_OK) {
+                ble_hs_cfg.sync_cb = on_standalone_sync;
+                ble_hs_cfg.reset_cb = on_standalone_reset;
+                ble_svc_gap_init();
+                ble_svc_gatt_init();
+                ble_svc_gap_device_name_set("RETROARC");
+                cart_voice_ble_register_gatt();
+                nimble_port_freertos_init(standalone_nimble_task);
+            }
         }
     }
-    xTaskCreatePinnedToCore(cv_ble_task, "cv_ble", 4096, NULL, 2, NULL, 0);
+    xTaskCreatePinnedToCore(cv_ble_task, "cv_ble", 3584, NULL, 2, NULL, 0);
 #endif
 
     s_started = true;

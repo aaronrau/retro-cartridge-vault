@@ -12,6 +12,7 @@
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs.h"
@@ -21,6 +22,20 @@ static const char *TAG = "cartlib";
 #define CARTLIB_NS "cartlib"
 
 static bool s_nvs_ready = false;
+static esp_timer_handle_t s_ota_confirm_timer = NULL;
+
+static void ota_confirm_cb(void *arg)
+{
+    (void)arg;
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    if (!running || running->subtype == ESP_PARTITION_SUBTYPE_APP_FACTORY) return;
+    esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
+    if (esp_ota_get_state_partition(running, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+        esp_err_t merr = esp_ota_mark_app_valid_cancel_rollback();
+        ESP_LOGI(TAG, "confirmed OTA slot %s valid after healthy boot (%s)",
+                 running->label, esp_err_to_name(merr));
+    }
+}
 
 static esp_err_t ensure_nvs(void)
 {
@@ -63,8 +78,18 @@ esp_err_t cartlib_init(const char *game_id)
     if (running && running->subtype != ESP_PARTITION_SUBTYPE_APP_FACTORY) {
         esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
         if (esp_ota_get_state_partition(running, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
-            esp_err_t merr = esp_ota_mark_app_valid_cancel_rollback();
-            ESP_LOGI(TAG, "marked OTA slot %s valid (%s)", running->label, esp_err_to_name(merr));
+            /* Defer rollback confirmation by 4s so any crash during screen/audio/game init
+             * automatically rolls back to the permanent Library OS (factory) instead of boot-looping! */
+            if (!s_ota_confirm_timer) {
+                esp_timer_create_args_t ta = {
+                    .callback = ota_confirm_cb,
+                    .name = "ota_ok",
+                };
+                if (esp_timer_create(&ta, &s_ota_confirm_timer) == ESP_OK) {
+                    esp_timer_start_once(s_ota_confirm_timer, 4000000ULL);
+                    ESP_LOGI(TAG, "OTA slot %s pending verify (auto-confirming in 4s)", running->label);
+                }
+            }
         }
         uint8_t slot = (running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1) ? 1 : 0;
         const char *id = (game_id && game_id[0]) ? game_id : desc->project_name;

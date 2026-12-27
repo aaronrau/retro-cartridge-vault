@@ -16,7 +16,13 @@ void *plat_alloc_psram(size_t bytes)
 
 void *plat_alloc_sram(size_t bytes)
 {
-    void *p = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    /* Keep at least 84 KB of Internal DMA SRAM free for QSPI screen buffers, tasks & active BLE PTT. */
+    const size_t RESERVE = 84 * 1024;
+    size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    void *p = NULL;
+    if (free_int > bytes + RESERVE) {
+        p = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    }
     if (!p) p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     return p;
 }
