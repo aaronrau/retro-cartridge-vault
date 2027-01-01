@@ -412,7 +412,7 @@ void game_tick(float t, float dt)
 
 void    game_frame_begin(void) { iso_draw_prepare(); }
 void    game_draw(const band_t *B) { iso_draw_band(B); }
-int     game_frame_ms(void) { return G.ui == UI_DARK ? 200 : 33; }
+int     game_frame_ms(void) { return G.ui == UI_DARK ? 200 : 25; }
 uint8_t game_brightness(void) { return G.ui == UI_DARK ? 0 : BRIGHT_TBL[(G.save.brightness - 1) % 5]; }
 bool    game_wants_voice(void) { return G.ui == UI_PLAY && G.save.voice_on != 0; }
 

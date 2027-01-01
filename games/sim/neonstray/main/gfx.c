@@ -186,36 +186,43 @@ void gfx_line(const band_t *B, int x0, int y0, int x1, int y1, uint16_t col)
     }
 }
 
-/* Crisp pixel-art tapered capsule between (x0,y0) radius r0 and (x1,y1) radius r1 */
+/* Fast pixel-art tapered capsule between (x0,y0) radius r0 and (x1,y1) radius r1 */
 void gfx_capsule(const band_t *B, float x0, float y0, float x1, float y1, float r0, float r1, uint16_t col)
 {
+    float vx = x1 - x0, vy = y1 - y0;
+    float len2 = vx * vx + vy * vy;
+    if (len2 < 0.25f) {
+        gfx_fill_circle(B, (int)(x0 + 0.5f), (int)(y0 + 0.5f), (int)(r0 > r1 ? r0 + 0.3f : r1 + 0.3f), col);
+        return;
+    }
     float rmax = r0 > r1 ? r0 : r1;
-    int min_y = (int)floorf((y0 < y1 ? y0 : y1) - rmax - 1.0f);
-    int max_y = (int)ceilf((y0 > y1 ? y0 : y1) + rmax + 1.0f);
+    int min_y = (int)floorf((y0 < y1 ? y0 : y1) - rmax - 0.5f);
+    int max_y = (int)ceilf((y0 > y1 ? y0 : y1) + rmax + 0.5f);
     if (max_y < B->y0 || min_y >= B->y1) return;
     if (min_y < B->y0) min_y = B->y0;
     if (max_y >= B->y1) max_y = B->y1 - 1;
 
-    int min_x = (int)floorf((x0 < x1 ? x0 : x1) - rmax - 1.0f);
-    int max_x = (int)ceilf((x0 > x1 ? x0 : x1) + rmax + 1.0f);
+    int min_x = (int)floorf((x0 < x1 ? x0 : x1) - rmax - 0.5f);
+    int max_x = (int)ceilf((x0 > x1 ? x0 : x1) + rmax + 0.5f);
     if (min_x < 0) min_x = 0;
     if (max_x >= LW) max_x = LW - 1;
     if (min_x > max_x) return;
 
-    float vx = x1 - x0, vy = y1 - y0;
-    float len2 = vx * vx + vy * vy;
-    float ilen2 = len2 > 1e-4f ? (1.0f / len2) : 0.0f;
+    float ilen2 = 1.0f / len2;
+    float dvx = vx * ilen2, dvy = vy * ilen2;
+    float dr = r1 - r0;
 
     for (int y = min_y; y <= max_y; y++) {
         float py = (float)y + 0.5f - y0;
+        float hy = py * dvy;
+        float px = (float)min_x + 0.5f - x0;
+        float h_raw = px * dvx + hy;
         uint16_t *row = B->px + (y - B->y0) * LWP;
-        for (int x = min_x; x <= max_x; x++) {
-            float px = (float)x + 0.5f - x0;
-            float h = (px * vx + py * vy) * ilen2;
-            if (h < 0.0f) h = 0.0f; else if (h > 1.0f) h = 1.0f;
+        for (int x = min_x; x <= max_x; x++, px += 1.0f, h_raw += dvx) {
+            float h = h_raw < 0.0f ? 0.0f : (h_raw > 1.0f ? 1.0f : h_raw);
             float dx = px - vx * h;
             float dy = py - vy * h;
-            float r = r0 + (r1 - r0) * h;
+            float r = r0 + dr * h;
             if (dx * dx + dy * dy <= r * r) {
                 row[x] = col;
             }
@@ -235,20 +242,25 @@ void gfx_add_glow(const band_t *B, int cx, int cy, int rad, uint8_t r8, uint8_t 
     if (rad <= 0) return;
     int y0 = cy - rad < B->y0 ? B->y0 : cy - rad;
     int y1 = cy + rad + 1 > B->y1 ? B->y1 : cy + rad + 1;
+    if (y0 >= y1) return;
+    int x0 = cx - rad < 0 ? 0 : cx - rad;
+    int x1 = cx + rad + 1 > LW ? LW : cx + rad + 1;
+    if (x0 >= x1) return;
     int rr = rad * rad;
+    uint32_t inv_rr = (255u << 16) / (uint32_t)rr; /* Zero division in inner pixel loop! */
     for (int y = y0; y < y1; y++) {
         int dy = y - cy;
-        int dy2 = dy * dy;
-        int x0 = cx - rad < 0 ? 0 : cx - rad;
-        int x1 = cx + rad + 1 > LW ? LW : cx + rad + 1;
+        int rem_y = rr - dy * dy;
+        if (rem_y <= 0) continue;
         uint16_t *row = B->px + (y - B->y0) * LWP;
         for (int x = x0; x < x1; x++) {
             int dx = x - cx;
-            int d2 = dx * dx + dy2;
-            if (d2 >= rr) continue;
-            int w = (rr - d2) * 255 / rr;
+            int rem = rem_y - dx * dx;
+            if (rem <= 0) continue;
+            uint32_t w = ((uint32_t)rem * inv_rr) >> 16;
             w = (w * w) >> 8;
-            row[x] = add565(row[x], (r8 * w) >> 8, (g8 * w) >> 8, (b8 * w) >> 8);
+            if (!w) continue;
+            row[x] = add565(row[x], (int)((r8 * w) >> 8), (int)((g8 * w) >> 8), (int)((b8 * w) >> 8));
         }
     }
 }

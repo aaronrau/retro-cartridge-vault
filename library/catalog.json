@@ -1307,7 +1307,7 @@
       "genre": "3D ISO CAT VOICE",
       "players": "1P VOICE",
       "project_dir": "games/sim/neonstray",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "shell": 4,
       "icon": 255,
       "icon16": [
@@ -1332,21 +1332,39 @@
       "shell_dark": "#8c3c14",
       "accent_hex": "#40e8ff",
       "is_new_update": true,
-      "size": 868032,
-      "sha256": "e2106f7e79dab78b2eb335c29a25c66cfb80b7d973f8cc8f88f47007c1af2f2a",
+      "size": 869056,
+      "sha256": "56884f4aab8745961a7162a318b250ec58d97f2af21d3e3328b6a1a23a0c06f9",
       "updated_at": "2027-01-01",
       "device_notes": [
+        "TRUE HD-2D PIXEL ART +",
+        "ROUNDER CATS + 2X FPS",
         "HD-2D ANIME CATS+ALLEY",
         "TALK TO MOVE YOUR CAT!",
-        "3D ISO NEON ALLEY",
-        "4 AUTO NPC CATS",
-        "REAL FELINE GAITS+TAIL"
+        "3D ISO NEON ALLEY"
       ],
       "whats_new": [
+        "Complete HD-2D pixel-art upgrade: plump, round anime cat sprites rendered on a 56x50 L1-DRAM pixel canvas with a crisp 1-px outer silhouette outline (zero internal 3D seams), textured pixel-art terracotta brick walls, slatted oak crates & Bayer-dithered steel vending/AC units, plus single-pass PSRAM framebuffer rendering for silky-smooth 30+ FPS on hardware!",
+        "Rounder, plumper HD-2D anime cats with big symmetrical glossy eyes and soft mochi silhouettes, plus a major single-pass PSRAM framebuffer and zero-division LUT renderer optimization for much smoother, higher frame rates on hardware!",
         "Major HD-2D anime visual overhaul inspired by Stray: zoomed-in cute anime cats with sparkling 2-tone eyes, fluffy cheek tufts, rosy blush, seamless pointed ears, Rusty's mini glowing B-12 backpack & twin-antenna companion drone, plus a lush warm-vs-cool Kowloon alley with terracotta brick walls, corrugated tin awnings, hanging amber paper lanterns, Edison fairy lights, retro Japanese drink vending machine, potted ferns, Persian rugs, mossy cobblestones & volumetric golden sunbeams!",
         "Initial Release \u2014 Stray-inspired 3D isometric pixel-art cat sandbox with offline MultiNet7 hands-free voice commands, biomechanical 3D articulated cat kinematics (4-beat walk/trot/gallop, spine arch, contextual 3D jumps & 5-joint spring-physics tail), and 4 autonomous NPC cats (Mochi, Shadow, Blue & Cream) who roam, jump, knock bottles, and socialize automatically unless you direct Rusty!"
       ],
       "history": [
+        {
+          "version": "1.2.0",
+          "date": "2027-01-01",
+          "title": "Update v1.2.0",
+          "changes": [
+            "Complete HD-2D pixel-art upgrade: plump, round anime cat sprites rendered on a 56x50 L1-DRAM pixel canvas with a crisp 1-px outer silhouette outline (zero internal 3D seams), textured pixel-art terracotta brick walls, slatted oak crates & Bayer-dithered steel vending/AC units, plus single-pass PSRAM framebuffer rendering for silky-smooth 30+ FPS on hardware!"
+          ]
+        },
+        {
+          "version": "1.2.0",
+          "date": "2027-01-01",
+          "title": "Update v1.2.0",
+          "changes": [
+            "Rounder, plumper HD-2D anime cats with big symmetrical glossy eyes and soft mochi silhouettes, plus a major single-pass PSRAM framebuffer and zero-division LUT renderer optimization for much smoother, higher frame rates on hardware!"
+          ]
+        },
         {
           "version": "1.1.0",
           "date": "2027-01-01",

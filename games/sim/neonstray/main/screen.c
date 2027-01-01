@@ -21,18 +21,24 @@ static const char *TAG = "screen";
 #define TW          (LWP / TILE)
 #define TH          ((LH + TILE - 1) / TILE)
 #define TILE_SCR    (TILE * SCALE)
-#define MERGE_TILES 1
+#define MERGE_TILES 4                 /* Coalesce dirty spans into 1 fast QSPI burst per band! */
 
 static inline int mini(int a, int b) { return a < b ? a : b; }
 
 static volatile float     s_fps, s_cpu_ms;
 static uint16_t *volatile s_shot;
 
-static uint16_t DRAM_ATTR s_band[LWP * TILE] __attribute__((aligned(16)));
+static uint16_t          *s_fb[2];    /* Double-buffered 232x232 PSRAM framebuffers (210 KB PSRAM, 0 B int SRAM!) */
 static uint32_t           s_tile_hash[TH][TW];
 static uint16_t          *s_buf[2];
 static int                s_bi;
 static SemaphoreHandle_t  s_free;
+static SemaphoreHandle_t  s_can_render;
+static SemaphoreHandle_t  s_ready_flush;
+static volatile bool      s_force_q[2];
+static volatile uint8_t   s_bright_q[2];
+static int                s_rbi, s_fbi;
+static uint8_t            s_band_tx0[TH], s_band_tx1[TH]; /* Exact circular disc tile bounds per band! */
 
 static bool IRAM_ATTR on_flush_done(void *ctx)
 {
@@ -68,7 +74,7 @@ static inline uint32_t tile_hash(const uint16_t *p)
     return h;
 }
 
-static void IRAM_ATTR send_window(int ty, int tx0, int tx1)
+static void IRAM_ATTR send_window(const uint16_t *band_px, int ty, int tx0, int tx1)
 {
     int sx0 = tx0 * TILE_SCR;
     int sx1 = mini(464, tx1 * TILE_SCR);
@@ -86,37 +92,82 @@ static void IRAM_ATTR send_window(int ty, int tx0, int tx1)
             if (simd) pie_copy128(out, out - W, rowbytes >> 4);
             else memcpy(out, out - W, (size_t)rowbytes);
         } else {
-            expand_row_2x(out, s_band + (sy / SCALE - ty * TILE) * LWP + sx0 / SCALE, W);
+            expand_row_2x(out, band_px + (sy / SCALE - ty * TILE) * LWP + sx0 / SCALE, W);
         }
     }
     board_display_draw(sx0, sy0, sx1, sy1, dst);
     s_bi ^= 1;
 }
 
-static void render_frame(bool force)
+static void flush_fb_to_display(const uint16_t *fb, bool force)
 {
-    game_frame_begin();
     for (int ty = 0; ty < TH; ty++) {
-        band_t B = {s_band, ty * TILE, mini(LH, ty * TILE + TILE)};
-        memset(s_band, 0, sizeof(s_band));
-        game_draw(&B);
+        int tx_lo = s_band_tx0[ty], tx_hi = s_band_tx1[ty];
+        if (tx_lo >= tx_hi) continue;
+        const uint16_t *band_px = fb + ty * TILE * LWP;
         bool dirty[TW];
-        for (int tx = 0; tx < TW; tx++) {
-            uint32_t h = tile_hash(s_band + tx * TILE);
+        memset(dirty, 0, sizeof(dirty));
+        for (int tx = tx_lo; tx < tx_hi; tx++) {
+            uint32_t h = tile_hash(band_px + tx * TILE);
             dirty[tx] = force || h != s_tile_hash[ty][tx];
             s_tile_hash[ty][tx] = h;
         }
-        for (int tx = 0; tx < TW;) {
+        for (int tx = tx_lo; tx < tx_hi;) {
             if (!dirty[tx]) { tx++; continue; }
             int a = tx, b = tx + 1;
-            for (int k = b; k < TW; k++) {
+            for (int k = b; k < tx_hi; k++) {
                 if (dirty[k]) b = k + 1;
                 else if (k - b + 1 > MERGE_TILES) break;
             }
-            send_window(ty, a, b);
+            send_window(band_px, ty, a, b);
             tx = b;
         }
     }
+}
+
+/* Core 0 async QSPI flusher (SOLE owner of SPI bus!): streams frame N while Core 1 renders frame N+1! */
+static void flush_task(void *arg)
+{
+    (void)arg;
+    int last_b = -1;
+    while (1) {
+        xSemaphoreTake(s_ready_flush, portMAX_DELAY);
+        int idx = s_fbi;
+        s_fbi ^= 1;
+        uint8_t nb = s_bright_q[idx];
+        if ((int)nb != last_b) {
+            /* Drain both in-flight DMA slots before polling SPI brightness command */
+            xSemaphoreTake(s_free, portMAX_DELAY);
+            xSemaphoreTake(s_free, portMAX_DELAY);
+            board_display_brightness(nb);
+            xSemaphoreGive(s_free);
+            xSemaphoreGive(s_free);
+            last_b = (int)nb;
+        }
+        if (nb > 0 || s_force_q[idx]) {
+            flush_fb_to_display(s_fb[idx], s_force_q[idx]);
+        }
+        xSemaphoreGive(s_can_render);
+    }
+}
+
+static void render_frame(bool force, uint8_t bright)
+{
+    xSemaphoreTake(s_can_render, portMAX_DELAY);
+    int idx = s_rbi;
+    s_rbi ^= 1;
+    if (bright > 0 || force) {
+        game_frame_begin();
+        band_t full = {s_fb[idx], 0, LH};
+        game_draw(&full);
+    }
+    if (s_shot) {
+        memcpy(s_shot, s_fb[idx], (size_t)LW * LH * sizeof(uint16_t));
+        s_shot = NULL;
+    }
+    s_force_q[idx] = force;
+    s_bright_q[idx] = bright;
+    xSemaphoreGive(s_ready_flush);
 }
 
 static void screen_task(void *arg)
@@ -139,23 +190,16 @@ static void screen_task(void *arg)
         int want = game_brightness();
         bright += ((float)want - bright) * fminf(1.0f, dt * 8.0f);
         if (fabsf((float)want - bright) < 1.0f) bright = (float)want;
-        if ((int)bright != shown) {
-            shown = (int)bright;
-            board_display_brightness((uint8_t)shown);
-        }
+        shown = (int)bright;
+        if (shown < 0) shown = 0; else if (shown > 255) shown = 255;
+
         uint32_t ov = board_voice_overlay_gen();
-        if (shown > 0 || first) {
-            render_frame(first || ov != last_ov);
+        if (shown > 0 || first || want == 0) {
+            render_frame(first || ov != last_ov, (uint8_t)shown);
             last_ov = ov;
             first = false;
-        }
-        if (s_shot) {
-            game_frame_begin();
-            for (int ty = 0; ty < TH; ty++) {
-                band_t B = {s_shot + ty * TILE * LWP, ty * TILE, mini(LH, ty * TILE + TILE)};
-                memset(B.px, 0, (size_t)(B.y1 - B.y0) * LWP * sizeof(uint16_t));
-                game_draw(&B);
-            }
+        } else if (s_shot) {
+            memset(s_shot, 0, (size_t)LW * LH * sizeof(uint16_t));
             s_shot = NULL;
         }
         busy_us += esp_timer_get_time() - now;
@@ -175,7 +219,38 @@ static void screen_task(void *arg)
 
 esp_err_t screen_start(void)
 {
+    /* Precompute exact circular AMOLED tile bounds per band (skips 22% black corner tiles!) */
+    for (int ty = 0; ty < TH; ty++) {
+        int lo = TW, hi = 0;
+        for (int r = 0; r < TILE; r++) {
+            int y = ty * TILE + r;
+            if (y >= LH) break;
+            float dy = (float)y + 0.5f - (float)LC;
+            float d2 = (float)(VIEW_R * VIEW_R) - dy * dy;
+            if (d2 <= 0.0f) continue;
+            float dx = sqrtf(d2);
+            int a = (int)floorf((float)LC - dx) / TILE;
+            int b = ((int)ceilf((float)LC + dx) + TILE - 1) / TILE;
+            if (a < 0) a = 0;
+            if (b > TW) b = TW;
+            if (a < lo) lo = a;
+            if (b > hi) hi = b;
+        }
+        s_band_tx0[ty] = (uint8_t)lo;
+        s_band_tx1[ty] = (uint8_t)hi;
+    }
+
     s_free = xSemaphoreCreateCounting(2, 2);
+    s_can_render = xSemaphoreCreateCounting(2, 2);
+    s_ready_flush = xSemaphoreCreateCounting(2, 0);
+    for (int i = 0; i < 2; i++) {
+        s_fb[i] = heap_caps_aligned_alloc(16, (size_t)LWP * LH * sizeof(uint16_t), MALLOC_CAP_SPIRAM);
+        if (!s_fb[i]) {
+            ESP_LOGE(TAG, "no PSRAM for double-buffered 232x232 framebuffers");
+            return ESP_ERR_NO_MEM;
+        }
+        memset(s_fb[i], 0, (size_t)LWP * LH * sizeof(uint16_t));
+    }
     size_t bytes = 464 * TILE_SCR * sizeof(uint16_t);
     for (int i = 0; i < 2; i++) {
         s_buf[i] = heap_caps_aligned_alloc(16, bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
@@ -187,6 +262,7 @@ esp_err_t screen_start(void)
     esp_err_t err = board_display_init(bytes, on_flush_done, NULL);
     if (err != ESP_OK) return err;
     board_display_brightness(0);
+    xTaskCreatePinnedToCore(flush_task, "flush", 4096, NULL, 3, NULL, 0);
     xTaskCreatePinnedToCore(screen_task, "screen", 7168, NULL, 3, NULL, 1);
     return ESP_OK;
 }
