@@ -146,7 +146,7 @@ static void handle_play_tap(float sx, float sy)
 {
     /* 1. Did user tap an NPC cat to go greet/nuzzle it? */
     int hit_cat = -1;
-    float best_cd = 18.0f * 18.0f;
+    float best_cd = 24.0f * 24.0f;
     for (int i = 1; i < CAT_COUNT; i++) {
         float cx, cy;
         world_iso_project(G.cats[i].x, G.cats[i].y, G.cats[i].z + 0.30f, G.cam_x, G.cam_y, G.cam_z, &cx, &cy);
@@ -166,7 +166,7 @@ static void handle_play_tap(float sx, float sy)
     {
         float rx, ry;
         world_iso_project(G.cats[0].x, G.cats[0].y, G.cats[0].z + 0.30f, G.cam_x, G.cam_y, G.cam_z, &rx, &ry);
-        if ((sx - rx) * (sx - rx) + (sy - ry) * (sy - ry) < 16.0f * 16.0f) {
+        if ((sx - rx) * (sx - rx) + (sy - ry) * (sy - ry) < 22.0f * 22.0f) {
             int m = G.save.meows, j = G.save.jumps;
             cat_apply_voice_cmd(G.cats, &G.world, VCMD_MEOW, &m, &j);
             G.save.meows = (uint16_t)m;
@@ -179,7 +179,7 @@ static void handle_play_tap(float sx, float sy)
 
     /* 3. Did user tap a perched bottle to bat it off its ledge? */
     int hit_bot = -1;
-    float best_bd = 15.0f * 15.0f;
+    float best_bd = 20.0f * 20.0f;
     for (int i = 0; i < G.world.nbottles; i++) {
         if (G.world.bottles[i].knocked) continue;
         float bx, by;

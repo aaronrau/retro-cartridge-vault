@@ -88,17 +88,26 @@ void world_init(alley_world_t *w)
     set_cell(w, 11, 3, TILE_CRATE,    1.0f, 0, 1);
     set_cell(w, 12, 3, TILE_CRATE,    1.0f, 0, 0);
 
-    /* --- 3. CENTRAL PLAZA (Wet Neon Puddles, Scratch Rugs, Cozy Cardboard Boxes, Play Space!) --- */
-    /* Glowing cyan/pink rain puddles reflecting neon signs */
+    /* --- 3. CENTRAL PLAZA (HD-2D Kowloon Diorama Focal Area: Vending Machine, Lantern Awnings, Ferns, Puddles, Rugs!) --- */
+    /* Iconic glowing retro Japanese drink vending machine + warm lantern awnings framing center plaza! */
+    set_cell(w,  4,  4, TILE_VENDING, 1.8f, 1, 3);
+    set_cell(w,  3,  4, TILE_AWNING,  2.0f, 3, 1); /* Corrugated tin awning + glowing amber paper lantern! */
+    set_cell(w,  3,  5, TILE_CRATE,   1.0f, 0, 1); /* Golden-oak crate with lush potted alley fern! */
+    set_cell(w,  6,  3, TILE_AWNING,  2.0f, 2, 1); /* Pink neon sign + lantern awning */
+    set_cell(w,  7,  4, TILE_CRATE,   1.0f, 0, 1); /* Stepping crate + fern on east side */
+
+    /* Glowing cyan/pink/amber rain puddles reflecting neon signs & paper lanterns */
     set_cell(w,  6,  6, TILE_PUDDLE,  0.0f, 1, 1);
     set_cell(w,  7,  6, TILE_PUDDLE,  0.0f, 2, 1);
-    set_cell(w,  6,  7, TILE_PUDDLE,  0.0f, 1, 0);
+    set_cell(w,  6,  7, TILE_PUDDLE,  0.0f, 3, 0);
     set_cell(w,  9,  9, TILE_PUDDLE,  0.0f, 2, 1);
     set_cell(w, 10,  9, TILE_PUDDLE,  0.0f, 1, 1);
     set_cell(w,  4, 10, TILE_PUDDLE,  0.0f, 3, 0);
 
-    /* Cozy Woven Scratching Rugs (Stray iconic rug scratching!) */
+    /* Cozy Woven Crimson-Gold Persian Alley Rugs (Stray iconic rug scratching & lounging!) */
     set_cell(w,  8,  5, TILE_RUG,     0.05f, 2, 1);
+    set_cell(w,  7,  8, TILE_RUG,     0.05f, 2, 1);
+    set_cell(w,  8,  8, TILE_RUG,     0.05f, 3, 1);
     set_cell(w,  5,  9, TILE_RUG,     0.05f, 3, 1);
     set_cell(w, 11,  7, TILE_RUG,     0.05f, 1, 1);
 

@@ -42,16 +42,16 @@ static void init_cat(cat_t *c, uint8_t id, const char *name, cat_coat_t coat,
 
 void cat_init_all(cat_t cats[CAT_COUNT], const alley_world_t *w)
 {
-    /* 0: RUSTY (Player's iconic Stray ginger tabby in center neon alley!) */
-    init_cat(&cats[0], 0, "RUSTY",  CAT_COAT_GINGER,  true,  0, 7.2f, 7.2f, world_height_at(w, 7.2f, 7.2f), 0.75f);
-    /* 1: MOCHI (Calico rooftop jumper & bottle batter) */
-    init_cat(&cats[1], 1, "MOCHI",  CAT_COAT_CALICO,  false, 0, 4.5f, 3.5f, world_height_at(w, 4.5f, 3.5f), 1.4f);
-    /* 2: SHADOW (Tuxedo sleek playful stalker) */
-    init_cat(&cats[2], 2, "SHADOW", CAT_COAT_TUXEDO,  false, 1, 9.6f, 6.4f, world_height_at(w, 9.6f, 6.4f), -2.2f);
-    /* 3: BLUE (Russian Blue zen rooftop lounger) */
-    init_cat(&cats[3], 3, "BLUE",   CAT_COAT_BLUE,    false, 2, 2.5f, 1.6f, world_height_at(w, 2.5f, 1.6f), 0.9f);
-    /* 4: CREAM (Siamese friendly chatterbox) */
-    init_cat(&cats[4], 4, "CREAM",  CAT_COAT_SIAMESE, false, 3, 6.1f, 8.6f, world_height_at(w, 6.1f, 8.6f), -0.8f);
+    /* 0: RUSTY (Player's iconic Stray ginger tabby right in the sunlit Kowloon alley center!) */
+    init_cat(&cats[0], 0, "RUSTY",  CAT_COAT_GINGER,  true,  0, 6.6f, 6.6f, world_height_at(w, 6.6f, 6.6f), 0.72f);
+    /* 1: MOCHI (Playful calico perched on wooden alley crate right beside the vending machine!) */
+    init_cat(&cats[1], 1, "MOCHI",  CAT_COAT_CALICO,  false, 0, 3.5f, 5.5f, world_height_at(w, 3.5f, 5.5f), 0.65f);
+    /* 2: SHADOW (Tuxedo lounging with Cream on the cozy Persian alley rug!) */
+    init_cat(&cats[2], 2, "SHADOW", CAT_COAT_TUXEDO,  false, 1, 8.4f, 8.1f, world_height_at(w, 8.4f, 8.1f), 1.05f);
+    /* 3: BLUE (Fluffy Russian Blue zen rooftop/crate lounger) */
+    init_cat(&cats[3], 3, "BLUE",   CAT_COAT_BLUE,    false, 2, 7.5f, 4.5f, world_height_at(w, 7.5f, 4.5f), 0.90f);
+    /* 4: CREAM (Siamese friendly chatterbox by the woven rug!) */
+    init_cat(&cats[4], 4, "CREAM",  CAT_COAT_SIAMESE, false, 3, 7.3f, 8.6f, world_height_at(w, 7.3f, 8.6f), 0.55f);
 
     for (int i = 0; i < CAT_COUNT; i++) {
         cat_rig_update(&cats[i], w, 0.016f, NULL, NULL);

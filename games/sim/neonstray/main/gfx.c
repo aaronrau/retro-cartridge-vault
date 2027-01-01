@@ -110,6 +110,34 @@ void gfx_fill_oval(const band_t *B, int cx, int cy, int rx, int ry, uint16_t col
     }
 }
 
+void gfx_fill_tri(const band_t *B, int x0, int y0, int x1, int y1, int x2, int y2, uint16_t col)
+{
+    /* Sort vertices ascending by y */
+    if (y0 > y1) { int tx = x0, ty = y0; x0 = x1; y0 = y1; x1 = tx; y1 = ty; }
+    if (y1 > y2) { int tx = x1, ty = y1; x1 = x2; y1 = y2; x2 = tx; y2 = ty; }
+    if (y0 > y1) { int tx = x0, ty = y0; x0 = x1; y0 = y1; x1 = tx; y1 = ty; }
+    if (y2 < B->y0 || y0 >= B->y1) return;
+    if (y0 == y2) {
+        int xa = x0 < x1 ? (x0 < x2 ? x0 : x2) : (x1 < x2 ? x1 : x2);
+        int xb = x0 > x1 ? (x0 > x2 ? x0 : x2) : (x1 > x2 ? x1 : x2);
+        gfx_hspan(B, y0, xa, xb + 1, col);
+        return;
+    }
+    int min_y = y0 < B->y0 ? B->y0 : y0;
+    int max_y = y2 >= B->y1 ? B->y1 - 1 : y2;
+    for (int y = min_y; y <= max_y; y++) {
+        int xa = x0 + (x2 - x0) * (y - y0) / (y2 - y0);
+        int xb;
+        if (y < y1) {
+            xb = (y1 != y0) ? (x0 + (x1 - x0) * (y - y0) / (y1 - y0)) : x1;
+        } else {
+            xb = (y2 != y1) ? (x1 + (x2 - x1) * (y - y1) / (y2 - y1)) : x1;
+        }
+        if (xa > xb) { int t = xa; xa = xb; xb = t; }
+        gfx_hspan(B, y, xa, xb + 1, col);
+    }
+}
+
 void gfx_shade_oval(const band_t *B, int cx, int cy, int rx, int ry, uint8_t darkness)
 {
     if (rx <= 0 || ry <= 0) return;

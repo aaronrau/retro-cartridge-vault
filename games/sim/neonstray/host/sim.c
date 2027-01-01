@@ -59,6 +59,28 @@ static void snap(const char *lbl)
     s_nsnaps++;
 }
 
+static void write_hero_2x(const char *path, const uint16_t *fb)
+{
+    const int W = LW * 2, H = LH * 2;
+    uint8_t *rgb = calloc((size_t)W * H * 3, 1);
+    for (int y = 0; y < LH; y++) {
+        for (int x = 0; x < LW; x++) {
+            uint16_t c = fb[y * LW + x];
+            uint8_t r = (uint8_t)(((c >> 11) & 31) * 255 / 31);
+            uint8_t g = (uint8_t)(((c >> 5)  & 63) * 255 / 63);
+            uint8_t b = (uint8_t)((c & 31) * 255 / 31);
+            for (int dy = 0; dy < 2; dy++) {
+                for (int dx = 0; dx < 2; dx++) {
+                    uint8_t *p = rgb + ((y * 2 + dy) * W + (x * 2 + dx)) * 3;
+                    p[0] = r; p[1] = g; p[2] = b;
+                }
+            }
+        }
+    }
+    png_write(path, rgb, W, H);
+    free(rgb);
+}
+
 static void write_sheet(const char *path, int cols)
 {
     if (s_nsnaps <= 0) return;
@@ -211,6 +233,8 @@ int main(void)
     snap("12_tap_walk");
 
     write_sheet("out/neonstray_sheet.png", 4);
+    write_hero_2x("out/neonstray_hero.png", s_snaps[0]);
+    write_hero_2x("out/neonstray_nuzzle.png", s_snaps[6]);
     char st[256];
     game_status(st, sizeof(st));
     printf("FINAL STATUS: %s\n", st);

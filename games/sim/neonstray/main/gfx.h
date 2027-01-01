@@ -50,6 +50,7 @@ void gfx_fill_rect(const band_t *B, int x, int y, int w, int h, uint16_t col);
 void gfx_fill_rect_alpha(const band_t *B, int x, int y, int w, int h, uint16_t col, uint8_t alpha);
 void gfx_fill_circle(const band_t *B, int cx, int cy, int r, uint16_t col);
 void gfx_fill_oval(const band_t *B, int cx, int cy, int rx, int ry, uint16_t col);
+void gfx_fill_tri(const band_t *B, int x0, int y0, int x1, int y1, int x2, int y2, uint16_t col);
 void gfx_shade_oval(const band_t *B, int cx, int cy, int rx, int ry, uint8_t darkness);
 void gfx_ring(const band_t *B, int cx, int cy, int r, uint16_t col);
 void gfx_line(const band_t *B, int x0, int y0, int x1, int y1, uint16_t col);

@@ -7,10 +7,10 @@
 #define WORLD_W      16
 #define WORLD_H      16
 
-/* True 2:1 pixel-art isometric projection constants (232x232 -> 464x464 2x AMOLED) */
-#define ISO_HALF_W   18.0f
-#define ISO_HALF_H    9.0f
-#define ISO_Z_STEP   15.0f
+/* True 2:1 pixel-art isometric projection constants — zoomed in for lush HD-2D anime cats & alley detail! */
+#define ISO_HALF_W   25.0f
+#define ISO_HALF_H   12.5f
+#define ISO_Z_STEP   18.0f
 
 typedef enum {
     TILE_ALLEY = 0,     /* Wet dark cobblestone / asphalt street (z=0) */
