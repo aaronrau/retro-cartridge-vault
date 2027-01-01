@@ -80,6 +80,7 @@ export default async function handler(req, res) {
         whatsNew: Array.isArray(meta.whatsNew) ? meta.whatsNew : undefined,
         shell: meta.shell !== undefined ? Number(meta.shell) : undefined,
         icon: meta.icon !== undefined ? Number(meta.icon) : undefined,
+        icon16: meta.icon16,
         size: buf.length,
         sha256: sha,
         blobUrl: stored.url,

@@ -71,6 +71,7 @@ if (!libraryOnly) {
       tagline: g.tagline,
       shell: g.shell,
       icon: g.icon,
+      icon16: g.icon16,
       version: g.version,
       deviceNote: (g.device_notes && g.device_notes[0]) || "",
       webNote: (g.whats_new && g.whats_new[0]) || "",

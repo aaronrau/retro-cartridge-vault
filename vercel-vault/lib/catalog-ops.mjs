@@ -25,6 +25,7 @@ export async function commitGameUpload({
   whatsNew,
   shell,
   icon,
+  icon16,
   size,
   sha256,
   blobUrl,
@@ -45,7 +46,7 @@ export async function commitGameUpload({
       ? ((shell % SHELL_PALETTE.length) + SHELL_PALETTE.length) % SHELL_PALETTE.length
       : cat.games.length % SHELL_PALETTE.length;
     const pal = SHELL_PALETTE[shIdx];
-    const icIdx = Number.isInteger(icon) && icon >= 0 ? (icon % 64) : null;
+    const icIdx = Number.isInteger(icon) && icon >= 0 && icon <= 255 ? icon : null;
     target = {
       id: cleanId,
       name: String(name || cleanId).trim().slice(0, 28) || cleanId,
@@ -77,9 +78,14 @@ export async function commitGameUpload({
       target.shell_hex = pal.hex;
       target.shell_dark = pal.dark;
     }
-    if (Number.isInteger(icon) && icon >= 0) {
-      target.icon = icon % 32;
+    if (Number.isInteger(icon) && icon >= 0 && icon <= 255) {
+      target.icon = icon;
     }
+  }
+  if (Array.isArray(icon16) && icon16.length === 16 && icon16.every((r) => String(r).length === 16)) {
+    target.icon16 = icon16.map((r) => String(r));
+  } else if (typeof icon16 === "string" && icon16.length === 256) {
+    target.icon16 = icon16;
   }
 
   target.version = ver;

@@ -41,6 +41,7 @@ case "$TARGET" in
     pocketwatch) GAME="games/sim/pocketwatch" ;;
     bombblitz)   GAME="games/arcade/bombblitz" ;;
     acecourt)    GAME="games/sports/acecourt" ;;
+    neonstray)   GAME="games/sim/neonstray" ;;
     *) echo "usage: $0 MAC [library|monvale|minigp|ringroad|lamplight|chomp|gigawatt|cryptrush|warpdrift|nightheist|isekai|novawing|botanica|discodrop|pingpong|hamstersky|ventbuddy|pawpounce|gamedemo|pocketwatch|bombblitz|acecourt]"; exit 1 ;;
 esac
 
